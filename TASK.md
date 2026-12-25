@@ -1,4 +1,39 @@
-# TASK: FAR 117 limits (task/far117-limits) — CURRENT
+# TASK: Trip dates in bid periods that don't start on the 1st (task/trip-dates) — CURRENT
+
+Brief (Jeff OK 24 Dec): /var/lib/staff/inbox/pairboard/handover/trip-dates.md
+
+## Goal
+Every trip departure keeps its real date, in every bid period, everywhere in the app. `main` is live: no merge or push
+before Jeff tested.
+
+## Where a departure day is stored, compared or shown (index.html at aac301f)
+Made: `computeOccurrences` (day number 1–31; "except" dates by day number only) · `renderPairingCalendar` (own copy of the
+same code, with a different month and year rule).
+Read as "day N of the period's first month": `checkPairingPreAwardConflict`, `buildFavSlotMap` (these two also add the
+start day: one off in MAR), day inspector `openDayInspectorDrawer`, `renderCalendar` (peak weekday, heat map, 1d–5d
+badges), `favConflictsOnDate`, `pbPreAwardsConflicts`, `renderDayPairingsPanel`, crossed-out dates in `applyFilters`.
+Read as "day N of the trip's first effective month": `occurrenceFilterContext`, `applyOneOccurrenceFilter` (days off,
+weekdays, ranges, layovers, carry-out), `occurrenceDayLabel`, `pbShowGreyReason`.
+Compared as bare numbers in sets: `survivingMap`, `priorSurvivingMap`, `applyOccurrenceFilters`, `occurrencesMatchingAll`,
+`occurrenceRemovalReasons`, award marking, "N Excluded" badge, trip calendar (alive / grey).
+Already real dates: pre-awards, crossed-out dates, filter dates (saves); PBS bid text (`isoFromKey`); Reserve day list.
+Not dates, same brief: `pairingCheckOutMins` / dashboard `coMins` (P9), `calcReserveStructure` (P10), the two bid-month
+tables (P11).
+
+## Done when
+- [ ] P6–P11 right for OCT, DEC, JAN, MAR, AUG (tests that fail on aac301f); npm run check + npm test pass
+- [ ] A period starting on the 1st: same results as before on a sample package
+- [ ] Old saves (stars, crossed-out dates, filters) read correctly, with a test
+- [ ] Android contract check run on a scratch copy; what it needs is reported
+- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+
+## Progress
+- [x] List of places above; the three scripts and the code read
+
+## Open questions
+(none yet)
+
+# TASK: FAR 117 limits (task/far117-limits) — done, waiting for Jeff's test
 
 Brief (Jeff OK 24 Dec): /var/lib/staff/inbox/pairboard/handover/far117-limits.md
 
