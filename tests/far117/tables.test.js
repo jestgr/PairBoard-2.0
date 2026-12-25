@@ -63,3 +63,41 @@ test('Table C window: 3 and 4 pilots are shown apart and the cell that was used 
     }
   }
 });
+
+const TABLE_B = [ // by flight segments 1 … 7+
+  [0, 3, 9, 9, 9, 9, 9, 9, 9],
+  [4, 4, 10, 10, 10, 10, 9, 9, 9],
+  [5, 5, 12, 12, 12, 12, 11.5, 11, 10.5],
+  [6, 6, 13, 13, 12, 12, 11.5, 11, 10.5],
+  [7, 11, 14, 14, 13, 13, 12.5, 12, 11.5],
+  [12, 12, 13, 13, 13, 13, 12.5, 12, 11.5],
+  [13, 16, 12, 12, 12, 12, 11.5, 11, 10.5],
+  [17, 21, 12, 12, 11, 11, 10, 9, 9],
+  [22, 22, 11, 11, 10, 10, 9, 9, 9],
+  [23, 23, 10, 10, 10, 9, 9, 9, 9],
+];
+
+test('Table B: all 168 cases (24 hours x 1 to 7 segments), first and last minute of the hour; 8+ segments = 7', () => {
+  const wrong = [];
+  let cases = 0;
+  for (let h = 0; h < 24; h++) for (let segs = 1; segs <= 10; segs++) {
+    if (segs <= 7) cases++;
+    const want = rowFor(TABLE_B, h)[Math.min(segs, 7) - 1] * 60;
+    for (const m of [0, 59]) {
+      const got = far.maxFDP(h * 60 + m, segs, '2pilot', '1');
+      if (got !== want) wrong.push(`${hm(h * 60 + m)} ${segs} segs: ${hm(got)}, regulation ${hm(want)}`);
+    }
+  }
+  assert.strictEqual(cases, 168);
+  assert.deepStrictEqual(wrong, []);
+});
+
+test('Table B window: the cell that was used is highlighted', () => {
+  for (const [hhmm, band] of [['0359', '0000–0359'], ['0400', '0400–0459'], ['1200', '1200–1259'], ['1659', '1300–1659'], ['1700', '1700–2159'], ['2300', '2300–2359']]) {
+    for (let segs = 1; segs <= 8; segs++) {
+      const page = openPage({ ...PAGE, ...at(hhmm), segments: segs });
+      const maxFDP = page.calc().maxFDP;
+      assert.deepStrictEqual(highlighted(page.openTable()), { band, value: hm(maxFDP), col: Math.min(segs, 7) }, `${hhmm} ${segs} segs`);
+    }
+  }
+});
