@@ -6087,12 +6087,14 @@ PB.legacy.far117 = (function() {
       var llbiZ = reportZ + maxFDP;
 
       // ── Step 5: RAP limit (§117.21) ──────────────────────────
-      var rapLimitZ = null;
+      var rapLimitZ = null, rapStartZ = null;
       if (F.rapEnabled && F.rapStartRaw) {
         var rapMins = legacy.parseFlexMins(F.rapStartRaw, false);
         if (rapMins != null) {
-          // RAP start is local at base city
-          var rapStartZ = APTTZ.localToZ(rapMins, baseOffset);
+          // RAP start is local at base city, a clock time without a date: take the last one at or before
+          // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
+          var rapToReport = reportZ - APTTZ.localToZ(rapMins, baseOffset);
+          rapStartZ = reportZ - ((rapToReport % 1440) + 1440) % 1440;
           // Limit B: rapStart + maxFDP + 4hrs, cap at rapStart + 16hrs
           var rapRawLimit = rapStartZ + maxFDP + 4*60;
           var rapAbsCap   = rapStartZ + 16*60;
@@ -6145,6 +6147,8 @@ PB.legacy.far117 = (function() {
         fdpEndsEarly: fdpEndsEarly,
         trailingDH: trailingDH,
         rapLimitZ: rapLimitZ,
+        rapStartZ: rapStartZ,
+        overAtReport: llbiZ <= reportZ,   // RAP limit reached before the report: no legal duty time left
         woclBands: woclBands,
         reportBase: reportBase,
         depOffset: depOffset,
@@ -6215,7 +6219,9 @@ PB.legacy.far117 = (function() {
     var blockPct = r.maxBlock > 0 ? Math.min(100, Math.round(r.totalBlock/r.maxBlock*100)) : 0;
     var blockColor = blockPct > 90 ? 'var(--danger)' : blockPct > 75 ? 'var(--warning)' : 'var(--success)';
 
-    var dhNote = r.trailingDH
+    var overNote = r.overAtReport ? noLegalNote('No legal duty time left.', rapOverText(r)) : '';
+
+    var dhNote = r.trailingDH && !r.overAtReport
       ? '<div style="margin-top:8px;padding:6px 8px;border-radius:4px;background:rgba(24,95,165,0.08);' +
         'border-left:3px solid var(--info);font-size:12px;color:var(--text-secondary);">' +
         'Trailing DH — FDP and block end at last operating leg arrival (' + fmtZ(r.effectiveLLBI, llbiOff, llbiApt) + '). ' +
@@ -6251,7 +6257,7 @@ PB.legacy.far117 = (function() {
           stat('Max FDP',           legacy.formatTime(r.maxFDP)),
           stat('Max block',         legacy.formatTime(r.maxBlock)),
           stat('Report (Z/local)',  reportZStr),
-          stat('LLBI',              llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
+          r.overAtReport ? stat('LLBI', 'None', 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
           stat('Segments',          String(F.segments)),
           stat('Crew',              crewLabel(F.crewType)),
           rapNote,
@@ -6267,6 +6273,7 @@ PB.legacy.far117 = (function() {
               '</div>'
             : '',
         '</div>',
+        overNote,
         woclNote,
         dhNote,
         renderTimeline(F, r),
@@ -6278,6 +6285,19 @@ PB.legacy.far117 = (function() {
     resultsEl.querySelector('#f117-view-table').addEventListener('click', function() {
       openTableViewer(F, r);
     });
+  }
+
+  // A limit that is already gone, said in words instead of a normal-looking time
+  function noLegalNote(title, message) {
+    return '<div role="alert" style="margin-top:8px;padding:8px 10px;border-radius:4px;background:var(--danger-bg);' +
+      'border-left:3px solid var(--danger);font-size:13px;color:var(--text-primary);">' +
+      '<b>' + escapeHtml(title) + '</b> ' + escapeHtml(message) + '</div>';
+  }
+  function rapOverText(r) {
+    var at = function(z) { return APTTZ.fmtHHMM(z + r.baseOffset) + (F.baseCity ? ' (' + F.baseCity + ')' : ' (base)'); };
+    return 'The RAP started at ' + at(r.rapStartZ) + ', ' + PB.legacy.far117.formatTime(r.reportZ - r.rapStartZ) +
+      ' before this report, and its limit ended at ' + at(r.rapLimitZ) +
+      (r.rapLimitZ < r.reportZ ? ', before the report.' : ', at the report.') + ' Check the RAP start and the report time.';
   }
 
   // ============================================================
