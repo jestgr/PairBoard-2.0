@@ -50,12 +50,13 @@ test('the days are shown as the package prints them, everywhere', () => {
   assert.deepStrictEqual(arr(c.tripDayRule(trip('EXCPT MO TU FR')).days), ['WE', 'TH', 'SA', 'SU'], 'dashboard: operating day density');
 });
 
-test('a filter on departure days and the bid file work on the real days', () => {
+test('a filter on departure days works on the real days', () => {
   const c = page(), p = trip('EXCPT MO TU FR');
   c.appState.pairings = [p];
-  c.appState.occurrenceFilters = [{ type: 'pairing-dow', mode: 'avoid', params: { dows: ['MO', 'TU', 'FR'] } }];
+  c.appState.occurrenceFilters = [{ type: 'pairing-dow', mode: 'avoid', params: { dows: [1, 2, 5] } }];
   c.applyFilters();
-  assert.strictEqual(c.appState.filteredPairings.length, 1, 'avoiding the excepted days takes nothing away');
+  assert.strictEqual(c.appState.filteredPairings.length, 1);
+  assert.deepStrictEqual(arr(c.appState.survivingMap.get('9001')), arr(c.computeOccurrences(p)), 'avoiding the excepted days takes nothing away');
 });
 
 test('the importer reads the header the same way', () => {

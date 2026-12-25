@@ -14543,7 +14543,7 @@ function renderDayPairingsPanel(dk) {
       '<div class="field"><div class="field__label">Check-out not after</div><input class="input u-mono" id="fb-co" placeholder="HH:MM (leave blank for any)"></div>' +
       '<div class="field"><div class="field__label">Early-morning release OK from</div><input class="input u-mono" id="fb-co-early" placeholder="02:00" value="' + PB.escapeHtml(PB.settings.get('commuteEarly', '02:00')) + '">' +
         '<div class="field__hint">A release after midnight but before this time belongs to the evening before: too late. 00:00 = every release after midnight is OK.</div></div>' +
-      '<button class="btn btn--primary" onclick="window.pbCommitComm()">Add Filter</button>';
+      '<button class="btn btn--primary" style="margin-top:12px;" onclick="window.pbCommitComm()">Add Filter</button>';
   }
   window.pbCommitComm = function() {
     var ci = PB.pairings.fbParseTimeInput(document.getElementById('fb-ci').value);
