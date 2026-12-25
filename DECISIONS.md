@@ -133,3 +133,23 @@
   without a RAP. No time, countdown or timeline mark is kept then.
 - **One header row in the Table C window** ("Class 1 / 3 pilots"), not two: the header sticks to the top on scroll and
   a second row would slide under the first.
+
+## 2026-12-25 — Trip dates (task/trip-dates) (opus)
+- **A departure is a 'YYYY-MM-DD' text, everywhere** (`computeOccurrences`, surviving departures, filters, calendars). Crossed-out
+  dates, pre-awards and filter dates were already saved that way, so they compare directly; texts work in a Set and sort by date.
+  Alt: day number + month (two fields to keep together), Date objects (don't compare in a Set), days since the period start
+  (changes meaning when the period is edited).
+- **A date printed without a year ("DEC 10") gets the year nearest the middle of the bid period.** One place does it
+  (`packageDate`). Alt: rules per month (Dec/Jan special case) — was there, twice, and different.
+- **The trip window's calendar uses the same engine** instead of its own copy, so it can't disagree with the list.
+- **No conversion of old saves: they already hold real dates.** Only the pre-award conflict pop-up saved wrong ones, in periods
+  starting in the month before: a vacation on 1–4 Dec crossed out departures of 27–30 Dec, saved as "27–30 Nov". Those never were real
+  conflicts, so such a date now simply does nothing; the save is left as it is (a rollback still finds it).
+- **P9: a release before 05:00 belongs to the evening before.** A red-eye that lands in the morning stays commutable. Only for
+  "Commutable" and the dashboard's commute counts; "Check-out time before/after" stays a clock time, as in PBS.
+  Alt: "lands earlier than it left" — wrong for short flights into another time zone, and refuses morning red-eyes.
+- **P10: CQ is taken off once.** The Structure tab says to enter "days where you are not available" and names only ALP as
+  counting for X-days, and the X-Day Sim counts each placed day once. X-day numbers did not change, only the on-call target.
+- **P11: FEB ends on the last day of February** ("day 0 of March"), in both copies of the table. The table still has a hole on
+  1 March (MAR starts on the 2nd): not guessed, asked.
+- **Tests run the functions out of index.html by name** (`tests/dates/dates_page.js`; `PB_HTML=<file>` runs them on another version).

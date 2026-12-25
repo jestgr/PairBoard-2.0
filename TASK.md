@@ -21,17 +21,31 @@ Not dates, same brief: `pairingCheckOutMins` / dashboard `coMins` (P9), `calcRes
 tables (P11).
 
 ## Done when
-- [ ] P6–P11 right for OCT, DEC, JAN, MAR, AUG (tests that fail on aac301f); npm run check + npm test pass
-- [ ] A period starting on the 1st: same results as before on a sample package
-- [ ] Old saves (stars, crossed-out dates, filters) read correctly, with a test
-- [ ] Android contract check run on a scratch copy; what it needs is reported
-- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+- [x] P6–P11 right for OCT, DEC, JAN, MAR, AUG (tests that fail on aac301f); npm run check + npm test pass
+- [x] A period starting on the 1st: same results as before on a sample package
+- [x] Old saves (stars, crossed-out dates, filters) read correctly, with a test
+- [x] Android contract check run on a scratch copy; what it needs is reported
+- [x] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
 
 ## Progress
 - [x] List of places above; the three scripts and the code read
+- [x] P6–P11 + tests 275bcb0: npm run check 38, npm test 103 pass (29 new). On aac301f 27 of the 28 trip-date tests fail; many of
+      those (OCT too) only because the form changed from day number to date. The bugs themselves: the brief's scripts.
+- [x] Same as before for a period from the 1st: real DEC package (282 trips, its own period is 1–31 Dec) and the same package
+      moved to 1 Oct, 11 filter sets each: list, surviving dates, favourites, conflicts, first 60 trip calendars all identical
+- [x] Browser (Chromium, 390x844 and 820x1180): stars, crossed-out date, vacation, filter saved by v2.0.20 are the same in v2.0.21;
+      period set to 30 Nov – 30 Dec by hand: a DEC 7 trip was drawn on the 6th, now on the 7th; 0 console errors
+- [x] Android, scratch copy: contract check OK (111 facts), smoke test 110 OK — but neither sees that `computeOccurrences` now
+      gives dates; the native card reads whole numbers and would lose its start dates (see Open questions)
+- [ ] Jeff tests the preview, then merges and pushes
 
 ## Open questions
-(none yet)
+1. "EXCPT MO TU FR" trips (every day except these) are shown as flying ONLY on those days: 6 of 282 trips in the DEC package.
+   Found on the way, not in the brief, not changed. Fix next?
+2. Commutable in the bid text is still "Avoid … Check-Out Time > 20:00", which in PBS lets a 01:15 release through. Add a line
+   "Check-Out Time < 05:00"?
+3. FEB without dates in the package: end 28/29 Feb (now) or 1 March? The app's MAR starts on 2 March.
+4. Before this web version goes into the Android app: bridge.js + Card.kt (`occ` as dates), TripFace.startDates, a contract fact.
 
 # TASK: FAR 117 limits (task/far117-limits) — done, waiting for Jeff's test
 
