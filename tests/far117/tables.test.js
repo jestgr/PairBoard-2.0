@@ -28,7 +28,7 @@ const at = (hhmm) => ({ reportRaw: hhmm, reportMins: +hhmm.slice(0, 2) * 60 + +h
 function highlighted(modal) {
   const rows = modal.body.split('<tr').filter((r) => r.includes('active-cell'));
   assert.strictEqual(rows.length, 1, 'one highlighted row');
-  const cells = rows[0].split('<td').slice(1);
+  const cells = rows[0].split('<td').slice(1).map((c) => c.slice(0, c.indexOf('</td>')));
   const on = cells.map((c, i) => [c, i]).filter(([c]) => c.includes('active-cell'));
   assert.strictEqual(on.length, 1, 'one highlighted cell');
   return { band: text('<td' + cells[0]), value: text('<td' + on[0][0]), col: on[0][1] };
