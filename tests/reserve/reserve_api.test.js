@@ -117,3 +117,13 @@ test('rule check: a one-day work run between X-days breaks "min 3 in a row"', ()
   assert.strictEqual(v.errors.length, 1);
   assert.match(v.errors[0], /^Work run on days 6–6 is 1 day, minimum is 3\./);
 });
+
+test('Structure: every day of the period is counted once, CQ days too (P10)', () => {
+  for (const cq of [0, 1, 3]) for (const vac of [0, 3]) for (const alp of [0, 2]) {
+    const { reserve } = loadReserve();
+    Object.assign(reserve.state.inputs, { cq, vac, alp });
+    const c = reserve.calcReserveStructure(Object.assign({ resGuarantee: '72:00' }, NOV));
+    assert.strictEqual(c.xdays + c.onCallDays + cq + vac + alp, 30, `CQ ${cq}, vacation ${vac}, ALP ${alp}`);
+    assert.strictEqual(c.daysFor12M, 30 - cq - vac, 'only ALP counts as available for X-days');
+  }
+});

@@ -17,7 +17,7 @@ function load(filters, withReasons) {
   const endFn = html.indexOf('function applyOccurrenceFilters(startDays, p) {');
   let end = html.indexOf('  return surviving;\n}\n', endFn) + '  return surviving;\n}\n'.length;
   if (withReasons) {      // also occurrenceRemovalReasons + occurrenceDayLabel (the "why is this day grey" helpers)
-    const lbl = html.indexOf('function occurrenceDayLabel(sd, cx) {');
+    const lbl = html.indexOf('function occurrenceDayLabel(startKey) {');
     end = html.indexOf('\n}\n', lbl) + 3;
   }
   assert.ok(start > 0 && endFn > start && end > endFn, 'FILTER MATCHING block found in index.html');
@@ -32,7 +32,10 @@ function load(filters, withReasons) {
     pairingMaxDutyLegs: (p) => Math.max.apply(null, p.tripDays.map((d) => d.legs.length)),
     pairingTotalLegs: (p) => p.tripDays.reduce((n, d) => n + d.legs.length, 0),
     computeOccurrences: (p) => p.starts,
-    getBidPeriodYearMonth: () => ({ year: 2027, month: 0 }),
+    bidPeriodRange: () => ({ start: new Date(2027, 0, 1), end: new Date(2027, 0, 31) }),
+    occurrenceDate: (k, o) => { const a = k.split('-'); return new Date(+a[0], +a[1] - 1, +a[2] + (o || 0)); },
+    dateToKey: (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+    lateNightMins: (m) => m,
     parseBPDate: (s) => { const m = s.split('-'); return new Date(+m[0], +m[1] - 1, +m[2]); },
     localDKey: (y, mo, d) => y + '-' + pad(mo + 1) + '-' + pad(d),
     window: {},
@@ -41,7 +44,9 @@ function load(filters, withReasons) {
   return sandbox;
 }
 
-// January 2027: the 1st is a Friday. `starts` = days of the month the trip departs.
+// January 2027: the 1st is a Friday. `starts` = the dates the trip departs; jan(4) = '2027-01-04'.
+const jan = (...days) => days.map((d) => '2027-01-' + String(d).padStart(2, '0'));
+
 function trip(number, o) {
   const days = o.days || 1;
   const tripDays = [];
@@ -53,7 +58,7 @@ function trip(number, o) {
     number, days, creditHours: 5 * days, blockHours: 4 * days, tafbHours: 24 * days - 12,
     ci: 480, co: 1020, ciStation: 'AAA', coStation: 'AAA',
     layoverStations: days > 1 ? ['CCC'] : [], layovers: [], containsDH: false, containsRedeye: false,
-    tripDays, starts: [4, 5, 6, 7, 8],
+    tripDays, starts: jan(4, 5, 6, 7, 8),
   }, o, { days, tripDays: o.tripDays || tripDays });
 }
 
@@ -141,18 +146,18 @@ test('a stacked filter with a day If removes departures, not the whole trip', ()
   const sb = load([f]);
   const [a, , c] = TRIPS();
   assert.ok(sb.pairingFilterKeeps(c, f), 'the trip itself stays listed');
-  assert.deepStrictEqual(Array.from(sb.applyOccurrenceFilters(c.starts, c)).sort(), [6, 7, 8]);
-  assert.deepStrictEqual(Array.from(sb.applyOccurrenceFilters(a.starts, a)).sort(), [4, 5, 6, 7, 8], 'other stations untouched');
+  assert.deepStrictEqual(Array.from(sb.applyOccurrenceFilters(c.starts, c)).sort(), jan(6, 7, 8));
+  assert.deepStrictEqual(Array.from(sb.applyOccurrenceFilters(a.starts, a)).sort(), jan(4, 5, 6, 7, 8), 'other stations untouched');
   // alone, the day filter takes those departures from every trip
   const sb2 = load([AVOID('pairing-dow', undefined, { dows: [1, 2] })]);
-  assert.deepStrictEqual(Array.from(sb2.applyOccurrenceFilters(a.starts, a)).sort(), [6, 7, 8]);
+  assert.deepStrictEqual(Array.from(sb2.applyOccurrenceFilters(a.starts, a)).sort(), jan(6, 7, 8));
 });
 
 test('a stacked Award with a day If marks only trips that still have such a departure', () => {
   const f = AWARD('pairing-length', 'exact', { value: 3 }, [{ type: 'pairing-dow', params: { dows: [1] } }]);
   const sb = load([f]);
   const trips = TRIPS();
-  const alive = new Map(trips.map((p) => [p.number, new Set(p.number === '1003' ? [6, 7] : p.starts)]));
+  const alive = new Map(trips.map((p) => [p.number, new Set(p.number === '1003' ? jan(6, 7) : p.starts)]));
   sb.awardRanks(trips, [f], alive);
   assert.deepStrictEqual(trips.filter((p) => p._awardLine).map((p) => p.number), ['1004']);
 });
@@ -165,15 +170,15 @@ test('occurrenceRemovalReasons puts each greyed departure on the first filter th
   const [a] = TRIPS();
   const r = sb.occurrenceRemovalReasons(a);
   assert.strictEqual(r.wholeTrip, false);
-  assert.deepStrictEqual(Array.from(r.byFilter, (x) => [x.index, Array.from(x.days)]), [[0, [4]], [1, [5]]]);
-  assert.deepStrictEqual(Array.from(r.surviving).sort(), [6, 7, 8]);
+  assert.deepStrictEqual(Array.from(r.byFilter, (x) => [x.index, Array.from(x.days)]), [[0, jan(4)], [1, jan(5)]]);
+  assert.deepStrictEqual(Array.from(r.surviving).sort(), jan(6, 7, 8));
   assert.deepStrictEqual(Array.from(r.surviving).sort(), Array.from(sb.applyOccurrenceFilters(a.starts, a)).sort(),
     'same result as the real filter run');
-  assert.strictEqual(sb.occurrenceDayLabel(4, r.cx), 'Jan 4');
+  assert.strictEqual(sb.occurrenceDayLabel('2027-01-04'), 'Jan 4');
   // a trip-level filter removes every departure, on that filter
   const fw = AVOID('station', 'checkin', { stations: ['AAA'] });
   const r2 = load([fw, f1], true).occurrenceRemovalReasons(a);
   assert.strictEqual(r2.wholeTrip, true);
-  assert.deepStrictEqual(Array.from(r2.byFilter, (x) => [x.index, Array.from(x.days)]), [[0, [4, 5, 6, 7, 8]]]);
+  assert.deepStrictEqual(Array.from(r2.byFilter, (x) => [x.index, Array.from(x.days)]), [[0, jan(4, 5, 6, 7, 8)]]);
   assert.strictEqual(r2.surviving.size, 0);
 });

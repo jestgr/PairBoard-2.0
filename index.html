@@ -7590,7 +7590,7 @@ function getUSHoliday(year, month, day) {
 
 var DELTA_BID_SCHEDULE = {
   JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-  FEB: { startMonth: 0, startDay: 31, endMonth: 1, endDay: 28 },
+  FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 0 },   // day 0 of March = the last of February, leap years too
   MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
   APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
   MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
@@ -7648,22 +7648,6 @@ function ensureBidPeriod() {
   }
 }
 
-function getBidPeriodYearMonth() {
-  var end = parseBPDate(appState.bidPeriodEnd);
-  if (end && !isNaN(end)) return { year: end.getFullYear(), month: end.getMonth() };
-  var start = parseBPDate(appState.bidPeriodStart);
-  if (start && !isNaN(start)) {
-    var mid = new Date(start.getTime() + 10 * 86400000);
-    return { year: mid.getFullYear(), month: mid.getMonth() };
-  }
-  if (appState.bidMonth) {
-    var MONTHS = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
-    var m = MONTHS[appState.bidMonth.toUpperCase()];
-    if (m != null) return { year: new Date().getFullYear(), month: m };
-  }
-  return null;
-}
-
 function pairingCheckInMins(p) {
   if (!p.checkIn) return null;
   var s = String(p.checkIn).replace(':', '.').replace(/[^\d.]/g, '');
@@ -7684,66 +7668,90 @@ function pairingCheckOutMins(p) {
   var m = parseInt(lastLeg.arrTime.slice(2,4), 10);
   return h * 60 + m + 30;
 }
+// Release time for "commutable, released by …": a release after midnight but before 05:00 is the end of the
+// evening before (24:00 + its time), so it is late, not early. From 05:00 on it is a morning release.
+var COMMUTE_MORNING_MINS = 5 * 60;
+function lateNightMins(mins) { return mins != null && mins < COMMUTE_MORNING_MINS ? mins + 1440 : mins; }
 
-// Occurrence engine — shared by filter + calendar
+// ============================================================
+// TRIP DATES — a departure is its real date, 'YYYY-MM-DD', everywhere: in computeOccurrences, the surviving
+// departures, the filters, the calendars, crossed-out dates and pre-awards. Never a bare day number: a bid
+// period can hold two 30ths (30 Nov – 30 Dec), and "day 10" needs a month.
+// ============================================================
+
+// The bid period's first and last day (local midnight), from the package or the bid month; null when unknown.
+function bidPeriodRange() {
+  var start = parseBPDate(appState.bidPeriodStart), end = parseBPDate(appState.bidPeriodEnd);
+  if (!start || !end || isNaN(start) || isNaN(end)) {
+    var derived = deriveBidPeriodFromMonth();
+    if (!derived) return null;
+    start = derived.start; end = derived.end;
+  }
+  return { start: start, end: end };
+}
+
+function dateToKey(d) { return localDKey(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+// The date `offset` days after a departure date (a trip's day 1 is offset 0).
+function occurrenceDate(startKey, offset) {
+  var a = startKey.split('-');
+  return new Date(+a[0], +a[1] - 1, +a[2] + (offset || 0));
+}
+
+// Every date a departure's trip covers, as keys.
+function occurrenceDateKeys(startKey, tripLen) {
+  var keys = [];
+  for (var o = 0; o < tripLen; o++) keys.push(dateToKey(occurrenceDate(startKey, o)));
+  return keys;
+}
+
+// A date as the bid package prints it ('DEC 10', no year) → the real date: the year that puts it nearest the
+// middle of the bid period. Without a month: the first such day in the period.
+function packageDate(str, range) {
+  var MONTHS = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
+  var m = String(str || '').match(/([A-Z]{3})?\s*(\d{1,2})/i);
+  if (!m) return null;
+  var day = parseInt(m[2], 10), month = m[1] ? MONTHS[m[1].toUpperCase()] : undefined;
+  if (month === undefined) {
+    for (var c = new Date(range.start); c <= range.end; c.setDate(c.getDate() + 1)) {
+      if (c.getDate() === day) return new Date(c);
+    }
+    return new Date(range.start.getFullYear(), range.start.getMonth(), day);
+  }
+  var mid = (range.start.getTime() + range.end.getTime()) / 2, y = range.start.getFullYear(), best = null;
+  for (var i = -1; i <= 1; i++) {
+    var d = new Date(y + i, month, day);
+    if (!best || Math.abs(d - mid) < Math.abs(best - mid)) best = d;
+  }
+  return best;
+}
+
+// The trip's effective dates and its EXCEPT dates in this bid period: { start, end, except: Set of keys }.
+function tripEffective(p, range) {
+  var start = packageDate(p.effectiveStart, range) || range.start;
+  var end = p.effectiveOnly ? start : (packageDate(p.effectiveEnd, range) || range.end);
+  var except = new Set();
+  (p.exceptDates || []).forEach(function(e) {
+    var d = packageDate(e, range);
+    if (d) except.add(dateToKey(d));
+  });
+  return { start: start, end: end, except: except };
+}
+
+// Occurrence engine — shared by filter + calendar. The trip's departure dates ('YYYY-MM-DD'), in order.
 function computeOccurrences(p) {
   var DAY_CODES = {MO:1,TU:2,WE:3,TH:4,FR:5,SA:6,SU:0};
-  var MONTHS    = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
-  function parseLocalDate(str) {
-    if (!str) return null;
-    var m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]));
-    var d = new Date(str);
-    return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }
-
-  var bpStart = parseLocalDate(appState.bidPeriodStart);
-  var bpEnd   = parseLocalDate(appState.bidPeriodEnd);
-
-  // If bid period dates aren't set, derive from month
-  if (!bpStart || !bpEnd) {
-    var derived = deriveBidPeriodFromMonth();
-    if (derived) { bpStart = derived.start; bpEnd = derived.end; }
-  }
-  if (!bpStart || !bpEnd) return [];
-
-  var year = bpStart.getFullYear();
-  var bpMonth = bpStart.getMonth();
-
-  function parseEffectiveDate(str) {
-    if (!str) return null;
-    var m = str.match(/([A-Z]{3})?\s*(\d{1,2})/i);
-    if (!m) return null;
-    var monCode = m[1] ? MONTHS[m[1].toUpperCase()] : null;
-    var mIdx = (monCode !== undefined && monCode !== null) ? monCode : bpMonth;
-    var y = year;
-    if (bpMonth === 11 && mIdx === 0) y = year + 1;
-    return new Date(y, mIdx, parseInt(m[2]));
-  }
-
-  var startDate = parseEffectiveDate(p.effectiveStart) || bpStart;
-  var endDate   = p.effectiveOnly ? startDate : (parseEffectiveDate(p.effectiveEnd) || bpEnd);
-
-  function parseDayNum(str) {
-    if (!str) return null;
-    var m = str.match(/(\d{1,2})/);
-    return m ? parseInt(m[1]) : null;
-  }
-
-  var exceptSet   = new Set((p.exceptDates||[]).map(function(e) { return parseDayNum(e); }).filter(Boolean));
-  var opDows      = new Set((p.operatingDays||[]).map(function(d) { return DAY_CODES[d]; }));
+  var range = bidPeriodRange();
+  if (!range) return [];
+  var eff = tripEffective(p, range);
+  var opDows = new Set((p.operatingDays||[]).map(function(d) { return DAY_CODES[d]; }));
 
   var result = [];
-  var cur = new Date(bpStart);
-  while (cur <= bpEnd) {
-    if (cur >= startDate && cur <= endDate) {
-      var dow = cur.getDay();
-      var dayN = cur.getDate();
-      if ((opDows.size === 0 || opDows.has(dow)) && !exceptSet.has(dayN)) {
-        result.push(dayN);
-      }
-    }
-    cur.setDate(cur.getDate() + 1);
+  for (var cur = new Date(range.start); cur <= range.end; cur.setDate(cur.getDate() + 1)) {
+    if (cur < eff.start || cur > eff.end) continue;
+    if (opDows.size && !opDows.has(cur.getDay())) continue;
+    var key = dateToKey(cur);
+    if (!eff.except.has(key)) result.push(key);
   }
   return result;
 }
@@ -8015,9 +8023,6 @@ function checkPairingPreAwardConflict(p) {
   if (!p || !appState.preAwards || appState.preAwards.size === 0) {
     return { hasConflict: false, conflicts: [] };
   }
-  var bpStartLocal = parseBPDate(appState.bidPeriodStart);
-  var anchor = bpStartLocal || new Date(appState.calYear, appState.calMonth, 1);
-  var ancY = anchor.getFullYear(), ancM = anchor.getMonth(), ancD = anchor.getDate();
   var survMap = appState.survivingMap || new Map();
   var startDays = survMap.has(p.number)
     ? (function(s){ var a=[]; s.forEach(function(v){a.push(v);}); return a; })(survMap.get(p.number))
@@ -8037,9 +8042,7 @@ function checkPairingPreAwardConflict(p) {
   var conflictSet = new Set();
 
   startDays.forEach(function(sd) {
-    for (var o = 0; o < tripLen; o++) {
-      var d = new Date(ancY, ancM, ancD + (sd - 1) + o);
-      var dk = localDKey(d.getFullYear(), d.getMonth(), d.getDate());
+    occurrenceDateKeys(sd, tripLen).forEach(function(dk) {
       if (appState.preAwards.has(dk)) {
         var type = appState.preAwards.get(dk);
         var key = dk + '_' + type;
@@ -8049,7 +8052,7 @@ function checkPairingPreAwardConflict(p) {
           conflicts.push({ dateKey: dk, type: type, label: cfg.label, color: cfg.color });
         }
       }
-    }
+    });
   });
 
   return { hasConflict: conflicts.length > 0, conflicts: conflicts };
@@ -8227,7 +8230,7 @@ function pairingFilterMatch(p, f) {
     return p.tripDays.some(function(d) { return d.legs.some(function(l) { return l.arrCity && stations.has(l.arrCity.toUpperCase()); }); });
   }
   if (f.type === 'commutable') {
-    var ci = pairingCheckInMins(p), co = pairingCheckOutMins(p), ok = true;
+    var ci = pairingCheckInMins(p), co = lateNightMins(pairingCheckOutMins(p)), ok = true;
     if (pr.checkInAfter   != null && ci != null) ok = ok && (ci >= pr.checkInAfter);
     if (pr.checkOutBefore != null && co != null) ok = ok && (co <= pr.checkOutBefore);
     return ok;
@@ -8355,7 +8358,7 @@ function pairingFilterKeeps(p, f) {
   return filterRemovesMatches(f) ? !m : m;
 }
 
-// Is the pairing one this Award filter asks for? `alive` = its departures still standing (a Set of start days).
+// Is the pairing one this Award filter asks for? `alive` = its departures still standing (a Set of dates).
 function pairingMatchesAwardFilter(p, f, alive) {
   if (!pairingConditionsMatch(p, f)) return false;
   var conds = filterConditions(f);
@@ -8389,93 +8392,85 @@ function awardRanks(pairings, filters, survivingMap) {
 
 // What the day/date filters need to know about a pairing; null when there is no bid period.
 function occurrenceFilterContext(p) {
-  var MONTHS    = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
-  var bp = getBidPeriodYearMonth();
-  if (!bp) return null;
-  var effMonth = bp.month;
-  if (p.effectiveStart) {
-    var em = p.effectiveStart.match(/([A-Z]{3})/i);
-    if (em && MONTHS[em[1].toUpperCase()] != null) effMonth = MONTHS[em[1].toUpperCase()];
-  }
-  return { year: bp.year, effMonth: effMonth, tripLen: Math.max(1, p.days || 1), bpEnd: parseBPDate(appState.bidPeriodEnd) };
+  var range = bidPeriodRange();
+  return range && { tripLen: Math.max(1, p.days || 1), bpEnd: range.end };
 }
 
 // One day/date filter (mode 'avoid'): takes the departures it applies to out of `surviving`.
 function applyOneOccurrenceFilter(f, surviving, p, cx) {
   if (!OCCURRENCE_FILTER_TYPES[f.type]) return;
-  var year = cx.year, effMonth = cx.effMonth, tripLen = cx.tripLen, bpEnd = cx.bpEnd;
-
+  var tripLen = cx.tripLen, bpEnd = cx.bpEnd;
 
   if (f.type === 'prefer-off' && f.subtype === 'dates' && f.mode === 'avoid') {
     var blocked = new Set(f.params.dates || []);
     var mn = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    surviving.forEach(function(startDay) {
+    surviving.forEach(function(startKey) {
       for (var offset = 0; offset < tripLen; offset++) {
-        var d = new Date(year, effMonth, startDay + offset);
-        var key = localDKey(d.getFullYear(), d.getMonth(), d.getDate());
+        var d = occurrenceDate(startKey, offset);
+        var key = dateToKey(d);
         var pbsKey = mn[d.getMonth()] + String(d.getDate()).padStart(2, '0');
-        if (blocked.has(key) || blocked.has(pbsKey)) { surviving.delete(startDay); break; }
+        if (blocked.has(key) || blocked.has(pbsKey)) { surviving.delete(startKey); break; }
       }
     });
   }
   if (f.type === 'prefer-off' && f.subtype === 'dow' && f.mode === 'avoid') {
     var dows = new Set(f.params.dows || []);
-    surviving.forEach(function(startDay) {
+    surviving.forEach(function(startKey) {
       for (var offset = 0; offset < tripLen; offset++) {
-        var d = new Date(year, effMonth, startDay + offset);
-        if (dows.has(d.getDay())) { surviving.delete(startDay); break; }
+        var d = occurrenceDate(startKey, offset);
+        if (dows.has(d.getDay())) { surviving.delete(startKey); break; }
       }
     });
   }
   if (f.type === 'prefer-off' && f.subtype === 'range' && f.mode === 'avoid') {
     var rs = parseBPDate(f.params.start), re = parseBPDate(f.params.end);
     if (rs && re) {
-      surviving.forEach(function(startDay) {
+      surviving.forEach(function(startKey) {
         for (var offset = 0; offset < tripLen; offset++) {
-          var d = new Date(year, effMonth, startDay + offset);
-          if (d >= rs && d <= re) { surviving.delete(startDay); break; }
+          var d = occurrenceDate(startKey, offset);
+          if (d >= rs && d <= re) { surviving.delete(startKey); break; }
         }
       });
     }
   }
   if (f.type === 'pairing-dow' && f.mode === 'avoid') {
     var pdows = new Set(f.params.dows || []);
-    surviving.forEach(function(startDay) {
-      var d = new Date(year, effMonth, startDay);
-      if (pdows.has(d.getDay())) surviving.delete(startDay);
+    surviving.forEach(function(startKey) {
+      var d = occurrenceDate(startKey);
+      if (pdows.has(d.getDay())) surviving.delete(startKey);
     });
   }
   if (f.type === 'layover-dow' && f.mode === 'avoid') {
     var ldows = new Set(f.params.dows || []);
-    surviving.forEach(function(startDay) {
+    surviving.forEach(function(startKey) {
       for (var i2 = 0; i2 < p.tripDays.length - 1; i2++) {
         if (!p.tripDays[i2].layoverCity) continue;
-        var d = new Date(year, effMonth, startDay + i2);
-        if (ldows.has(d.getDay())) { surviving.delete(startDay); break; }
+        var d = occurrenceDate(startKey, i2);
+        if (ldows.has(d.getDay())) { surviving.delete(startKey); break; }
       }
     });
   }
   if (f.type === 'layover-range' && f.mode === 'avoid') {
     var lrs = parseBPDate(f.params.start), lre = parseBPDate(f.params.end);
     if (lrs && lre) {
-      surviving.forEach(function(startDay) {
+      surviving.forEach(function(startKey) {
         for (var i3 = 0; i3 < p.tripDays.length - 1; i3++) {
           if (!p.tripDays[i3].layoverCity) continue;
-          var d = new Date(year, effMonth, startDay + i3);
-          if (d >= lrs && d <= lre) { surviving.delete(startDay); break; }
+          var d = occurrenceDate(startKey, i3);
+          if (d >= lrs && d <= lre) { surviving.delete(startKey); break; }
         }
       });
     }
   }
   if (f.type === 'carry-out' && f.mode === 'avoid' && bpEnd) {
-    surviving.forEach(function(startDay) {
-      var endD = new Date(year, effMonth, startDay + tripLen - 1);
-      if (endD > bpEnd) surviving.delete(startDay);
+    surviving.forEach(function(startKey) {
+      var endD = occurrenceDate(startKey, tripLen - 1);
+      if (endD > bpEnd) surviving.delete(startKey);
     });
   }
 }
 
-// The departures (start days) that EVERY day/date condition in `conds` applies to.
+// The departures (dates) that EVERY day/date condition in `conds` applies to.
 function occurrencesMatchingAll(conds, startDays, p) {
   var cx = occurrenceFilterContext(p);
   var hit = null;
@@ -8511,8 +8506,8 @@ function applyOccurrenceFilters(startDays, p) {
 
 // Why are this trip's departures greyed out? The same steps as applyFilters, one filter at a time, top-down:
 // each removed departure is put on the FIRST filter that removes it.
-// Returns { all: [start days], surviving: Set, byFilter: [{ index, filter, days: [start days] }],
-//           dayFilter: Map(start day → filter index), wholeTrip: true if a trip-level filter removed it all }.
+// Returns { all: [dates], surviving: Set, byFilter: [{ index, filter, days: [dates] }],
+//           dayFilter: Map(date → filter index), wholeTrip: true if a trip-level filter removed it all }.
 function occurrenceRemovalReasons(p) {
   var all = computeOccurrences(p);
   var filters = appState.occurrenceFilters || [];
@@ -8533,16 +8528,15 @@ function occurrenceRemovalReasons(p) {
     occurrenceFilterStep(filters[j], surviving, p, cx);
     add(j, before.filter(function(d) { return !surviving.has(d); }));
   }
-  out.cx = cx;
   return out;
 }
 window.occurrenceRemovalReasons = occurrenceRemovalReasons;
 
-// 'Dec 6' for a start day (day of the trip's month, as the filters use it).
-function occurrenceDayLabel(sd, cx) {
+// 'Dec 6' for a departure date.
+function occurrenceDayLabel(startKey) {
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var d = cx ? new Date(cx.year, cx.effMonth, sd) : null;
-  return d ? MON[d.getMonth()] + ' ' + d.getDate() : String(sd);
+  var d = occurrenceDate(startKey);
+  return MON[d.getMonth()] + ' ' + d.getDate();
 }
 
 // ============================================================
@@ -8595,17 +8589,10 @@ function applyFilters() {
 
   // Apply manual occurrence exclusions
   if (appState.excludedOccurrences && appState.excludedOccurrences.size) {
-    var bpAnchor = parseBPDate(appState.bidPeriodStart) || new Date(appState.calYear, appState.calMonth, 1);
-    var ancY0 = bpAnchor.getFullYear(), ancM0 = bpAnchor.getMonth();
-    var ancOrigin = new Date(ancY0, ancM0, 1).getTime();
     appState.excludedOccurrences.forEach(function(exDks, pNum) {
       var surviving = survivingMap.get(pNum);
       if (!surviving) return;
-      exDks.forEach(function(dk) {
-        var dParts = dk.split('-');
-        var relDay = Math.round((new Date(+dParts[0], +dParts[1]-1, +dParts[2]).getTime() - ancOrigin) / 86400000) + 1;
-        surviving.delete(relDay);
-      });
+      exDks.forEach(function(dk) { surviving.delete(dk); });
       if (surviving.size === 0) survivingMap.delete(pNum);
     });
     result = result.filter(function(p) { return survivingMap.has(p.number); });
@@ -8946,18 +8933,16 @@ function showPairingDetail(p, survivingDays) {
   var why = occurrenceRemovalReasons(p);
   var esc = function(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var whyLines = why.byFilter.map(function(r) {
-    var dates = why.wholeTrip ? 'All departures' : r.days.slice().sort(function(a, b) { return a - b; })
-      .map(function(d) { return occurrenceDayLabel(d, why.cx); }).join(', ');
+    var dates = why.wholeTrip ? 'All departures' : r.days.slice().sort().map(occurrenceDayLabel).join(', ');
     var desc = window.filterDescription ? window.filterDescription(r.filter) : r.filter.type;
     return '<div class="pb-why-line" onclick="this.classList.toggle(\'open\')" title="Tap to see all of it">' +
       '<b>' + esc(dates) + '</b> — ' + esc(desc) + '</div>';
   });
-  var exKeys = appState.excludedOccurrences ? appState.excludedOccurrences.get(p.number) : null;
-  if (exKeys && exKeys.size) {
-    var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    var exDates = Array.from(exKeys).sort().map(function(k) {
-      var a = k.split('-'); return MON3[parseInt(a[1], 10) - 1] + ' ' + parseInt(a[2], 10);
-    }).join(', ');
+  // Only dates this trip departs on: before v2.0.21 the conflict pop-up could save dates outside the bid period.
+  var exSaved = appState.excludedOccurrences ? appState.excludedOccurrences.get(p.number) : null;
+  var exKeys = new Set(why.all.filter(function(d) { return exSaved && exSaved.has(d); }));
+  if (exKeys.size) {
+    var exDates = Array.from(exKeys).sort().map(occurrenceDayLabel).join(', ');
     whyLines.push('<div class="pb-why-line"><b>' + esc(exDates) + '</b> — crossed out by you (tap the day to undo)</div>');
   }
   if (whyLines.length) {
@@ -8976,8 +8961,7 @@ function showPairingDetail(p, survivingDays) {
     ? (appState.priorSurvivingMap.get(p.number) || appState.survivingMap.get(p.number))
     : (survivingDays || appState.survivingMap.get(p.number));
   if (!priorSurv) priorSurv = why.surviving;
-  var excludedDks = appState.excludedOccurrences ? appState.excludedOccurrences.get(p.number) : null;
-  renderPairingCalendar(p, priorSurv, excludedDks);
+  renderPairingCalendar(p, priorSurv, exKeys);
 }
 
 function closePairingDetail() {
@@ -8993,8 +8977,6 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
   var el = document.getElementById('pb-pairing-modal-calendar');
   if (!el) return;
 
-  var MONTHS    = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
-  var DAY_CODES = {MO:1,TU:2,WE:3,TH:4,FR:5,SA:6,SU:0};
   var MONTH_NAMES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   var DOW_LABELS  = ['Su','Mo','Tu','We','Th','Fr','Sa'];
   var BAR_COLORS  = [
@@ -9005,65 +8987,14 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
     'rgba(200,150,255,0.75)'
   ];
 
-  function parseLocalDate(str) {
-    if (!str) return null;
-    var m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]));
-    var d = new Date(str);
-    return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }
-
-  var year = new Date().getFullYear();
-  if (appState.bidPeriodStart) {
-    var d = parseLocalDate(appState.bidPeriodStart);
-    if (d) year = d.getFullYear();
-  }
-  var effMonth = null;
-  if (appState.bidPeriodStart) {
-    var dd = parseLocalDate(appState.bidPeriodStart);
-    if (dd) effMonth = dd.getMonth();
-  }
-  if (effMonth === null && appState.bidMonth) {
-    var mx = MONTHS[appState.bidMonth.toUpperCase()];
-    if (mx !== undefined) effMonth = mx;
-  }
-  if (p.effectiveStart) {
-    var em = p.effectiveStart.match(/([A-Z]{3})/i);
-    if (em && MONTHS[em[1].toUpperCase()] !== undefined)
-      effMonth = MONTHS[em[1].toUpperCase()];
-  }
-  if (effMonth === null) { el.innerHTML = ''; return; }
-  var daysInEffMonth = new Date(year, effMonth + 1, 0).getDate();
-
-  var bpStart = parseLocalDate(appState.bidPeriodStart);
-  var bpEnd   = parseLocalDate(appState.bidPeriodEnd);
-  if (!bpStart) bpStart = new Date(year, effMonth, 1);
-  if (!bpEnd)   bpEnd   = new Date(year, effMonth, daysInEffMonth);
+  var range = bidPeriodRange();
+  if (!range) { el.innerHTML = ''; return; }
+  var bpStart = range.start, bpEnd = range.end;
 
   var calStart = new Date(bpStart);
   calStart.setDate(calStart.getDate() - calStart.getDay());
   var calEnd = new Date(bpEnd);
   calEnd.setDate(calEnd.getDate() + (6 - calEnd.getDay()));
-
-  function parseEffectiveDate(str) {
-    if (!str) return null;
-    var m = str.match(/([A-Z]{3})?\s*(\d{1,2})/i);
-    if (!m) return null;
-    var monCode = m[1] ? MONTHS[m[1].toUpperCase()] : null;
-    var mIdx = (monCode !== undefined && monCode !== null) ? monCode : effMonth;
-    var y = year;
-    if (effMonth === 11 && mIdx === 0) y = year + 1;
-    return new Date(y, mIdx, parseInt(m[2]));
-  }
-  function parseDayNum(str) {
-    if (!str) return null;
-    var m = str.match(/([A-Z]{3})?\s*(\d{1,2})/i);
-    return m ? parseInt(m[2]) : null;
-  }
-  var startDate = parseEffectiveDate(p.effectiveStart) || bpStart;
-  var endDate   = p.effectiveOnly ? startDate : (parseEffectiveDate(p.effectiveEnd) || bpEnd);
-  var exceptSet = new Set((p.exceptDates||[]).map(function(e) { return parseDayNum(e); }).filter(Boolean));
-  var opDows    = new Set((p.operatingDays||[]).map(function(d) { return DAY_CODES[d]; }));
 
   var ciMins = 0;
   if (p.checkIn) {
@@ -9074,53 +9005,26 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
   var tafbMins  = p.tafbHours ? Math.round(p.tafbHours * 60) : tripDays * 1440;
   var totalMins = ciMins + tafbMins;
 
-  function dateKey(dt) {
-    return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
-  }
-
-  var occurrences = [];
-  var occDates = [];
-  var oCur = new Date(bpStart);
-  while (oCur <= bpEnd) {
-    if (oCur >= startDate && oCur <= endDate) {
-      var dow = oCur.getDay();
-      var dn  = oCur.getDate();
-      if ((opDows.size === 0 || opDows.has(dow)) && !exceptSet.has(dn)) {
-        occurrences.push(dn);
-        occDates.push(new Date(oCur));
-      }
-    }
-    oCur.setDate(oCur.getDate() + 1);
-  }
+  var occurrences = computeOccurrences(p);
   var survivingSet = survivingDays instanceof Set ? survivingDays : new Set(occurrences);
 
   var dayBars = {};
-  occDates.forEach(function(occDt, occIdx) {
-    var startDay   = occDt.getDate();
-    var isExcluded = excludedDateKeys && excludedDateKeys.has(dateKey(occDt));
-    var isAlive    = survivingSet.has(startDay) && !isExcluded;
+  occurrences.forEach(function(startKey, occIdx) {
+    var isExcluded = excludedDateKeys && excludedDateKeys.has(startKey);
+    var isAlive    = survivingSet.has(startKey) && !isExcluded;
     for (var offset = 0; offset < tripDays + 1; offset++) {
-      var dt = new Date(occDt.getFullYear(), occDt.getMonth(), occDt.getDate() + offset);
       var dayStartMins = offset * 1440;
       if (dayStartMins >= totalMins) break;
       var barStart = Math.max(0, offset === 0 ? ciMins / 1440 : 0);
       var barEnd   = Math.min(1, (totalMins - dayStartMins) / 1440);
       if (barEnd <= barStart) continue;
-      var key = dateKey(dt);
+      var key = dateToKey(occurrenceDate(startKey, offset));
       if (!dayBars[key]) dayBars[key] = [];
       dayBars[key].push({ left: barStart, width: barEnd - barStart, occIdx: occIdx, isAlive: isAlive, isExcluded: isExcluded });
     }
   });
 
-  var effDates    = new Set();
-  var exceptDates = new Set();
-  var eCur = new Date(startDate);
-  while (eCur <= endDate) {
-    var dkey = dateKey(eCur);
-    if (exceptSet.has(eCur.getDate())) exceptDates.add(dkey);
-    else effDates.add(dkey);
-    eCur.setDate(eCur.getDate() + 1);
-  }
+  var eff = tripEffective(p, range);
 
   var bpEndStr = ' – ' + MONTH_NAMES[bpEnd.getMonth()] + ' ' + bpEnd.getDate() + ', ' + bpEnd.getFullYear();
   var html = '<div style="font-family:var(--font-mono);font-size:11px;user-select:none;">';
@@ -9136,7 +9040,7 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
   html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">';
   var cur = new Date(calStart);
   while (cur <= calEnd) {
-    var key     = dateKey(cur);
+    var key     = dateToKey(cur);
     var dayNum  = cur.getDate();
     var inBidPeriod = cur >= bpStart && cur <= bpEnd;
     var segments = dayBars[key] || [];
@@ -9146,8 +9050,8 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
     var textColor   = 'var(--pb-text-muted)';
     var opacity     = inBidPeriod ? '1' : '0.3';
     if (inBidPeriod) {
-      if (effDates.has(key))    bgColor = 'rgba(255,176,32,0.05)';
-      if (exceptDates.has(key)) bgColor = 'rgba(224,85,85,0.1)';
+      if (cur >= eff.start && cur <= eff.end)
+        bgColor = eff.except.has(key) ? 'rgba(224,85,85,0.1)' : 'rgba(255,176,32,0.05)';
     }
     var barsHtml = '';
     segments.forEach(function(seg, si) {
@@ -9163,22 +9067,22 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
       barsHtml += '<div style="position:absolute;top:' + top + 'px;left:' + leftPct + '%;width:' + widthPct + '%;height:' + BAR_H + 'px;background:' + color + ';border-radius:2px;overflow:hidden;">' + barInner + '</div>';
     });
     
-    var dayStartKey = dateKey(cur);
-    var isStartDay = occDates.some(function(od) { return dateKey(od) === dayStartKey; });
+    var dayStartKey = key;
+    var isStartDay = occurrences.indexOf(dayStartKey) >= 0;
     var cellCursor = isStartDay ? 'cursor:pointer;' : 'cursor:default;';
     // A tap on any box where a grey (filter-removed) bar shows explains it — not only the departure day, the
     // bar's later days too (a late check-in leaves only a sliver on the departure day). A departure day of an
     // active departure keeps crossing out / restoring.
-    var isFilteredStart = isStartDay && !survivingSet.has(cur.getDate()) &&
+    var isFilteredStart = isStartDay && !survivingSet.has(dayStartKey) &&
       !(excludedDateKeys && excludedDateKeys.has(dayStartKey));
     var greyStarts = [];
     segments.forEach(function(seg) {
       if (seg.isAlive || seg.isExcluded) return;
-      var sdg = occDates[seg.occIdx].getDate();
+      var sdg = occurrences[seg.occIdx];
       if (greyStarts.indexOf(sdg) < 0) greyStarts.push(sdg);
     });
     var greyClick = ' onclick="if(window.pbShowGreyReason) window.pbShowGreyReason(event, \'' + p.number + '\', \'' +
-      (isFilteredStart ? String(cur.getDate()) : greyStarts.join(',')) + '\')"';
+      (isFilteredStart ? dayStartKey : greyStarts.join(',')) + '\')"';
     var clickAttr = isFilteredStart ? greyClick
       : isStartDay ? ' onclick="if(window.pbToggleOccurrence) window.pbToggleOccurrence(event, \'' + p.number + '\', \'' + dayStartKey + '\')"'
       : greyStarts.length ? greyClick : '';
@@ -9219,9 +9123,9 @@ window.pbShowGreyReason = function(event, pNum, startDays) {
   var p = (appState.pairings || []).find(function(x) { return x.number === pNum; });
   if (!line || !p) return;
   var why = occurrenceRemovalReasons(p);
-  // startDays: one start day, or several 'a,b' (a box where more than one grey departure shows)
-  line.textContent = String(startDays).split(',').map(function(x) {
-    var sd = parseInt(x, 10), i = why.dayFilter.get(sd), label = 'Departure ' + occurrenceDayLabel(sd, why.cx);
+  // startDays: one departure date, or several 'a,b' (a box where more than one grey departure shows)
+  line.textContent = String(startDays).split(',').map(function(sd) {
+    var i = why.dayFilter.get(sd), label = 'Departure ' + occurrenceDayLabel(sd);
     return i == null ? label + ': not removed by a filter'
       : label + ': removed by ' + (window.filterDescription ? window.filterDescription(why.byFilter.filter(function(r) {
           return r.index === i; })[0].filter) : 'a filter');
@@ -9356,9 +9260,6 @@ function openDayInspectorDrawer(dateKey, catFilter) {
   var paSection = drawer.querySelector('.pb-day-drawer__pa-section');
   if (paSection) paSection.innerHTML = paButtonsHtml;
 
-  var bpStartLocal = parseBPDate(appState.bidPeriodStart);
-  var anchor = bpStartLocal || new Date(appState.calYear, appState.calMonth, 1);
-  var ancY = anchor.getFullYear(), ancM = anchor.getMonth(), ancD = anchor.getDate();
   var survMap = appState.survivingMap || new Map();
 
   // The day view shows the same trips as the calendar buttons (Favs / All Trips / Filtered).
@@ -9373,11 +9274,7 @@ function openDayInspectorDrawer(dateKey, catFilter) {
     : calMode === 'favs' ? appState.pairings.filter(function(p) { return isFavorite(p.number); })
     : appState.pairings;
   var dayOf = function(sd, tripLen) {          // 1-based day of the trip on dateKey, or 0
-    for (var o = 0; o < tripLen; o++) {
-      var d = new Date(ancY, ancM, ancD + (sd - 1) + o);
-      if (localDKey(d.getFullYear(), d.getMonth(), d.getDate()) === dateKey) return o + 1;
-    }
-    return 0;
+    return occurrenceDateKeys(sd, tripLen).indexOf(dateKey) + 1;
   };
   var touchesDay = function(p, allDeps) {
     var tripLen = Math.max(1, p.days || 1);
@@ -9599,9 +9496,6 @@ window.toggleDrawerPreAward = toggleDrawerPreAward;
 //   dateMap:  dateKey -> [ {number,slotIdx,color,position} ]
 //   slotMap:  dateKey -> maxSlotIdx+1 (how many slots on that date)
 function buildFavSlotMap() {
-  var bpStart  = parseBPDate(appState.bidPeriodStart);
-  var anchor   = bpStart || new Date(appState.calYear, appState.calMonth, 1);
-  var ancY = anchor.getFullYear(), ancM = anchor.getMonth(), ancD = anchor.getDate();
   var survMap  = appState.survivingMap || new Map();
 
   var favPairings = appState.pairings.filter(function(p) {
@@ -9620,12 +9514,7 @@ function buildFavSlotMap() {
     var color    = favPairingColor(idx, tier);
 
     startDays.forEach(function(sd) {
-      var keys = [];
-      for (var o = 0; o < tripLen; o++) {
-        var d = new Date(ancY, ancM, ancD + (sd - 1) + o);
-        keys.push(localDKey(d.getFullYear(), d.getMonth(), d.getDate()));
-      }
-      intervals.push({ p: p, color: color, keys: keys });
+      intervals.push({ p: p, color: color, keys: occurrenceDateKeys(sd, tripLen) });
     });
   });
 
@@ -9767,16 +9656,13 @@ function renderCalendar() {
     var avgPay = totalTrips > 0 ? (totalCreditHours / totalTrips).toFixed(1) + 'h' : '—';
     var dowCounts = [0,0,0,0,0,0,0];
     var dowNames  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    var anc = bpStartLocal || new Date(y, m, 1);
-    var ancY = anc.getFullYear(), ancM = anc.getMonth();
     var useSurv = (_calMode === 'filtered');
     pool.forEach(function(p) {
       var sDays = (useSurv && appState.survivingMap && appState.survivingMap.has(p.number))
         ? (function(s){ var a=[]; s.forEach(function(v){a.push(v);}); return a; })(appState.survivingMap.get(p.number))
         : computeOccurrences(p);
       sDays.forEach(function(sd) {
-        var d = new Date(ancY, ancM, sd);
-        dowCounts[d.getDay()]++;
+        dowCounts[occurrenceDate(sd).getDay()]++;
       });
     });
     var maxDowIdx = 0;
@@ -9798,8 +9684,6 @@ function renderCalendar() {
   if (_calMode !== 'favs') {
     var pool = (_calMode === 'filtered') ? appState.filteredPairings : appState.pairings;
     var survMap = appState.survivingMap || new Map();
-    var anchor  = bpStartLocal || new Date(y, m, 1);
-    var ancY = anchor.getFullYear(), ancM = anchor.getMonth(), ancD = anchor.getDate();
     var useSurv = (_calMode === 'filtered');
     pool.forEach(function(p) {
       var startDays = (useSurv && survMap.has(p.number))
@@ -9807,9 +9691,7 @@ function renderCalendar() {
         : computeOccurrences(p);
       startDays.forEach(function(sd) {
         // Count only the START day
-        var d = new Date(ancY, ancM, ancD + (sd - 1));
-        var key = localDKey(d.getFullYear(), d.getMonth(), d.getDate());
-        dayCountMap.set(key, (dayCountMap.get(key) || 0) + 1);
+        dayCountMap.set(sd, (dayCountMap.get(sd) || 0) + 1);
       });
     });
   }
@@ -9885,8 +9767,6 @@ function renderCalendar() {
     if (inBP) {
       var poolForComp = (_calMode === 'filtered') ? appState.filteredPairings : appState.pairings;
       var c1 = 0, c2 = 0, c3 = 0, c4 = 0, c5 = 0;
-      var ancC = bpStartLocal || new Date(y, m, 1);
-      var ancCY = ancC.getFullYear(), ancCM = ancC.getMonth(), ancCD = ancC.getDate();
       var survMapComp = appState.survivingMap || new Map();
       var useSurv = (_calMode === 'filtered');
       poolForComp.forEach(function(p) {
@@ -9894,8 +9774,7 @@ function renderCalendar() {
           ? (function(s){ var a=[]; s.forEach(function(v){a.push(v);}); return a; })(survMapComp.get(p.number))
           : computeOccurrences(p);
         sDays.forEach(function(sd) {
-          var d = new Date(ancCY, ancCM, ancCD + (sd - 1));
-          if (localDKey(d.getFullYear(), d.getMonth(), d.getDate()) === dateKey) {
+          if (sd === dateKey) {
             var dLen = p.days || 1;
             if (dLen === 1) c1++;
             else if (dLen === 2) c2++;
@@ -10164,6 +10043,7 @@ PB.pairings.localDKey          = localDKey;
 PB.pairings.parseBPDate        = parseBPDate;
 PB.pairings.pairingCheckInMins = pairingCheckInMins;
 PB.pairings.pairingCheckOutMins= pairingCheckOutMins;
+PB.pairings.lateNightMins      = lateNightMins;
 PB.pairings.buildPairingCard   = buildPairingCard;
 PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
@@ -10386,9 +10266,6 @@ PB.modules.register({
   // ── conflict helpers ─────────────────────────────────────────
   // Returns [{pNum, startDk}] for each fav occurrence overlapping dateKey
   function favConflictsOnDate(dateKey) {
-    var bpStart = parseBPDate(appState.bidPeriodStart);
-    var anchor  = bpStart || new Date(appState.calYear, appState.calMonth, 1);
-    var ancY = anchor.getFullYear(), ancM = anchor.getMonth();
     var survMap = appState.survivingMap || new Map();
     var conflicts = [];
     appState.pairings.forEach(function(p) {
@@ -10399,15 +10276,7 @@ PB.modules.register({
         : allOcc;
       var tripLen = Math.max(1, p.days || 1);
       occ.forEach(function(sd) {
-        for (var o = 0; o < tripLen; o++) {
-          var d = new Date(ancY, ancM, sd + o);
-          if (localDKey(d.getFullYear(), d.getMonth(), d.getDate()) === dateKey) {
-            // startDk = the start date of this occurrence
-            var startD = new Date(ancY, ancM, sd);
-            conflicts.push({ pNum: p.number, startDk: localDKey(startD.getFullYear(), startD.getMonth(), startD.getDate()) });
-            return; // one conflict per occurrence
-          }
-        }
+        if (occurrenceDateKeys(sd, tripLen).indexOf(dateKey) >= 0) conflicts.push({ pNum: p.number, startDk: sd });
       });
     });
     return conflicts;
@@ -10641,9 +10510,6 @@ PB.modules.register({
   // Hook for pairings filter: returns pairings whose occurrences conflict with any pre-award
   window.pbPreAwardsConflicts = function(pairings) {
     if (!appState.preAwards.size) return [];
-    var bpStart = parseBPDate(appState.bidPeriodStart);
-    var anchor  = bpStart || new Date(appState.calYear, appState.calMonth, 1);
-    var ancY = anchor.getFullYear(), ancM = anchor.getMonth();
     var survMap = appState.survivingMap || new Map();
     return pairings.filter(function(p) {
       var occ = survMap.has(p.number)
@@ -10651,11 +10517,7 @@ PB.modules.register({
         : computeOccurrences(p);
       var tripLen = Math.max(1, p.days || 1);
       return occ.some(function(sd) {
-        for (var o = 0; o < tripLen; o++) {
-          var d = new Date(ancY, ancM, sd + o);
-          if (appState.preAwards.has(localDKey(d.getFullYear(), d.getMonth(), d.getDate()))) return true;
-        }
-        return false;
+        return occurrenceDateKeys(sd, tripLen).some(function(dk) { return appState.preAwards.has(dk); });
       });
     });
   };
@@ -10762,23 +10624,8 @@ function renderDayPairingsPanel(dk) {
   var pairings = appState.pairings || [];
   if (!pairings.length) { panel.style.display = 'none'; return; }
 
-  // Determine bid-period anchor year/month (mirrors computeOccurrences internals)
-  var anchorY, anchorM;
-  var bpStr = appState.bidPeriodStart;
-  if (bpStr) {
-    var bpD = new Date(bpStr + (bpStr.length === 10 ? 'T00:00:00' : ''));
-    if (!isNaN(bpD)) { anchorY = bpD.getFullYear(); anchorM = bpD.getMonth(); }
-  }
-  if (anchorY === undefined) { anchorY = appState.calYear; anchorM = appState.calMonth; }
-
   // Find pairings whose occurrence starts on dk
-  var matching = pairings.filter(function(p) {
-    var occs = computeOccurrences(p); // day-of-month numbers
-    return occs.some(function(dayNum) {
-      var d = new Date(anchorY, anchorM, dayNum);
-      return localDKey(d.getFullYear(), d.getMonth(), d.getDate()) === dk;
-    });
-  });
+  var matching = pairings.filter(function(p) { return computeOccurrences(p).indexOf(dk) >= 0; });
 
   var parts = dk.split('-');
   var label = (parts[1] || '') + '/' + (parts[2] || '');
@@ -10894,7 +10741,7 @@ function renderDayPairingsPanel(dk) {
   function commute(arr, ciLim, coLim) {
     var front = 0, back = 0, both = 0;
     arr.forEach(function(p) {
-      var ci = ciMins(p), co = coMins(p);
+      var ci = ciMins(p), co = PB.pairings.lateNightMins(coMins(p));   // the same rule as the Commutable filter
       var okF = ci != null && ci >= ciLim;
       var okB = co != null && co <= coLim;
       if (okF && okB) { both++; front++; back++; }
@@ -12233,7 +12080,8 @@ function renderDayPairingsPanel(dk) {
     }
     if (s.extraXDay) xdays += 1;
 
-    var onCallDays = Math.max(0, daysFor12M - xdays - cq - alp);
+    // CQ is already out of daysFor12M (it is a day not available); only ALP is still in there
+    var onCallDays = Math.max(0, daysFor12M - xdays - alp);
     var scRow = SHORT_CALL_TABLE[lookupIdx];
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
@@ -16927,7 +16775,7 @@ function parseBidPeriod(page1Text, fallbackMonth, fallbackYear) {
 
   const DELTA_BID_MONTHS = {
     JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-    FEB: { startMonth: 0, startDay: 31, endMonth: 1, endDay: 28 },
+    FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 0 },   // day 0 of March = the last of February, leap years too
     MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
     APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
     MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
