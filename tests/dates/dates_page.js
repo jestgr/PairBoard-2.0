@@ -45,7 +45,7 @@ function load(state) {
     }, state),
     document: { getElementById: el },
     PB: { modules: { active: () => null }, bus: { on() {} } },
-    _favFilterActive: false, _paFilterActive: false, COMMUTE_MORNING_MINS: 300,
+    _favFilterActive: false, _paFilterActive: false, COMMUTE_MORNING_MINS: 300, COMMUTE_EARLY_DEFAULT: 120,
     saveBidFilters() {}, renderTripList() {}, renderCalendar() {},
     isFavorite: (n) => c.appState.favorites.has(n), getFavoriteTier: () => 1, favPairingColor: () => 'c',
     els,
@@ -53,7 +53,7 @@ function load(state) {
   c.window = c;
   vm.createContext(c);
   const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
-    'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripEffective', 'computeOccurrences',
+    'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
     'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'checkPairingPreAwardConflict',
     'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'renderPairingCalendar'];
   vm.runInContext(between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +

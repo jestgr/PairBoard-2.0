@@ -4645,6 +4645,7 @@ PB.legacy.far117 = (function() {
     /* Commutability */
     commuteCI:       { default: '10:00' },
     commuteExit:     { default: '20:00' },
+    commuteEarly:    { default: '02:00' },   /* a release before this belongs to the evening before */
 
     /* Diagnostics */
     showDiagBadge:   { default: 'whenIssues', options: ['always', 'whenIssues', 'never'] },
@@ -4720,12 +4721,13 @@ PB.legacy.far117 = (function() {
         '<div class="card">',
           '<div class="card__header">',
             '<div><h3 class="card__title">Commutability window</h3>',
-            '<p class="card__subtitle">Pairings within this window are flagged commutable on the dashboard.</p></div>',
+            '<p class="card__subtitle">Pairings within this window are flagged commutable on the dashboard. A release after midnight but before the early-morning time counts as too late; 00:00 = every release after midnight is OK.</p></div>',
           '</div>',
           '<div class="card__body">',
             '<div class="field-row">',
               field('CI no earlier than', input('pref-commute-ci', s.get('commuteCI', '10:00'), '10:00', '')),
               field('CO no later than',   input('pref-commute-co', s.get('commuteExit', '20:00'), '20:00', '')),
+              field('Early-morning release OK from', input('pref-commute-early', s.get('commuteEarly', '02:00'), '02:00', '')),
             '</div>',
           '</div>',
         '</div>',
@@ -4854,17 +4856,19 @@ PB.legacy.far117 = (function() {
       root.querySelector('#pref-equip').addEventListener('input', function(e) { s.set('equipment', e.target.value); });
 
       // Commutability time inputs — normalize to HH:MM on blur
-      ['pref-commute-ci', 'pref-commute-co'].forEach(function(id) {
-        var el = root.querySelector('#' + id);
+      [['pref-commute-ci', 'commuteCI'], ['pref-commute-co', 'commuteExit'], ['pref-commute-early', 'commuteEarly']].forEach(function(pair) {
+        var el = root.querySelector('#' + pair[0]);
         if (!el) return;
         el.addEventListener('change', function() {
           var raw = el.value.trim().replace(/[^\d:]/g, '');
+          if (!raw && pair[1] === 'commuteEarly') raw = s.schema.commuteEarly.default;   // emptied: back to 02:00, not 00:00
+          if (/^\d{3,4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);        // 0300 = 03:00
           var parts = raw.split(':');
           var h = parseInt(parts[0]||0), m = parseInt(parts[1]||0);
           h = Math.min(23, Math.max(0, h)); m = Math.min(59, Math.max(0, m));
           var norm = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
           el.value = norm;
-          s.set(id === 'pref-commute-ci' ? 'commuteCI' : 'commuteExit', norm);
+          s.set(pair[1], norm);
         });
       });
 
@@ -7590,7 +7594,7 @@ function getUSHoliday(year, month, day) {
 
 var DELTA_BID_SCHEDULE = {
   JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-  FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 0 },   // day 0 of March = the last of February, leap years too
+  FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 1 },   // 31 Jan – 1 Mar, leap years too
   MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
   APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
   MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
@@ -7668,10 +7672,19 @@ function pairingCheckOutMins(p) {
   var m = parseInt(lastLeg.arrTime.slice(2,4), 10);
   return h * 60 + m + 30;
 }
-// Release time for "commutable, released by …": a release after midnight but before 05:00 is the end of the
-// evening before (24:00 + its time), so it is late, not early. From 05:00 on it is a morning release.
-var COMMUTE_MORNING_MINS = 5 * 60;
-function lateNightMins(mins) { return mins != null && mins < COMMUTE_MORNING_MINS ? mins + 1440 : mins; }
+// Release time for "commutable, released by …": a release before `earlyFrom` (the pilot's choice) is the end of the
+// evening before (24:00 + its time), so it is late, not early. From that minute on it is a morning release.
+var COMMUTE_EARLY_DEFAULT = 2 * 60;
+// The pilot's choice in a Commutable filter's params; filters saved before it existed have none.
+function commuteEarlyFrom(params) {
+  var v = params && params.checkOutEarliest;
+  return typeof v === 'number' && v >= 0 && v < 1440 ? v : COMMUTE_EARLY_DEFAULT;
+}
+function lateNightMins(mins, earlyFrom) {
+  if (mins == null) return null;
+  var clock = mins % 1440;                     // arrival 23:45 + 30 min = 00:15, not 24:15
+  return clock < earlyFrom ? clock + 1440 : clock;
+}
 
 // ============================================================
 // TRIP DATES — a departure is its real date, 'YYYY-MM-DD', everywhere: in computeOccurrences, the surviving
@@ -7726,12 +7739,30 @@ function packageDate(str, range) {
   return best;
 }
 
+// The weekdays a trip departs on: { days: ['MO', …] in week order, text: as the package prints it, dates: ['DEC 10', …] }.
+// The package has two forms: "MO TU" (these days) and "EXCPT MO TU" (every day except these; p.exceptDays, while
+// p.operatingDays holds the printed days). "EXCPT DEC 10" names dates, not weekdays. Always ask here, never read
+// p.operatingDays directly. It reads the saved header line, so packages imported earlier need no new import.
+function tripDayRule(p) {
+  var WEEK = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], printed = p.operatingDays || [];
+  if (!p.exceptDays) return { days: WEEK.filter(function(d) { return printed.indexOf(d) >= 0; }), text: printed.join(' '), dates: [] };
+  var head = String((p.rawBlock || [])[0] || '').replace(/\s+/g, ' ').split('EFFECTIVE')[0].split('EXCPT');
+  var weekdays = function(s) { return s.match(/\b(MO|TU|WE|TH|FR|SA|SU)\b/g) || []; };
+  var on = head.length > 1 ? weekdays(head[0]) : [], off = head.length > 1 ? weekdays(head[1]) : printed;
+  var dates = ((head[1] || '').match(/\b[A-Z]{3}\s*\.?\s*\d{1,2}\b/g) || []).map(function(s) { return s.replace(/[\s.]*(\d+)$/, ' $1'); });
+  return {
+    days: WEEK.filter(function(d) { return (!on.length || on.indexOf(d) >= 0) && off.indexOf(d) < 0; }),
+    text: on.concat('EXCPT', off, dates).join(' '),
+    dates: dates
+  };
+}
+
 // The trip's effective dates and its EXCEPT dates in this bid period: { start, end, except: Set of keys }.
 function tripEffective(p, range) {
   var start = packageDate(p.effectiveStart, range) || range.start;
   var end = p.effectiveOnly ? start : (packageDate(p.effectiveEnd, range) || range.end);
   var except = new Set();
-  (p.exceptDates || []).forEach(function(e) {
+  (p.exceptDates || []).concat(tripDayRule(p).dates).forEach(function(e) {
     var d = packageDate(e, range);
     if (d) except.add(dateToKey(d));
   });
@@ -7744,7 +7775,8 @@ function computeOccurrences(p) {
   var range = bidPeriodRange();
   if (!range) return [];
   var eff = tripEffective(p, range);
-  var opDows = new Set((p.operatingDays||[]).map(function(d) { return DAY_CODES[d]; }));
+  var opDows = new Set(tripDayRule(p).days.map(function(d) { return DAY_CODES[d]; }));
+  if (p.exceptDays && !opDows.size) return [];      // every weekday excepted
 
   var result = [];
   for (var cur = new Date(range.start); cur <= range.end; cur.setDate(cur.getDate() + 1)) {
@@ -8230,7 +8262,7 @@ function pairingFilterMatch(p, f) {
     return p.tripDays.some(function(d) { return d.legs.some(function(l) { return l.arrCity && stations.has(l.arrCity.toUpperCase()); }); });
   }
   if (f.type === 'commutable') {
-    var ci = pairingCheckInMins(p), co = lateNightMins(pairingCheckOutMins(p)), ok = true;
+    var ci = pairingCheckInMins(p), co = lateNightMins(pairingCheckOutMins(p), commuteEarlyFrom(pr)), ok = true;
     if (pr.checkInAfter   != null && ci != null) ok = ok && (ci >= pr.checkInAfter);
     if (pr.checkOutBefore != null && co != null) ok = ok && (co <= pr.checkOutBefore);
     return ok;
@@ -8642,7 +8674,7 @@ function buildPairingCard(p) {
   var card = document.createElement('div');
   card.className = 'pb-trip-card';
 
-  var days   = (p.operatingDays || []).join(' ') || '—';
+  var days   = tripDayRule(p).text || '—';
   var eff    = p.effectiveOnly
     ? (p.effectiveStart || '—')
     : (p.effectiveStart && p.effectiveEnd
@@ -8824,7 +8856,7 @@ function formatPairingDisplay(p) {
   function c(s, w)  { return String(s == null ? '' : s).padEnd(w); }
 
   var out = [];
-  var daysStr = p.operatingDays.join(' ');
+  var daysStr = tripDayRule(p).text;
   var effStr  = p.effectiveOnly
     ? p.effectiveStart + ' ONLY'
     : (p.effectiveEnd ? p.effectiveStart + ' - ' + p.effectiveEnd : p.effectiveStart || '');
@@ -8893,7 +8925,7 @@ function showPairingDetail(p, survivingDays) {
     ? (p.effectiveStart || '—')
     : (p.effectiveStart || '—') + (p.effectiveEnd ? '–' + p.effectiveEnd : '');
   document.getElementById('pb-pairing-modal-title').textContent =
-    '#' + p.number + '  ·  ' + p.days + '-day  ·  ' + (p.operatingDays.join(' ') || '—') + '  ·  ' + effStr;
+    '#' + p.number + '  ·  ' + p.days + '-day  ·  ' + (tripDayRule(p).text || '—') + '  ·  ' + effStr;
 
   var rawDisplay = formatPairingDisplay(p);
   var escaped = rawDisplay
@@ -10036,6 +10068,7 @@ PB.pairings.closePairingDetail = closePairingDetail;
 PB.pairings.renderCalendar     = renderCalendar;
 PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
+PB.pairings.tripDayRule        = tripDayRule;
 PB.pairings.pairingLayovers    = pairingLayovers;
 PB.pairings.fbParseTimeInput   = fbParseTimeInput;
 PB.pairings.fmtFilterMins      = fmtFilterMins;
@@ -10044,6 +10077,7 @@ PB.pairings.parseBPDate        = parseBPDate;
 PB.pairings.pairingCheckInMins = pairingCheckInMins;
 PB.pairings.pairingCheckOutMins= pairingCheckOutMins;
 PB.pairings.lateNightMins      = lateNightMins;
+PB.pairings.commuteEarlyFrom   = commuteEarlyFrom;
 PB.pairings.buildPairingCard   = buildPairingCard;
 PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
@@ -10738,10 +10772,10 @@ function renderDayPairingsPanel(dk) {
       maxTAFB:  Math.max.apply(null, tafbs), minTAFB:  Math.min.apply(null, tafbs), avgTAFB: sum(tafbs) / arr.length
     };
   }
-  function commute(arr, ciLim, coLim) {
+  function commute(arr, ciLim, coLim, coEarly) {
     var front = 0, back = 0, both = 0;
     arr.forEach(function(p) {
-      var ci = ciMins(p), co = PB.pairings.lateNightMins(coMins(p));   // the same rule as the Commutable filter
+      var ci = ciMins(p), co = PB.pairings.lateNightMins(coMins(p), coEarly);   // the same rule as the Commutable filter
       var okF = ci != null && ci >= ciLim;
       var okB = co != null && co <= coLim;
       if (okF && okB) { both++; front++; back++; }
@@ -10846,7 +10880,7 @@ function renderDayPairingsPanel(dk) {
     '</div>';
   }
 
-  function renderLengthCards(pairings, lengths, ciLim, coLim) {
+  function renderLengthCards(pairings, lengths, ciLim, coLim, coEarly) {
     if (!lengths.length) return '';
     var allStats = calcStats(pairings);
     var domPay  = allStats ? allStats.maxPay  : 1;
@@ -10859,7 +10893,7 @@ function renderDayPairingsPanel(dk) {
       var st  = calcStats(sub);
       if (!st) return '';
       var pct = Math.round(sub.length / pairings.length * 100);
-      var cm  = commute(sub, ciLim, coLim);
+      var cm  = commute(sub, ciLim, coLim, coEarly);
       var col = bandColor(i);
 
       var comRow =
@@ -11003,13 +11037,12 @@ function renderDayPairingsPanel(dk) {
       { code: 'MO', label: 'M' }, { code: 'TU', label: 'T' }, { code: 'WE', label: 'W' },
       { code: 'TH', label: 'T' }, { code: 'FR', label: 'F' }, { code: 'SA', label: 'S' }, { code: 'SU', label: 'S' }
     ];
-    // Count pairings whose FIRST operating day is each DOW (approx: use operatingDays[0])
-    // Also count any occurrence
+    // Count the pairings that can depart on each weekday
     var counts = {};
     DAYS.forEach(function(d) { counts[d.code] = 0; });
     pairings.forEach(function(p) {
       var seen = {};
-      (p.operatingDays || []).forEach(function(code) {
+      PB.pairings.tripDayRule(p).days.forEach(function(code) {
         if (!seen[code]) { seen[code] = 1; counts[code] = (counts[code] || 0) + 1; }
       });
     });
@@ -11105,6 +11138,7 @@ function renderDayPairingsPanel(dk) {
 
       var ciLim = parseSettingTime(PB.settings.get('commuteCI',   '10:00'), '10:00');
       var coLim = parseSettingTime(PB.settings.get('commuteExit', '20:00'), '20:00');
+      var coEarly = parseSettingTime(PB.settings.get('commuteEarly', '02:00'), '02:00');
 
       root.innerHTML =
         '<div class="page-header page-header--with-action">' +
@@ -11116,7 +11150,7 @@ function renderDayPairingsPanel(dk) {
 
         renderHero(pairings, s) +
         renderDistBar(pairings, lengths) +
-        renderLengthCards(pairings, lengths, ciLim, coLim) +
+        renderLengthCards(pairings, lengths, ciLim, coLim, coEarly) +
 
         '<div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-top:12px;">' +
           renderTimeSpread(pairings) +
@@ -13609,6 +13643,17 @@ function renderDayPairingsPanel(dk) {
     return null;
   }
 
+  // A Commutable If on a stacked line: the trip IS commutable, so every end is a condition that must hold.
+  function commutableConditions(p) {
+    var out = [], early = PB.pairings.commuteEarlyFrom(p);
+    if (p.checkInAfter != null) out.push({ prop: 'checkin-time', op: '>', value: p.checkInAfter - 1 });
+    if (p.checkOutBefore != null) {
+      out.push({ prop: 'checkout-time', op: '<', value: p.checkOutBefore + 1 });
+      if (early > 0) out.push({ prop: 'checkout-time', op: '>', value: early - 1 });
+    }
+    return out;
+  }
+
   // A Prefer Off date as a filter keeps it: 'YYYY-MM-DD', or (filters saved before Nov 2026) 'DEC25' with no
   // year. `periodStart` ('YYYY-MM-DD', the bid period's first day) supplies the year; a month before the
   // period's month is in the next year (a December period running into January).
@@ -13641,18 +13686,19 @@ function renderDayPairingsPanel(dk) {
       return { lines: [l], notes: [] };
     }
     if (f.type === 'commutable' && !(f.and && f.and.length)) {
-      // "keep only commutable trips" = one Avoid per end of the trip
-      var out = [];
+      // "keep only commutable trips" = one Avoid per end of the trip, and one for a release in the night before
+      // the early-morning time: to PBS 01:15 is a clock time earlier than 20:00
+      var out = [], early = PB.pairings.commuteEarlyFrom(p);
       if (p.checkInAfter != null)   out.push({ kind: 'avoid', conditions: [{ prop: 'checkin-time', op: '<', value: p.checkInAfter }] });
       if (p.checkOutBefore != null) out.push({ kind: 'avoid', conditions: [{ prop: 'checkout-time', op: '>', value: p.checkOutBefore }] });
+      if (p.checkOutBefore != null && early > 0) out.push({ kind: 'avoid', conditions: [{ prop: 'checkout-time', op: '<', value: early }] });
       return { lines: out, notes: [] };
     }
     var conds = [];
     var notes = [];
     [f].concat(f.and || []).forEach(function(c) {
       var got = c.type === 'commutable'
-        ? [].concat(c.params && c.params.checkInAfter != null ? [{ prop: 'checkin-time', op: '>', value: c.params.checkInAfter - 1 }] : [],
-                    c.params && c.params.checkOutBefore != null ? [{ prop: 'checkout-time', op: '<', value: c.params.checkOutBefore + 1 }] : [])
+        ? commutableConditions(c.params || {})
         : conditionsFromFilter(c);
       if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing.');
       else conds = conds.concat(got);
@@ -13878,7 +13924,8 @@ function renderDayPairingsPanel(dk) {
       case 'commutable':
         var parts = [];
         if (p.checkInAfter != null)   parts.push('CI ≥ ' + PB.pairings.fmtFilterMins(p.checkInAfter));
-        if (p.checkOutBefore != null) parts.push('CO ≤ ' + PB.pairings.fmtFilterMins(p.checkOutBefore));
+        var early = PB.pairings.commuteEarlyFrom(p);
+        if (p.checkOutBefore != null) parts.push('CO ' + (early > 0 ? PB.pairings.fmtFilterMins(early) + '–' : '≤ ') + PB.pairings.fmtFilterMins(p.checkOutBefore));
         return mode + ' only commutable (' + parts.join(', ') + ')';
       case 'pairing':
         if (f.subtype === 'has-dh')     return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If ' + (p.value ? 'Contains Deadhead' : 'No Deadhead');
@@ -14494,6 +14541,8 @@ function renderDayPairingsPanel(dk) {
   function commBody() {
     return '<div class="field"><div class="field__label">Check-in not before</div><input class="input u-mono" id="fb-ci" placeholder="HH:MM (leave blank for any)"></div>' +
       '<div class="field"><div class="field__label">Check-out not after</div><input class="input u-mono" id="fb-co" placeholder="HH:MM (leave blank for any)"></div>' +
+      '<div class="field"><div class="field__label">Early-morning release OK from</div><input class="input u-mono" id="fb-co-early" placeholder="02:00" value="' + PB.escapeHtml(PB.settings.get('commuteEarly', '02:00')) + '">' +
+        '<div class="field__hint">A release after midnight but before this time belongs to the evening before: too late. 00:00 = every release after midnight is OK.</div></div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitComm()">Add Filter</button>';
   }
   window.pbCommitComm = function() {
@@ -14501,7 +14550,14 @@ function renderDayPairingsPanel(dk) {
     var co = PB.pairings.fbParseTimeInput(document.getElementById('fb-co').value);
     var params = {};
     if (ci != null) params.checkInAfter   = ci;
-    if (co != null) params.checkOutBefore = co;
+    if (co != null) {
+      var earlyText = document.getElementById('fb-co-early').value.trim();
+      var early = PB.pairings.fbParseTimeInput(earlyText || '02:00');
+      if (early == null) { toast('Write the early-morning time as hours:minutes, like 02:00', 'error'); return; }
+      if (co < early) { toast('No trip can match: check-out not after must be later than the early-morning time', 'error'); return; }
+      params.checkOutBefore   = co;
+      params.checkOutEarliest = early;
+    }
     commit({ type: 'commutable', mode: 'avoid', params: params });
   };
 
@@ -16775,7 +16831,7 @@ function parseBidPeriod(page1Text, fallbackMonth, fallbackYear) {
 
   const DELTA_BID_MONTHS = {
     JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-    FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 0 },   // day 0 of March = the last of February, leap years too
+    FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 1 },   // 31 Jan – 1 Mar, leap years too
     MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
     APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
     MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
@@ -18265,7 +18321,7 @@ function parsePairings(fullText, seat) {
       if (/^-{10,}/.test(raw)) continue;
 
       // EXCEPT dates (continuation of header)
-      if (/^EXCEPT\b/.test(raw)) {
+      if (/^EXCE?PT\b/.test(raw)) {
         const dates = raw.match(/[A-Z]{3}\s+\d{1,2}/g) || [];
         p.exceptDates.push(...dates.map(d => d.replace(/\s+/, ' ')));
         continue;

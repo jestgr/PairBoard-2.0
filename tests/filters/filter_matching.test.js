@@ -35,7 +35,7 @@ function load(filters, withReasons) {
     bidPeriodRange: () => ({ start: new Date(2027, 0, 1), end: new Date(2027, 0, 31) }),
     occurrenceDate: (k, o) => { const a = k.split('-'); return new Date(+a[0], +a[1] - 1, +a[2] + (o || 0)); },
     dateToKey: (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
-    lateNightMins: (m) => m,
+    lateNightMins: (m) => m, commuteEarlyFrom: () => 0,
     parseBPDate: (s) => { const m = s.split('-'); return new Date(+m[0], +m[1] - 1, +m[2]); },
     localDKey: (y, mo, d) => y + '-' + pad(mo + 1) + '-' + pad(d),
     window: {},

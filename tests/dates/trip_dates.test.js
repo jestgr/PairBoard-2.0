@@ -105,29 +105,37 @@ test('P9: "commutable, released by 20:00" refuses a release after midnight', () 
   const c = load(state(PERIODS.OCT));
   const f = avoid('commutable', undefined, { checkOutBefore: 1200 });
   const ok = (arrTime) => c.pairingFilterMatch(trip({ tripDays: [{ legs: [{ depTime: '1500', arrTime }] }] }), f);
-  assert.deepStrictEqual(['1845', '1930', '1931', '2345', '2359', '0005', '0045', '0429'].map(ok),
+  assert.deepStrictEqual(['1845', '1930', '1931', '2345', '2359', '0005', '0045', '0129'].map(ok),
     [true, true, false, false, false, false, false, false]);
-  assert.deepStrictEqual(['0430', '0645'].map(ok), [true, true], 'a red-eye landing in the morning is still commutable');
+  assert.deepStrictEqual(['0130', '0645'].map(ok), [true, true], 'a red-eye landing in the morning is still commutable');
   // a check-out time filter is a clock time, as PBS has it
   assert.strictEqual(c.pairingFilterMatch(trip({ tripDays: [{ legs: [{ depTime: '1500', arrTime: '0045' }] }] }),
     { type: 'pairing', subtype: 'checkout-time', params: { op: 'before', mins: 120 } }), true);
 });
 
-test('P11: a FEB period without dates ends on the last day of February, leap years too', () => {
+test('P11: every bid month without dates follows the one before, no gap or overlap; FEB is 31 Jan – 1 Mar', () => {
   const src = between('var DELTA_BID_SCHEDULE = {', 'function ensureBidPeriod');
-  const end = (year) => {
-    const c = { appState: { bidMonth: 'FEB', pairings: [{ effectiveStart: 'FEB 1 ' + year }] } };
+  const key = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const app = (mon, year) => {
+    const c = { appState: { bidMonth: mon, pairings: [{ effectiveStart: 'x ' + year }] } };
     vm.runInNewContext(src, c);
     const r = c.deriveBidPeriodFromMonth();
-    return [r.end.getMonth() + 1, r.end.getDate(), r.days];
+    return [key(r.start), key(r.end), r.days];
   };
-  assert.deepStrictEqual(end(2027), [2, 28, 29]);
-  assert.deepStrictEqual(end(2028), [2, 29, 30]);
-  // the importer's own copy of the table
-  const c = {};
-  vm.runInNewContext(between('function parseBidPeriod(', '// MONTHLY TIMELINE PARSING (page 2)'), c);
-  assert.strictEqual(c.parseBidPeriod('', 'FEB', 2027).end, '2027-02-28');
-  assert.strictEqual(c.parseBidPeriod('', 'FEB', 2028).end, '2028-02-29');
+  const imp = {};                             // the importer's own copy of the table
+  vm.runInNewContext(between('function parseBidPeriod(', '// MONTHLY TIMELINE PARSING (page 2)'), imp);
+  let last = '2026-12-30';                    // the end of DEC 2026
+  for (const year of [2027, 2028, 2029]) {    // 2028 is a leap year
+    for (const mon of MON) {
+      const [start, end, days] = app(mon, year);
+      assert.strictEqual(start, plus(last, 1), `${mon} ${year} starts the day after the month before ends`);
+      const r = imp.parseBidPeriod('', mon, year);
+      assert.deepStrictEqual([r.start, r.end, r.days], [start, end, days], `${mon} ${year}: both tables`);
+      last = end;
+    }
+    assert.deepStrictEqual(app('FEB', year), [`${year}-01-31`, `${year}-03-01`, year === 2028 ? 31 : 30]);
+    assert.deepStrictEqual(app('MAR', year), [`${year}-03-02`, `${year}-03-31`, 30]);
+  }
 });
 
 test('old saves: crossed-out dates, stars and filters of an earlier version still count', () => {

@@ -12,7 +12,10 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const start = html.indexOf('// PBS BID DOCUMENT — bid lines as data');
 const end = html.indexOf('// FILTER BUILDER — Avoid/Award mode filters');
-const sandbox = { PB: {}, console };
+// the pilot's early-morning hour of a Commutable filter lives with the filters
+const early = { COMMUTE_EARLY_DEFAULT: 120 };
+vm.runInNewContext(/function commuteEarlyFrom\([\s\S]*?\n}/.exec(html)?.[0] || '', early);
+const sandbox = { PB: { pairings: early }, console };
 vm.runInNewContext(html.slice(html.indexOf('(function() {', start), html.lastIndexOf('})();', end) + 5), sandbox, { filename: 'index.html#bid' });
 const bid = sandbox.PB.bid;
 
@@ -44,9 +47,10 @@ test('stacked Ifs go on one line, in order', () => {
   assert.deepStrictEqual(text(f), ['Award Pairings If Pairing Check-In Station BBB If Pairing Check-In Time > 05:50 If Pairing Length < 4 Days']);
 });
 
-test('commutable alone is two Avoid lines; Prefer Off is a Prefer Off line', () => {
+test('commutable alone is one Avoid line per end, and one for the night; Prefer Off is a Prefer Off line', () => {
   assert.deepStrictEqual(text(F('avoid', 'commutable', undefined, { checkInAfter: 540, checkOutBefore: 1080 })),
-    ['Avoid Pairings If Pairing Check-In Time < 09:00', 'Avoid Pairings If Pairing Check-Out Time > 18:00']);
+    ['Avoid Pairings If Pairing Check-In Time < 09:00', 'Avoid Pairings If Pairing Check-Out Time > 18:00',
+      'Avoid Pairings If Pairing Check-Out Time < 02:00']);
   const po = bid.linesFromFilter(F('avoid', 'prefer-off', 'dates', { dates: ['2027-01-09', '2027-01-08'] })).lines;
   assert.strictEqual(po.length, 1);
   assert.strictEqual(po[0].kind, 'prefer-off');
