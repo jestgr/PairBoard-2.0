@@ -10,20 +10,29 @@ task/trip-dates (c1e5791, not merged); both go to `main` together after Jeff tes
    the filter and in Settings; same answer in filter, dashboard, description and bid text; old saves use 02:00.
 
 ## Done when
-- [ ] Tests per item that fail on c1e5791; npm run check + npm test pass
-- [ ] The brief's release times (limit 20:00): 01:15 out, 01:59 out, 02:00 in, 03:30 in, 19:59 in, 20:30 out; 03:30 out at
+- [x] Tests per item that fail on c1e5791; npm run check + npm test pass
+- [x] The brief's release times (limit 20:00): 01:15 out, 01:59 out, 02:00 in, 03:30 in, 19:59 in, 20:30 out; 03:30 out at
       05:00; 01:15 in at 00:00 — in filter, dashboard and bid text
-- [ ] Bid text / filter file read back gives the same filter
-- [ ] DEC package: only the EXCPT trips and commutable releases before 05:00 differ from c1e5791
-- [ ] Browser, phone + iPad width, light + dark, no console errors
-- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
-- [ ] Android contract check on a scratch copy
+- [x] Filter file read back = same filter; bid text read back = same lines (the app has no bid text → filter reader)
+- [x] DEC package: only the EXCPT trips and commutable releases before 05:00 differ from c1e5791
+- [x] Browser, phone + iPad width, light + dark, no console errors
+- [x] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+- [x] Android contract check on a scratch copy
 
 ## Progress
 - [x] c1e5791 is in this branch's history
+- [x] Code + tests 65e6665, 705c5cf: check 38, tests 113 pass; on c1e5791 11 of the 38 date / commutable tests fail (12 with the sharper one)
+- [x] No other gap in the bid months (2027–2029, both tables)
+- [x] DEC package (282 trips) imported by c1e5791, then opened with this version, 13 filter sets: only the 6 EXCPT trips differ;
+      their days fit the printed days, first/last date and EXCEPT dates. No release between 02:00 and 05:00 in it
+- [x] Browser 390 and 820 wide, light + dark: fits, 0 console errors; filter kept after reload
+- [x] Android scratch copy: contract OK (111 facts), smoke test 110 OK. It needs: `occ` as dates (known), PairingsScreen.kt
+      280 / 342 show the bare printed days (EXCPT missing), a third time in SettingsScreen.kt; the filter form shows it by itself
+- [ ] Jeff tests, then merge together with task/trip-dates
 
 ## Open questions
-(none yet)
+1. A check-out limit after midnight ("released by 01:00") is refused now. Should it mean "until 01:00 at night"?
+2. Check-Out Time filter: a landing 23:30–23:59 counts as 24:00–24:29, so "before 02:00" misses it while PBS takes it. Fix next?
 
 # TASK: Trip dates in bid periods that don't start on the 1st (task/trip-dates) — done, Jeff tested ("Trip dates ok")
 

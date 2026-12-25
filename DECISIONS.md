@@ -153,3 +153,21 @@
 - **P11: FEB ends on the last day of February** ("day 0 of March"), in both copies of the table. The table still has a hole on
   1 March (MAR starts on the 2nd): not guessed, asked.
 - **Tests run the functions out of index.html by name** (`tests/dates/dates_page.js`; `PB_HTML=<file>` runs them on another version).
+
+## 2026-12-25 — Trip dates, three follow-ups (task/brief-pairboard-trip-dates-2) (opus)
+- **Jeff: "February bid period runs 31jan-01mar."** Both copies of the table; the twelve periods now join up all year.
+- **Jeff (EXCPT trips): fix it.** "EXCPT" = every day except those printed.
+- **Jeff: "Release before 0500, but after 0200, could be considered commutable. It should be allowed depending on what hours
+  are selected by user."** The 05:00 of P9 is replaced by the pilot's own time, default 02:00.
+- **One rule for the days, `tripDayRule`; nothing else reads `p.operatingDays`.** It works from what is already saved
+  (`exceptDays` + the header line), so no new import. Alt: turn the days around in the parser — old imports stay wrong.
+- **The days are shown as the package prints them** ("EXCPT MO TU FR"), so card and package can be compared. Alt: "WE TH SA SU".
+- **"EXCPT DEC 10" (dates) leaves out those dates.** Not in the DEC package; made-up tests only.
+- **Both ends include their minute**: released at exactly 02:00 or exactly 20:00 is commutable, 01:59 and 20:01 are not. Same in
+  PBS text ("> 20:00", "< 02:00"). With 00:00 there is no "<" line.
+- **Saved as `checkOutEarliest` (minutes) in the filter.** Missing or damaged = 02:00 when read; the saved filter is not rewritten.
+- **A landing at 23:45 is a release at 00:15**, so it is allowed with 00:00. (The separate Check-Out Time filter still counts it as
+  24:15; not changed here.)
+- **The filter form starts with the time from Settings**, so filter and dashboard agree unless the pilot changes one.
+- **A check-out limit earlier than the early-morning time is refused in the form**: no trip could match. Alt: read 01:00 as
+  "until 01:00 at night" — a new meaning, asked.
