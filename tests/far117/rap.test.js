@@ -45,3 +45,11 @@ test('RAP limit before the report: said in plain words, no normal-looking limit'
   assert.doesNotMatch(shown, /FDP Timeline/);
   assert.deepStrictEqual(page.errors, []);
 });
+
+test('16-hour cap: 2 pilots only', () => {
+  assert.strictEqual(limit({ rap: '0500', report: '0800' }), '21:00');                                     // 14 + 4 = 18, capped at 16
+  assert.strictEqual(limit({ crewType: '3pilot', rap: '0500', report: '1400' }), '01:00 (+1)');            // 16 + 4
+  assert.strictEqual(limit({ crewType: '4pilot', rap: '0500', report: '1400' }), '03:30 (+1)');            // 18:30 + 4
+  assert.strictEqual(limit({ crewType: '4pilot', restClass: '3', rap: '0500', report: '1400' }), '23:30'); // 14:30 + 4
+  assert.strictEqual(limit({ crewType: '3pilot', rap: '1300', report: '1400' }), '06:00 (+1)');            // the FDP limit is earlier
+});

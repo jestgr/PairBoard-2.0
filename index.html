@@ -6095,10 +6095,10 @@ PB.legacy.far117 = (function() {
           // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
           var rapToReport = reportZ - APTTZ.localToZ(rapMins, baseOffset);
           rapStartZ = reportZ - ((rapToReport % 1440) + 1440) % 1440;
-          // Limit B: rapStart + maxFDP + 4hrs, cap at rapStart + 16hrs
-          var rapRawLimit = rapStartZ + maxFDP + 4*60;
-          var rapAbsCap   = rapStartZ + 16*60;
-          rapLimitZ = Math.min(rapRawLimit, rapAbsCap);
+          // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
+          // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
+          rapLimitZ = rapStartZ + maxFDP + 4*60;
+          if (F.crewType === '2pilot') rapLimitZ = Math.min(rapLimitZ, rapStartZ + 16*60);
           // Effective LLBI is the earlier of normal and RAP limits
           llbiZ = Math.min(llbiZ, rapLimitZ);
         }
