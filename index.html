@@ -7662,15 +7662,16 @@ function pairingCheckInMins(p) {
   }
   return parseInt(s)*60;
 }
+// Release (check-out): the last landing + 30 minutes, as a clock time 0–1439 like PBS: landing 23:45 → 00:15 = 15, not
+// 24:15. Everything that needs a release time starts here (filters, dashboard); lateNightMins puts the night after the day.
 function pairingCheckOutMins(p) {
   if (!p.tripDays || p.tripDays.length === 0) return null;
   var lastDay = p.tripDays[p.tripDays.length - 1];
   if (!lastDay.legs || lastDay.legs.length === 0) return null;
   var lastLeg = lastDay.legs[lastDay.legs.length - 1];
   if (!lastLeg.arrTime) return null;
-  var h = parseInt(lastLeg.arrTime.slice(0,2), 10);
-  var m = parseInt(lastLeg.arrTime.slice(2,4), 10);
-  return h * 60 + m + 30;
+  var arr = String(lastLeg.arrTime).replace(':', '');
+  return (parseInt(arr.slice(0,2), 10) * 60 + parseInt(arr.slice(2,4), 10) + 30) % 1440;
 }
 // Release time for "commutable, released by …": a release before `earlyFrom` (the pilot's choice) is the end of the
 // evening before (24:00 + its time), so it is late, not early. From that minute on it is a morning release.
@@ -7682,7 +7683,7 @@ function commuteEarlyFrom(params) {
 }
 function lateNightMins(mins, earlyFrom) {
   if (mins == null) return null;
-  var clock = mins % 1440;                     // arrival 23:45 + 30 min = 00:15, not 24:15
+  var clock = mins % 1440;
   return clock < earlyFrom ? clock + 1440 : clock;
 }
 
@@ -10746,13 +10747,7 @@ function renderDayPairingsPanel(dk) {
     return parseInt(s) * 60;
   }
   function coMins(p) {
-    if (!p.tripDays || !p.tripDays.length) return null;
-    var ld = p.tripDays[p.tripDays.length - 1];
-    if (!ld.legs || !ld.legs.length) return null;
-    var ll = ld.legs[ld.legs.length - 1];
-    if (!ll.arrTime) return null;
-    var t = String(ll.arrTime).replace(':', '');
-    return parseInt(t.slice(0, 2)) * 60 + parseInt(t.slice(2, 4)) + 30;
+    return PB.pairings.pairingCheckOutMins(p);   // clock time, the same as the filters
   }
   function parseSettingTime(v, def) {
     var s = (v || def || '').split(':');
@@ -10966,9 +10961,8 @@ function renderDayPairingsPanel(dk) {
       }
       var co = coMins(p);
       if (co != null) {
-        var coN = co % 1440;
         for (var j = 0; j < BUCKETS.length; j++) {
-          if (coN >= BUCKETS[j].from && coN <= BUCKETS[j].to) { coBuckets[j].count++; break; }
+          if (co >= BUCKETS[j].from && co <= BUCKETS[j].to) { coBuckets[j].count++; break; }
         }
       }
     });

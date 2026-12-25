@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const { html, load } = require('../dates/dates_page.js');
 
 const c = load({ bidPeriodStart: '2026-12-01', bidPeriodEnd: '2026-12-30' });
-c.PB.pairings = { lateNightMins: c.lateNightMins, commuteEarlyFrom: c.commuteEarlyFrom };
+c.PB.pairings = { lateNightMins: c.lateNightMins, commuteEarlyFrom: c.commuteEarlyFrom, pairingCheckOutMins: c.pairingCheckOutMins };
 c.PB.settings = { get: (k, d) => d };
 const bidAt = html.indexOf('// PBS BID DOCUMENT — bid lines as data'), bidTo = html.indexOf('// FILTER BUILDER — Avoid/Award mode filters');
 vm.runInContext(html.slice(html.indexOf('(function() {', bidAt), html.lastIndexOf('})();', bidTo) + 5), c);
