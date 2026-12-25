@@ -116,3 +116,20 @@
 - The header pattern's separator between the airports is now optional (`[-–\s:]*`), with a word boundary after
   the second airport so 3+3 letters can't be cut out of a longer word. The existing reserved-word check still
   drops RPT/DEP/… pairs. Alternative (insert the dash before parsing) would also touch text shown as raw OCR.
+
+## 2026-12-24 — FAR 117 limits (task/far117-limits) (opus)
+- **`TABLE_C` limits are `{class: [3 pilots, 4 pilots]}`**, five time bands as the regulation prints them. Alt: a second
+  table for 4 pilots; then the bands could drift apart.
+- **The tests' tables are typed in from the regulation, never read from the app**, and drive the real page (saved state,
+  button presses, shown text) with a stand-in page: `tests/far117/far117_page.js`.
+- **RAP start = the last one at or before the report, in Zulu.** It is typed as a clock time only. A RAP typed a little
+  later than the report therefore means 23 hours earlier: the page then says the duty time is over and asks to check both
+  times. Alt: treat it as the same day; that showed a normal limit for an impossible entry (the old bug).
+- **The RAP day has its own clock-change offset.** With the report day's offset the limit was 1 hour too long on the
+  night the clocks go back.
+- **The latest takeoff starts from `llbiZ`, the limit the Limits card uses**, so the two can't differ. `doLATT` always
+  recalculates first and Calculate renews an open LATT card: otherwise a takeoff from before a RAP was typed stayed there.
+- **"No legal takeoff" when the latest takeoff (pushback, if taxi-out is given) is at or before the report**, with or
+  without a RAP. No time, countdown or timeline mark is kept then.
+- **One header row in the Table C window** ("Class 1 / 3 pilots"), not two: the header sticks to the top on scroll and
+  a second row would slide under the first.

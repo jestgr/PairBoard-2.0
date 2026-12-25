@@ -16,15 +16,21 @@ rest class, with and without a RAP. Some limits today are too long. `main` is li
 5. 16-hour cap: I think it is applied to every crew, because the code does not look at the crew type there.
 
 ## Done when
-- [ ] Every row of the brief's "Expected results" and both full tables pass; npm run check + npm test pass
-- [ ] RAP limit before the report / no takeoff possible: plain words, no normal-looking time
-- [ ] An old saved state still opens
-- [ ] Browser, phone + iPad size: 2, 3, 4 pilots, with and without RAP, highlighted table cell, no console errors
-- [ ] CACHE_VERSION v2.0.20, CHANGELOG with rollback, DECISIONS
-- [ ] Preview on 5103 with a short test list for Jeff
+- [x] Every row of the brief's "Expected results" and both full tables pass; npm run check + npm test pass
+- [x] RAP limit before the report / no takeoff possible: plain words, no normal-looking time
+- [x] An old saved state still opens
+- [x] Browser, phone + iPad size: 2, 3, 4 pilots, with and without RAP, highlighted table cell, no console errors
+- [x] CACHE_VERSION v2.0.20, CHANGELOG with rollback, DECISIONS
+- [x] Preview on 5103 with a short test list for Jeff
 
 ## Progress
 - [x] TASK.md from the brief; proof script run on 263b9b5: Table B 32 wrong, Table C 115 wrong (8 too long); 58 tests pass
+- [x] Bug 1 Table C 7d366c4 (one new test of mine failed in that commit: the test helper read past the last cell; 725b0a7)
+- [x] Bug 2 Table B 1842f31 · bug 4 RAP before midnight 3c9c644 · bug 5 16-hour cap ebeba8d · bug 3 latest takeoff aa174b2
+- [x] Found on the way, same cause as bug 4: clock-change night 611dbbd
+- [x] Table window on a phone: used cell scrolled into view; CACHE v2.0.20 48e4d28
+- [x] Browser (Chromium, 390x844 and 820x1180): 10 cases each, 0 console errors; npm run check 38, npm test 74 pass
+- [ ] Jeff tests the preview, then merges and pushes
 
 ## Open questions
 (none yet)
