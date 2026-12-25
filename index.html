@@ -6100,6 +6100,14 @@ PB.legacy.far117 = (function() {
           // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
           var rapToReport = reportZ - APTTZ.localToZ(rapMins, baseOffset);
           rapStartZ = reportZ - ((rapToReport % 1440) + 1440) % 1440;
+          // On another day than the duty date the clocks may have changed in between: use that day's own offset
+          var rapDay = Math.floor((rapStartZ + baseOffset) / 1440);
+          if (rapDay !== 0) {
+            var rapDate = new Date(dutyDate + 'T12:00:00Z');
+            rapDate.setUTCDate(rapDate.getUTCDate() + rapDay);
+            var rapOffset = APTTZ.get(F.baseCity, rapDate.toISOString().slice(0, 10));
+            if (rapOffset != null) rapStartZ = Math.min(rapStartZ + baseOffset - rapOffset, reportZ);
+          }
           // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
           // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
           rapLimitZ = rapStartZ + maxFDP + 4*60;

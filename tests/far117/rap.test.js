@@ -119,3 +119,10 @@ test('a state saved by an older version opens', () => {
   assert.deepStrictEqual(page.errors, []);
   assert.match(text(openPage(null).lattCard()), /^$/);
 });
+
+test('RAP the evening before a clock change uses that evening\'s own time', () => {
+  // 1 Nov 2026, clocks back: 22:00 EDT = 02:00Z, + 16 = 18:00Z = 13:00 EST (16 real hours, 15 on the clock)
+  assert.strictEqual(limit({ dutyDate: '2026-11-01', rap: '2200', report: '0500' }, -300), '13:00');
+  // 14 Mar 2027, clocks forward: 22:00 EST = 03:00Z, + 16 = 19:00Z = 15:00 EDT
+  assert.strictEqual(limit({ dutyDate: '2027-03-14', rap: '2200', report: '0500' }, -240), '15:00');
+});
