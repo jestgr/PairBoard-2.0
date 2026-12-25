@@ -5435,7 +5435,12 @@ PB.legacy.far117 = (function() {
     bind('f117-latt-txout', 'input', function(e) { F.latt.taxiOutRaw = e.target.value; saveState(); });
     bind('f117-latt-txin',  'input', function(e) { F.latt.taxiInRaw  = e.target.value; saveState(); });
 
-    bind('f117-calc', 'click', function() { doCalc(root); });
+    bind('f117-calc', 'click', function() {
+      doCalc(root);
+      // the latest takeoff below follows the new limit, so it never shows one from before
+      if (F.latt.blockRaw) doLATT(root, { silent: true });
+      else { var le = $('f117-latt-results'); if (le) le.innerHTML = ''; }
+    });
     bind('f117-latt-calc', 'click', function() { doLATT(root); });
     bind('f117-reset', 'click', function() { resetAll(root); });
     bind('f117-raw-toggle', 'click', function() {
@@ -6307,10 +6312,9 @@ PB.legacy.far117 = (function() {
     opts = opts || {};
     var legacy = PB.legacy.far117;
     try {
-      if (!F.result || F.result.maxFDP == null) {
-        // Need a baseline FDP result first
-        doCalc(root, { silent: true });
-      }
+      // Always from the inputs as they are now (report, crew, RAP), never from an earlier result
+      F.result = null;
+      doCalc(root, { silent: true });
       if (!F.result) throw new Error('Calculate FDP first (enter a report time above).');
 
       var blockMins = legacy.parseFlexMins(F.latt.blockRaw, false);
@@ -6322,21 +6326,29 @@ PB.legacy.far117 = (function() {
       if (F.latt.taxiOutRaw && txOutMins == null) throw new Error('Invalid taxi out.');
       if (F.latt.taxiInRaw  && txInMins  == null) throw new Error('Invalid taxi in.');
 
-      var LLBI_local = F.reportMins + F.result.maxFDP;
-      var calc = legacy.computeLATT(F.reportMins, F.result.maxFDP, blockMins, txInMins, txOutMins);
+      // From the legal limit: report + max FDP, or the RAP limit when that is earlier. All in Zulu.
+      var r = F.result, off = r.offsetMins;
+      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, txInMins, txOutMins);
+      var LLBI_Z = calc.LLBI, LATT_Z = calc.LATT, PUSH_Z = calc.PUSH;
 
-      // Convert local → Zulu (local - offset = zulu)
-      var off = F.result.offsetMins;
-      var LLBI_Z = calc.LLBI - off;
-      var LATT_Z = calc.LATT != null ? calc.LATT - off : null;
-      var PUSH_Z = calc.PUSH != null ? calc.PUSH - off : null;
+      // No takeoff possible any more: say why, and keep no time that looks normal
+      r.noTakeoff = null;
+      if (r.overAtReport) {
+        r.noTakeoff = rapOverText(r);
+      } else if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
+        r.noTakeoff = 'To block in by the limit (' + legacy.zuluMinsToLocal(LLBI_Z, off) + 'L), ' +
+          (PUSH_Z != null ? 'pushback' : 'takeoff') + ' would have to be at ' +
+          legacy.zuluMinsToLocal(PUSH_Z != null ? PUSH_Z : LATT_Z, off) + 'L, not after the report (' +
+          legacy.zuluMinsToLocal(r.reportZ, off) + 'L).';
+      }
+      if (r.noTakeoff) { LATT_Z = null; PUSH_Z = null; }
 
-      F.result.LLBI_local = calc.LLBI;
-      F.result.LATT_local = calc.LATT;
-      F.result.PUSH_local = calc.PUSH;
-      F.result.LLBI_Z = LLBI_Z;
-      F.result.LATT_Z = LATT_Z;
-      F.result.PUSH_Z = PUSH_Z;
+      r.LLBI_local = LLBI_Z + off;
+      r.LATT_local = LATT_Z != null ? LATT_Z + off : null;
+      r.PUSH_local = PUSH_Z != null ? PUSH_Z + off : null;
+      r.LLBI_Z = LLBI_Z;
+      r.LATT_Z = LATT_Z;
+      r.PUSH_Z = PUSH_Z;
       F.result.blockMins = blockMins;
       F.result.txInMins = txInMins;
       F.result.txOutMins = txOutMins;
@@ -6357,6 +6369,10 @@ PB.legacy.far117 = (function() {
 
   function renderLATT(root) {
     var r = F.result;
+    if (r && r.noTakeoff) {
+      root.querySelector('#f117-latt-results').innerHTML = noLegalNote('No legal takeoff.', r.noTakeoff);
+      return;
+    }
     if (!r || r.LATT_Z == null) return;
     var legacy = PB.legacy.far117;
     var off = r.offsetMins;
