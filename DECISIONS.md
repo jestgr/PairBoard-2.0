@@ -171,3 +171,10 @@
 - **The filter form starts with the time from Settings**, so filter and dashboard agree unless the pilot changes one.
 - **A check-out limit earlier than the early-morning time is refused in the form**: no trip could match. Alt: read 01:00 as
   "until 01:00 at night" — a new meaning, asked.
+
+## 2026-12-25 — Check-Out Time filter (task/brief-pairboard-checkout-filter) (opus)
+- **The release time is a clock time at the source** (`pairingCheckOutMins`, 0–1439); only Commutable moves the night after the day
+  (`lateNightMins`). Alt: wrap it in the filter only — the next user of the function gets 24:15 again.
+- **The dashboard calls the same function** instead of its own copy. The trip card keeps its own sum: it was right already.
+- **"After 20:00" no longer takes a release at 00:15**, as in PBS. "Late, night included" is what Commutable is for.
+- **Jeff (25 Dec): a commutable check-out limit after midnight ("released by 01:00") stays refused in the form, until a pilot asks.**

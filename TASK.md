@@ -1,4 +1,41 @@
-# TASK: Trip dates, three follow-ups (task/brief-pairboard-trip-dates-2) — CURRENT
+# TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — CURRENT
+
+Brief (Jeff agreed 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-checkout-filter.md. From `main` 8575e72.
+No push, no merge until Jeff has tested.
+
+## Goal
+Check-out is a clock time (00:00–23:59) in the Check-Out Time filter, as in PBS: a landing at 23:45 is a release at 00:15.
+Commutable keeps its own rule (`lateNightMins`) and its answers.
+
+## Who uses the release time (index.html at 8575e72)
+| Where | Right there | At 8575e72 |
+|---|---|---|
+| Check-Out Time filter, Avoid and Award, alone or as a stacked If (`pairingFilterMatch`) | clock time | 24:15 — the bug |
+| Commutable filter (`pairingFilterMatch`) | night after the day, by `lateNightMins` | right (it took the clock time itself) |
+| Dashboard commute counts (`commute`, own copy `coMins`) | same as Commutable | right |
+| Dashboard check-out chart (`renderTimeSpread`, `coMins`) | clock time | right (own wrap) |
+| Trip card "CO 00:15" (`buildPairingCard`, own sum) | clock time | right, not touched |
+| Trip window "CO +1d 00:15" (`renderPairingCalendar`: check-in + TAFB) | day + clock time | right, not touched |
+| PBS bid text (`PB.bid`) | clock time | right: it only writes the limit |
+No sort and no average uses the release time.
+
+## Done when
+- [x] Tests that fail on 8575e72; npm run check + npm test pass
+- [x] Commutable unchanged for every minute of the day
+- [x] DEC package: only trips released 00:00–00:29 change place: 4 of 282
+- [x] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+
+## Progress
+- [x] 09aac95: `pairingCheckOutMins` gives the clock time, the dashboard calls it. Check 38, tests 118 pass;
+      on 8575e72 3 of the 5 new tests fail (the Commutable and chart tests pass there: unchanged)
+- [x] DEC package (282 trips) imported in the browser by 8575e72 and by this version, CA and FO, 74 filter sets each: only the 4 trips
+      released 00:00 (3) and 00:26 (1) change place; all 20 Commutable sets and the dashboard's text are the same
+- [ ] Jeff tests, merges, pushes
+
+## Open questions
+None that block. Seen, not changed: see the summary.
+
+# TASK: Trip dates, three follow-ups (task/brief-pairboard-trip-dates-2) — done, live in v2.0.22
 
 Brief (Jeff's answers, 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-trip-dates-2.md. On top of
 task/trip-dates (c1e5791, not merged); both go to `main` together after Jeff tested. No push, no merge.
