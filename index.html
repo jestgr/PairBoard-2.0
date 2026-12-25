@@ -4444,7 +4444,7 @@ PB.legacy.far117 = (function() {
     }
     return null;
   }
-  // Returns row info for Table C lookup
+  // Returns row info for Table C lookup; limits[class] = [3 pilots, 4 pilots]
   function tableCRowFor(reportMins) {
     for (var i = 0; i < TABLE_C.length; i++) {
       var r = TABLE_C[i];
@@ -4502,21 +4502,14 @@ PB.legacy.far117 = (function() {
     [ 23*60, 23*60+59, [10*60, 10*60, 10*60,  9*60,  9*60,       9*60,  9*60      ]]
   ];
 
-  // Table C — Max FDP, augmented ops (§117.17)
+  // Table C — Max FDP, augmented ops (§117.17). Per rest facility class: [3 pilots, 4 pilots].
+  // Read from 14 CFR Part 117 on 2026-12-24; checked cell by cell in tests/far117/tables.test.js.
   var TABLE_C = [
-    [  0*60,  4*60+59, { 1: 15*60,     2: 14*60,     3: 13*60     }],
-    [  5*60,  5*60+59, { 1: 16*60+30,  2: 15*60+30,  3: 14*60+30  }],
-    [  6*60,  6*60+59, { 1: 17*60,     2: 16*60,     3: 15*60     }],
-    [  7*60, 11*60+59, { 1: 17*60,     2: 16*60,     3: 15*60     }],
-    [ 12*60, 12*60+59, { 1: 16*60+30,  2: 15*60+30,  3: 14*60+30  }],
-    [ 13*60, 13*60+59, { 1: 16*60,     2: 15*60,     3: 14*60     }],
-    [ 14*60, 14*60+59, { 1: 15*60+30,  2: 14*60+30,  3: 13*60+30  }],
-    [ 15*60, 15*60+59, { 1: 15*60,     2: 14*60,     3: 13*60     }],
-    [ 16*60, 16*60+59, { 1: 14*60+30,  2: 13*60+30,  3: 12*60+30  }],
-    [ 17*60, 17*60+59, { 1: 14*60,     2: 13*60,     3: 12*60     }],
-    [ 18*60, 21*60+59, { 1: 13*60+30,  2: 12*60+30,  3: 11*60+30  }],
-    [ 22*60, 22*60+59, { 1: 13*60,     2: 12*60,     3: 11*60     }],
-    [ 23*60, 23*60+59, { 1: 13*60,     2: 12*60,     3: 11*60     }]
+    [  0*60,  5*60+59, { 1: [15*60, 17*60    ],  2: [14*60,    15*60+30],  3: [13*60, 13*60+30] }],
+    [  6*60,  6*60+59, { 1: [16*60, 18*60+30 ],  2: [15*60,    16*60+30],  3: [14*60, 14*60+30] }],
+    [  7*60, 12*60+59, { 1: [17*60, 19*60    ],  2: [16*60+30, 18*60   ],  3: [15*60, 15*60+30] }],
+    [ 13*60, 16*60+59, { 1: [16*60, 18*60+30 ],  2: [15*60,    16*60+30],  3: [14*60, 14*60+30] }],
+    [ 17*60, 23*60+59, { 1: [15*60, 17*60    ],  2: [14*60,    15*60+30],  3: [13*60, 13*60+30] }]
   ];
 
   function maxFDPRaw(reportMins, segments, crewType, restClass) {
@@ -4531,7 +4524,7 @@ PB.legacy.far117 = (function() {
       var cls = parseInt(restClass, 10) || 1;
       for (var j = 0; j < TABLE_C.length; j++) {
         var c = TABLE_C[j];
-        if (reportMins >= c[0] && reportMins <= c[1]) return c[2][cls];
+        if (reportMins >= c[0] && reportMins <= c[1]) return c[2][cls][crewType === 'aug4' ? 1 : 0];
       }
       return 13 * 60;
     }
@@ -6741,7 +6734,7 @@ PB.legacy.far117 = (function() {
   // Table Viewer Modal
   // Shows whichever regulatory table governs current crew type:
   //   2-pilot → Table B (report time × segments)
-  //   3/4-pilot → Table C (report time × rest class)
+  //   3/4-pilot → Table C (report time × rest class and number of pilots)
   // Highlights the active row and the active cell.
   // ============================================================
   function openTableViewer(F, r) {
@@ -6755,7 +6748,7 @@ PB.legacy.far117 = (function() {
     if (!isAug) {
       body = renderTableB(legacy, lookupMins, F.segments);
     } else {
-      body = renderTableC(legacy, lookupMins, F.restClass);
+      body = renderTableC(legacy, lookupMins, F.restClass, F.crewType);
     }
 
     var footnote = isAug
@@ -6792,12 +6785,15 @@ PB.legacy.far117 = (function() {
     return '<table class="f117-table"><thead>' + hdr + '</thead><tbody>' + rows + '</tbody></table>';
   }
 
-  function renderTableC(legacy, reportMins, restClass) {
+  function renderTableC(legacy, reportMins, restClass, crewType) {
     var TABLE_C = legacy._legacy.TABLE_C;
     var activeRow = legacy.tableCRowFor(reportMins);
-    var activeCol = parseInt(restClass, 10) || 1;
+    var activeClass = parseInt(restClass, 10) || 1;
+    var activeCrew = crewType === '4pilot' ? 1 : 0;
 
-    var hdr = '<tr><th>Report (local)</th><th>Class 1</th><th>Class 2</th><th>Class 3</th></tr>';
+    var hdr = '<tr><th>Report (local)</th>' + [1, 2, 3].map(function(c) {
+      return '<th>Class ' + c + '<br>3 pilots</th><th>Class ' + c + '<br>4 pilots</th>';
+    }).join('') + '</tr>';
 
     var rows = TABLE_C.map(function(row, idx) {
       var from = row[0], to = row[1], limits = row[2];
@@ -6805,8 +6801,10 @@ PB.legacy.far117 = (function() {
       var cls = isActive ? ' class="active-row"' : '';
       var timeLabel = bandLabel(from, to);
       var cells = [1, 2, 3].map(function(c) {
-        var cellCls = (isActive && c === activeCol) ? ' class="active-cell"' : '';
-        return '<td' + cellCls + '>' + legacy.formatTime(limits[c]) + '</td>';
+        return limits[c].map(function(mins, crew) {
+          var cellCls = (isActive && c === activeClass && crew === activeCrew) ? ' class="active-cell"' : '';
+          return '<td' + cellCls + '>' + legacy.formatTime(mins) + '</td>';
+        }).join('');
       }).join('');
       return '<tr' + cls + '><td>' + timeLabel + '</td>' + cells + '</tr>';
     }).join('');

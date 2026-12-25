@@ -1,4 +1,35 @@
-# TASK: FAR 117 screenshot — header without the dash (task/far117-ocr-dash) — CURRENT
+# TASK: FAR 117 limits (task/far117-limits) — CURRENT
+
+Brief (Jeff OK 24 Dec): /var/lib/staff/inbox/pairboard/handover/far117-limits.md
+
+## Goal
+The FAR 117 page shows the regulation's limits (14 CFR 117 Tables B and C, §117.21(c)) for every report time, crew and
+rest class, with and without a RAP. Some limits today are too long. `main` is live: no merge or push before Jeff tested.
+
+## Causes (one sentence each; each gets a failing test first, one commit per bug)
+1. Table C: I think the typed-in `TABLE_C` is wrong and has no pilot count, because the app differs from the regulation
+   in 115 of 144 cases and 3 and 4 pilots always get the same limit.
+2. Table B: I think rows 1200, 1300, 1700 and 2200 of `TABLE_B` were typed wrong, because only those hours differ (32 of 168).
+3. Latest takeoff: I think `doLATT` ignores the RAP because it adds max FDP to the report itself and never reads the limit
+   `doCalc` worked out.
+4. RAP before midnight: I think the RAP start is always put on the report's date, because it is a bare clock time.
+5. 16-hour cap: I think it is applied to every crew, because the code does not look at the crew type there.
+
+## Done when
+- [ ] Every row of the brief's "Expected results" and both full tables pass; npm run check + npm test pass
+- [ ] RAP limit before the report / no takeoff possible: plain words, no normal-looking time
+- [ ] An old saved state still opens
+- [ ] Browser, phone + iPad size: 2, 3, 4 pilots, with and without RAP, highlighted table cell, no console errors
+- [ ] CACHE_VERSION v2.0.20, CHANGELOG with rollback, DECISIONS
+- [ ] Preview on 5103 with a short test list for Jeff
+
+## Progress
+- [x] TASK.md from the brief; proof script run on 263b9b5: Table B 32 wrong, Table C 115 wrong (8 too long); 58 tests pass
+
+## Open questions
+(none yet)
+
+# TASK: FAR 117 screenshot — header without the dash (task/far117-ocr-dash) — done
 
 ## Goal
 Jeff (11 Nov, from the Android app): a crew-app duty screenshot imported report time and date but no flights.
