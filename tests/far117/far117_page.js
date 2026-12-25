@@ -44,7 +44,7 @@ function openPage(state, nowUtc) {
   const sb = {
     console, Intl, Date: FixedDate,
     setInterval: () => 1, clearInterval() {}, setTimeout() {},
-    document: { getElementById: () => fakeElement(), addEventListener() {}, createElement: fakeElement, body: fakeElement() },
+    document: { getElementById: () => fakeElement(), querySelector: () => null, addEventListener() {}, createElement: fakeElement, body: fakeElement() },
     PB: {
       legacy: {},
       log: { info: (m, d) => logs.push({ m, d }), warn() {}, error: (m, d) => errors.push({ m, d }) },

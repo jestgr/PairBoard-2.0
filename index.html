@@ -6805,6 +6805,9 @@ PB.legacy.far117 = (function() {
       width: 780,
       body: '<div style="max-height:60vh; overflow-y:auto;">' + body + '</div>' + footnote
     });
+    // On a phone the table is wider than the window: bring the used cell into view
+    var used = document.querySelector('.f117-table td.active-cell');
+    if (used) used.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
   function renderTableB(legacy, reportMins, segments) {
