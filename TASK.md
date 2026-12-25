@@ -1,4 +1,31 @@
-# TASK: Trip dates in bid periods that don't start on the 1st (task/trip-dates) — CURRENT
+# TASK: Trip dates, three follow-ups (task/brief-pairboard-trip-dates-2) — CURRENT
+
+Brief (Jeff's answers, 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-trip-dates-2.md. On top of
+task/trip-dates (c1e5791, not merged); both go to `main` together after Jeff tested. No push, no merge.
+
+## Goal
+1. FEB without dates in the package = 31 Jan – 1 March, leap years too, both tables.
+2. "EXCPT MO TU FR" = every day except those: dates and every text that shows the days; packages already imported too.
+3. Commutable: the pilot picks from what time a release after midnight is an early-morning release (default 02:00), in
+   the filter and in Settings; same answer in filter, dashboard, description and bid text; old saves use 02:00.
+
+## Done when
+- [ ] Tests per item that fail on c1e5791; npm run check + npm test pass
+- [ ] The brief's release times (limit 20:00): 01:15 out, 01:59 out, 02:00 in, 03:30 in, 19:59 in, 20:30 out; 03:30 out at
+      05:00; 01:15 in at 00:00 — in filter, dashboard and bid text
+- [ ] Bid text / filter file read back gives the same filter
+- [ ] DEC package: only the EXCPT trips and commutable releases before 05:00 differ from c1e5791
+- [ ] Browser, phone + iPad width, light + dark, no console errors
+- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+- [ ] Android contract check on a scratch copy
+
+## Progress
+- [x] c1e5791 is in this branch's history
+
+## Open questions
+(none yet)
+
+# TASK: Trip dates in bid periods that don't start on the 1st (task/trip-dates) — done, Jeff tested ("Trip dates ok")
 
 Brief (Jeff OK 24 Dec): /var/lib/staff/inbox/pairboard/handover/trip-dates.md
 
@@ -37,7 +64,7 @@ tables (P11).
       period set to 30 Nov – 30 Dec by hand: a DEC 7 trip was drawn on the 6th, now on the 7th; 0 console errors
 - [x] Android, scratch copy: contract check OK (111 facts), smoke test 110 OK — but neither sees that `computeOccurrences` now
       gives dates; the native card reads whole numbers and would lose its start dates (see Open questions)
-- [ ] Jeff tests the preview, then merges and pushes
+- [x] Jeff tested (25 Dec); merge together with task/brief-pairboard-trip-dates-2
 
 ## Open questions
 1. "EXCPT MO TU FR" trips (every day except these) are shown as flying ONLY on those days: 6 of 282 trips in the DEC package.
