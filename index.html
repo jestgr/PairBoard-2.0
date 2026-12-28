@@ -1161,6 +1161,13 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   gap: var(--s-2);
 }
 
+/* Screenshot reading: ready or not, at every screenshot button */
+.ocr-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-top:8px; font-size:12px; line-height:1.4; color:var(--text-tertiary); }
+.ocr-line b { color:var(--text-primary); }
+.ocr-line .ocr-error { color:var(--danger); }
+[data-theme="dark"] .ocr-line .ocr-error { color:#FF8A80; }
+.ocr-line .btn { min-height:44px; }
+
 /* Rotation check */
 .rot-inputs { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:var(--s-4); margin-bottom:var(--s-4); }
 .rot-inputs .card + .card { margin-top:0; }
@@ -1189,24 +1196,117 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-details summary { padding:12px 0; font-size:13px; cursor:pointer; }
 .rot-raw { white-space:pre; overflow-x:auto; font-size:11px; color:var(--text-secondary); margin:10px 0; }
 .rot-image { max-width:100%; margin-top:10px; border:1px solid var(--border-subtle); border-radius:var(--r-md); }
-.rot-headline { font-size:18px; line-height:1.35; font-weight:600; margin-bottom:4px; }
+.rot-line { margin-bottom:var(--s-3); line-height:1.35; font-size:13px; }
+.rot-line b { font-size:18px; line-height:1.3; }
+.rot-line--changed { padding:13px 14px; border-radius:12px; background:#FFF0DB; color:#5A3500; }
+[data-theme="dark"] .rot-line--changed { background:#3A2A10; color:#FFD79A; }
+.rot-end { margin-top:var(--s-4); }
 .rot-list { margin:var(--s-3) 0; font-size:13px; line-height:1.5; }
-.rot-pair { padding:8px 0; border-bottom:1px solid var(--border-subtle); }
-.rot-side { display:flex; gap:8px; margin-top:4px; font-size:13px; line-height:1.45; }
-.rot-side__name { flex:0 0 54px; font-size:12px; color:var(--text-tertiary); }
-.rot-tag { display:inline-block; padding:1px 8px; border-radius:var(--r-md); font-size:11px; font-weight:600; background:var(--bg-subtle); color:var(--text-secondary); }
-.rot-tag--check { background:var(--warning-bg); color:var(--text-primary); }
-.rot-tag--changed { background:var(--warning-bg); color:var(--warning); }
-.rot-tag--added { background:var(--info-bg); color:var(--info); }
-.rot-tag--removed { background:var(--danger-bg); color:var(--danger); }
 .rot-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
 .rot-table th, .rot-table td { padding:6px 4px; text-align:left; vertical-align:top; font-weight:400; }
 .rot-table thead th { font-size:12px; color:var(--text-tertiary); }
-.rot-table tbody th { width:38%; color:var(--text-secondary); }
+.rot-table tbody th { width:32%; color:var(--text-secondary); }
 .rot-table tbody tr { border-top:1px solid var(--border-subtle); }
 .rot-table td { font-family:var(--font-mono); }
 .rot-diff td { font-weight:700; }
 .rot-none { font-family:var(--font-ui); font-size:12px; color:var(--text-tertiary); }
+
+/* Rotation view: day bars under a map */
+.rv { --rv-ink:#0B2545; --rv-duty:#CFE0F2; --rv-room:#ECEEF2; --rv-line:#B86E00; --rv-amber:#8F5400; --rv-amber-bg:#FFF0DB; --rv-stripe:#F3D9AE; --rv-stripe-bg:#FBF3E6;
+  --rv-grey:#55585F; --rv-ghost:#8A909B; --rv-rest:#7FA9D4; --rv-track:#DFE3EA; --rv-rule:#DDDFE4; --rv-past:#B3261E;
+  --rv-c0:#0B2545; --rv-c1:#2F6DB0; --rv-c2:#8FB4DB; --rv-c3:#8F5400; --rv-c4:#1E7F5C; --rv-c5:#8A909B;
+  margin-top:var(--s-4); font-size:13px; line-height:1.35; font-variant-numeric:tabular-nums; }
+[data-theme="dark"] .rv { --rv-ink:#8FC1F5; --rv-duty:#2B4560; --rv-room:#2F2F33; --rv-line:#F2A93B; --rv-amber:#FFC875; --rv-amber-bg:#3A2A10; --rv-stripe:#6B4B17; --rv-stripe-bg:#2A2114;
+  --rv-grey:#A9ACB4; --rv-ghost:#7A808B; --rv-rest:#5C8FC4; --rv-track:#2F2F33; --rv-rule:#3A3A3E; --rv-past:#FF8A80;
+  --rv-c0:#8FC1F5; --rv-c1:#3F7FC4; --rv-c2:#C9DDF3; --rv-c3:#F2A93B; --rv-c4:#63D2A8; --rv-c5:#7A808B; }
+.rv-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding:16px 20px 8px; background:#0B2545; color:#CFE0F2; font-weight:500; border-radius:12px 12px 0 0; }
+.rv-head h3 { margin:0 0 5px; font-size:30px; line-height:1; font-weight:800; letter-spacing:-.8px; color:#fff; }
+.rv-sums { display:flex; gap:16px; text-align:right; font-size:12px; font-weight:400; }
+.rv-sums b { display:block; font-size:18px; line-height:1.1; color:#fff; }
+.rv-warn { padding:10px 20px; background:var(--rv-amber-bg); color:var(--rv-amber); }
+.rv-map { position:sticky; top:0; z-index:5; overflow:hidden; background:#0B2545; }
+.rv-map svg { display:block; width:100%; height:226px; overflow:visible; }
+.rv-world { fill:#102E54; stroke:#0B2545; stroke-width:.6; }
+.rv-states { fill:#143560; stroke:#0B2545; stroke-width:1; }
+.rv-states--far { stroke-width:.4; }
+.rv-line { fill:none; stroke-width:2.4; transition:opacity .2s; }
+.rv-line--dim { opacity:.16; }
+.rv-line--lit { stroke-width:3.6; }
+.rv-apt, .rv-num { text-anchor:middle; font-weight:700; font-size:13px; fill:#fff; }
+.rv-apt { paint-order:stroke; stroke:#0F2D53; stroke-width:3px; stroke-linejoin:round; }
+.rv-num { font-size:11px; fill:#0B2545; }
+.rv-unknown { padding:6px 20px 8px; color:#CFE0F2; position:relative; background:#0B2545; }
+.rv-days { padding-top:12px; }
+.rv-day, .rv-card { background:var(--bg-surface); border-radius:12px; padding:0 14px; }
+.rv-day summary { list-style:none; cursor:pointer; padding:11px 0 9px; border-radius:6px; scroll-margin-top:240px; -webkit-tap-highlight-color:transparent; }
+.rv-day summary::-webkit-details-marker { display:none; }
+.rv-day summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.rv-top { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-height:20px; position:relative; padding-right:20px; }
+.rv-dot { width:20px; height:20px; flex:none; box-sizing:border-box; border:1.5px solid #0B2546; border-radius:50%; color:#0B2546; font-weight:700; font-size:12px; line-height:17px; text-align:center; }
+.rv-date { font-size:15px; font-weight:700; }
+.rv-times { margin-left:auto; font-size:12px; color:var(--rv-grey); }
+.rv-times b, .rv-fact b { color:var(--text-primary); }
+.rv-top--two .rv-times { flex-basis:100%; margin-left:28px; }
+.rv-chev { position:absolute; right:0; top:3px; fill:none; stroke:var(--rv-grey); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.rv-day[open] .rv-chev { transform:rotate(180deg); }
+.rv-tag { padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; background:var(--rv-amber-bg); color:var(--rv-amber); }
+.rv-tag--check { background:transparent; box-shadow:inset 0 0 0 1.5px var(--rv-amber); }
+.rv-planned { position:relative; height:8px; margin-top:8px; }
+.rv-planned + .rv-bar { margin-top:5px; }
+.rv-bar { position:relative; height:22px; margin-top:10px; }
+.rv-bar i, .rv-planned i { position:absolute; top:0; height:100%; box-sizing:border-box; }
+.rv-room { left:0; background:var(--rv-room); border-radius:5px 0 0 5px; }
+.rv-ext { border-right:2px solid var(--rv-line); border-radius:0 5px 5px 0; background:repeating-linear-gradient(135deg, var(--rv-stripe) 0 2px, var(--rv-stripe-bg) 2px 6px); }
+.rv-duty { left:0; background:var(--rv-duty); border-radius:5px; }
+.rv-duty--past { box-shadow:inset 0 -3px 0 var(--rv-past); }
+.rv-bar .rv-max { width:2px; top:-3px; height:28px; margin-left:-2px; background:var(--rv-line); }
+.rv-leg { background:var(--rv-ink); border-radius:4px; }
+.rv-leg--dh { background:var(--bg-surface); border:2px dashed var(--rv-ink); }
+.rv-ghost { background:var(--rv-ghost); border-radius:4px; }
+.rv-ghost--dh { background:transparent; border:2px dashed var(--rv-ghost); }
+.rv-stops { position:relative; height:34px; margin-top:5px; font-size:11px; line-height:15px; color:var(--rv-grey); }
+.rv-stops span { position:absolute; transform:translateX(-50%); text-align:center; white-space:nowrap; }
+.rv-stops b { font-size:12px; color:var(--text-primary); }
+.rv-stops .rv-new { color:var(--rv-amber); text-decoration:underline; text-underline-offset:2px; }
+.rv-stops .rv-left { right:0; transform:none; text-align:right; }
+.rv-leftline { text-align:right; font-size:12px; color:var(--rv-grey); }
+.rv-leftline b { color:var(--text-primary); }
+.rv-past, .rv-past b { color:var(--rv-past); font-weight:600; }
+.rv-nobar { margin-top:8px; font-size:12px; color:var(--rv-grey); }
+.rv-open { border-top:1px solid var(--rv-rule); padding:6px 0 11px; }
+.rv-legs { width:100%; border-collapse:collapse; }
+.rv-legs th { padding:0; font-size:12px; font-weight:400; color:var(--rv-grey); text-align:right; }
+.rv-legs td { padding:5px 0; vertical-align:baseline; text-align:right; color:var(--rv-grey); }
+.rv-legs th:nth-child(-n+2), .rv-legs td:nth-child(-n+2) { text-align:left; padding-right:6px; }
+.rv-legs td:nth-child(2) { font-size:14px; color:var(--text-primary); }
+.rv-legs td:nth-child(3) { font-weight:600; color:var(--text-primary); }
+.rv-legs td:nth-child(n+3) { width:42px; }
+.rv-arrow, .rv-note, .rv-was { color:var(--rv-grey); }
+.rv-note { font-size:12px; }
+.rv-side { display:block; font-size:12px; }
+.rv-now .rv-side { color:var(--rv-amber); font-weight:600; }
+.rv-now td { font-weight:600; }
+.rv-legs .rv-old td:nth-child(n) { color:var(--rv-grey); font-weight:400; }
+.rv-old td:nth-child(2) b, .rv-old td:nth-child(2) { text-decoration:line-through; }
+.rv-old .rv-note { text-decoration:none; display:inline-block; }
+.rv-fact { padding:4px 0 0; color:var(--rv-grey); }
+.rv-night { display:flex; align-items:center; gap:10px; min-height:30px; margin:0 14px; color:var(--rv-ink); }
+.rv-rest { flex:1; position:relative; height:6px; border-radius:3px; background:var(--rv-track); }
+.rv-rest i { display:block; height:6px; border-radius:3px; background:var(--rv-rest); }
+.rv-rest u { position:absolute; top:-3px; width:2px; height:12px; background:var(--rv-line); }
+.rv-day + .rv-day { margin-top:12px; }
+.rv-card { margin-top:10px; padding:14px; }
+.rv-credit { display:flex; justify-content:space-between; color:var(--rv-grey); }
+.rv-credit b { font-size:15px; color:var(--text-primary); }
+.rv-parts { display:flex; gap:2px; height:18px; margin-top:9px; border-radius:5px; overflow:hidden; }
+.rv-list { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:9px; color:var(--rv-grey); }
+.rv-list b { color:var(--text-primary); }
+.rv-list i { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:2px; }
+.rv-list--more { font-size:12px; }
+.rv-c0 { background:var(--rv-c0); } .rv-c1 { background:var(--rv-c1); } .rv-c2 { background:var(--rv-c2); } .rv-c3 { background:var(--rv-c3); } .rv-c4 { background:var(--rv-c4); } .rv-c5 { background:var(--rv-c5); }
+@media (max-width:840px) { .rv { margin-left:calc(-1 * var(--s-4)); margin-right:calc(-1 * var(--s-4)); } .rv-head { border-radius:0; } .rv-days { padding-left:16px; padding-right:16px; } }
+@media (max-height:520px) { .rv-map { position:static; } }
+@media (prefers-reduced-motion:reduce) { .rv-line { transition:none; } }
 
 /* ============================================================
    CONTROLS
@@ -3055,8 +3155,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 9,
-  build: '2026.09.09-p9',
+  patch: 28,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.28',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
@@ -3101,9 +3201,9 @@ PB.offlineAssets = (function() {
   var BUNDLES = {
     tesseract: {
       id: 'tesseract',
-      name: 'Tesseract OCR Engine & Language Pack',
-      size: '~6.7 MB',
-      description: 'Processes duty-period and rotation screenshots directly on your device.',
+      name: 'Screenshot reading (Tesseract OCR)',
+      size: '~15 MB',
+      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline.',
       files: [
         './vendor/tesseract/tesseract.min.js',
         './vendor/tesseract/worker.min.js',
@@ -3527,12 +3627,14 @@ PB.offlineAssets = (function() {
         progressBar.style.width = prog.percent + '%';
         progressText.textContent = prog.done ? 'Downloads complete!' : ('Caching ' + (prog.file ? prog.file.replace('./', '') : '') + ' (' + prog.loaded + '/' + prog.total + ')');
       }).then(function() {
+        showOcrLines(document);
         if (typeof toast === 'function') toast('Offline assets downloaded & cached!', 'success');
         setTimeout(function() {
           modal.classList.add('hidden');
           btnLater.style.display = 'inline-block';
         }, 800);
       }).catch(function(err) {
+        showOcrLines(document);
         progressText.textContent = 'Error downloading: ' + err.message;
         btnDownload.disabled = false;
         btnLater.style.display = 'inline-block';
@@ -3540,7 +3642,103 @@ PB.offlineAssets = (function() {
     };
   }
 
+  // ── Screenshot reading: is it on this phone? ───────────────
+  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: an app update
+  // or a phone short of space removes the files. Only the app's own addresses count, the reader asks for no others.
+  var OCR_BYTES = {
+    './vendor/tesseract/tesseract.min.js': 67943,
+    './vendor/tesseract/worker.min.js': 100861,
+    './vendor/tesseract/tesseract-core.wasm.js': 3880904,
+    './vendor/tesseract/eng.traineddata.gz': 10923060
+  };
+  var _getting = null, _percent = 0;                      // one download for all lines on the page
+
+  // → the files that are missing; null when this browser can't keep files at all (no https, very old)
+  function ocrMissing() {
+    if (!('caches' in window) || isFileProtocol()) return Promise.resolve(null);
+    return Promise.all(BUNDLES.tesseract.files.map(function(f) {
+      return caches.match(resolveUrl(f)).then(function(r) { return r && r.ok ? null : f; });
+    })).then(function(list) { return list.filter(Boolean); }, function() { return null; });
+  }
+
+  function getOcr() {
+    if (_getting) return _getting;
+    _percent = 0;
+    _getting = ocrMissing().then(function(missing) {
+      if (!missing) throw new Error('This browser can\'t keep files.');
+      var total = missing.reduce(function(n, f) { return n + OCR_BYTES[f]; }, 0), done = 0;
+      return caches.open('pb-shell-v' + PB.version.toString()).then(function(cache) {
+        return missing.reduce(function(before, f) {
+          return before.then(function() { return fetch(resolveUrl(f)); }).then(function(res) {
+            if (!res.ok) throw new Error('The server answered ' + res.status + '.');
+            return bytes(res, function(n) { done += n; _percent = Math.min(99, Math.floor(done / total * 100)); sayPercent(); }).then(function(blob) {
+              return cache.put(resolveUrl(f), new Response(blob, { headers: { 'Content-Type': res.headers.get('Content-Type') || 'application/octet-stream' } }));
+            });
+          });
+        }, Promise.resolve());
+      });
+    }).then(ocrMissing).then(function(missing) {
+      if (!missing || missing.length) throw new Error('The phone didn\'t keep the files. Is it out of space?');
+    });
+    var over = function() { _getting = null; };
+    _getting.then(over, over);
+    return _getting;
+  }
+  function bytes(res, onBytes) {
+    if (!res.body || !res.body.getReader) return res.blob().then(function(b) { onBytes(b.size); return b; });
+    var reader = res.body.getReader(), parts = [];
+    return (function next() {
+      return reader.read().then(function(x) {
+        if (x.done) return new Blob(parts);
+        parts.push(x.value); onBytes(x.value.length);
+        return next();
+      });
+    })();
+  }
+  function whyNot(e) {
+    if (e && e.name === 'QuotaExceededError') return 'There isn\'t enough room on this phone.';
+    if (e && e.name === 'TypeError') return 'No connection, or it broke off.';           // what fetch gives
+    return String(e && e.message || e);
+  }
+
+  function lines() { return [].slice.call(document.querySelectorAll('[data-ocr-line]')); }
+  function sayPercent() { lines().forEach(function(el) { var p = el.querySelector('.ocr-percent'); if (p) p.textContent = _percent + '%'; }); }
+  function ocrLine(state, error) {                        // state: 'ready' | 'missing' | 'getting' | 'online'
+    var name = 'Screenshot reading: ';
+    if (state === 'ready') return '<span>' + name + '<b>ready</b></span>';
+    if (state === 'online') return '<span>' + name + 'only with a connection. This browser can\'t keep it on the phone.</span>';
+    if (state === 'getting') return '<span>' + name + 'getting it… <b class="ocr-percent" aria-live="off">' + _percent + '%</b></span>';
+    return '<span>' + (error ? '<b class="ocr-error">Screenshot reading didn\'t arrive.</b> ' + escapeHtml(error) : name + '<b>not on this phone yet</b>') + '</span>' +
+      '<button type="button" class="btn btn--secondary btn--sm" data-ocr-get>' + (error ? 'Try again' : 'Get it now') + ' (' + BUNDLES.tesseract.size.replace('~', '') + ')</button>';
+  }
+  // Fills every <div data-ocr-line> under root. Nothing is downloaded before the button is tapped.
+  function showOcrLines(root, error) {
+    var els = [].slice.call((root || document).querySelectorAll('[data-ocr-line]'));
+    if (!els.length || isFileProtocol()) return Promise.resolve();
+    var put = function(state) {
+      els.forEach(function(el) {
+        el.className = 'ocr-line'; el.setAttribute('role', 'status');
+        el.innerHTML = ocrLine(state, error);
+        var b = el.querySelector('[data-ocr-get]');
+        if (b) b.onclick = function(e) {
+          e.stopPropagation();
+          var job = getOcr();
+          showOcrLines(document);
+          job.then(function() { return showOcrLines(document); }, function(err) {
+            if (PB.log) PB.log.warn('Screenshot reading: download failed', { error: String(err) });
+            return showOcrLines(document, whyNot(err));
+          });
+        };
+      });
+    };
+    if (_getting) { put('getting'); return Promise.resolve(); }
+    return ocrMissing().then(function(missing) { put(_getting ? 'getting' : !missing ? 'online' : missing.length ? 'missing' : 'ready'); });
+  }
+
   return {
+    ocrMissing: ocrMissing,
+    getOcr: getOcr,
+    showOcrLines: showOcrLines,
     getBundles: function() { return BUNDLES; },
     auditCache: auditCache,
     downloadBundles: downloadBundles,
@@ -5290,6 +5488,7 @@ PB.legacy.far117 = (function() {
             '<input type="file" id="f117-ocr-file" accept="image/*" style="display:none;">',
             '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Reset all inputs">↺</button>',
           '</div>',
+          '<div data-ocr-line style="flex-basis:100%;"></div>',
         '</div>',
         '<div class="card__body" style="padding:12px 16px;">',
 
@@ -5537,6 +5736,7 @@ PB.legacy.far117 = (function() {
       render(root);
     });
 
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
     var ocrBtn   = $('f117-ocr-btn');
     var ocrFile  = $('f117-ocr-file');
     var pasteBtn = $('f117-paste-btn');
@@ -12214,6 +12414,381 @@ PB.mapData = {
 // </map-data>
 
 // ============================================================
+// ROTATION VIEW — a read trip as day bars under a map. model() works out what to show (numbers and words), html() draws it.
+// It only draws what the reader and compare() give: a missing value is left out, never worked out or guessed.
+// ============================================================
+PB.rotationView = (function() {
+  var RC = PB.rotationCheck, hm = RC.hm, hhmm = RC.hhmm;
+  var COLORS = ['#FFFFFF', '#7CC0FF', '#F2B84B', '#63D2A8', '#F79BAE', '#CDB9FF', '#FF9D6B', '#B9DB6C'];      // on navy, day by day
+  var W = 390, H = 226, DAY = 1440;
+  var esc = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var n1 = function(v) { return +v.toFixed(1); };
+  var many = function(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
+  var and = function(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || ''; };
+
+  // ── Dates and times ────────────────────────────────────────
+  function monthOf(key) { return RC.dayName(key).split(' ')[2]; }
+  function dates(a, b) {                                             // "4–8 Jan", "30 Jan – 3 Feb", "30 Dec 2026 – 2 Jan 2027"
+    var one = function(k, year) { return +k.slice(8) + ' ' + monthOf(k) + (year ? ' ' + k.slice(0, 4) : ''); };
+    if (a === b) return one(a);
+    if (a.slice(0, 4) !== b.slice(0, 4)) return one(a, true) + ' – ' + one(b, true);
+    return a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + '–' + one(b) : one(a) + ' – ' + one(b);
+  }
+  // How many calendar days a moment lies after the duty's date, at that airport: 1 = "+1"
+  function dayShift(code, abs, key) {
+    var o = abs == null ? null : window.APTTZ.offsetAt(code, abs);
+    return o == null ? 0 : Math.floor((abs + o - RC.dayMins(key)) / DAY);
+  }
+  function clock(mins, shift) { return hhmm(mins) + (shift ? ' ' + (shift > 0 ? '+' : '−') + Math.abs(shift) : ''); }
+
+  // ── A day's bar: minutes from report ───────────────────────
+  function limitsOf(d) {
+    var l = d.limits || [];
+    if (!l.length || l[0].sched == null) return null;
+    if (l.some(function(x) { return x.sched !== l[0].sched || x.abs !== l[0].abs; })) {
+      return { differ: l.map(function(x) { return (x.seat ? 'seat ' + x.seat + ' ' : '') + hm(x.sched) + ', max ' + hm(x.abs); }).join('; ') };
+    }
+    if (l[0].sched > DAY) return null;                               // a misread: the reading above says so
+    return { sched: l[0].sched, abs: l[0].abs != null && l[0].abs >= l[0].sched && l[0].abs <= DAY ? l[0].abs : null };
+  }
+  function barOf(d) {
+    var first = d.legs[0], from = RC.reportAbs(d);
+    if (!first || d.legs.some(function(l) { return l.depAbs == null || l.arrAbs == null; })) return null;
+    var zero = from != null ? from : first.depAbs, last = d.legs[d.legs.length - 1], lim = from != null ? limitsOf(d) : null;
+    var bar = { zero: zero, legs: d.legs.map(function(l) { return { from: l.depAbs - zero, to: l.arrAbs - zero, dh: l.dh }; }),
+      duty: from != null && d.fdp != null ? d.fdp : last.arrAbs - zero, sched: null, abs: null, left: null, stops: [] };
+    if (lim && !lim.differ) { bar.sched = lim.sched; bar.abs = lim.abs; if (d.fdp != null) bar.left = lim.sched - d.fdp; }
+    bar.end = Math.max(bar.duty, last.arrAbs - zero, bar.sched || 0, bar.abs || 0);
+    var stop = function(code, at, time) { bar.stops.push({ code: code, at: at, time: time || '' }); };
+    stop(first.dep, first.depAbs - zero, clock(first.depT, dayShift(first.dep, first.depAbs, d.date)));
+    d.legs.forEach(function(l, i) {
+      var next = d.legs[i + 1];
+      if (!next) stop(l.arr, l.arrAbs - zero, clock(l.arrT, dayShift(l.arr, l.arrAbs, d.date)));
+      else if (next.dep === l.arr) stop(l.arr, (l.arrAbs + next.depAbs) / 2 - zero);
+      else { stop(l.arr, l.arrAbs - zero); stop(next.dep, next.depAbs - zero); }
+    });
+    return bar;
+  }
+  // Airport names under the bar, in percent, that don't run into each other on the narrowest phone (bar 300 px: 1 % = 3 px).
+  // First and last always stay; a name in the middle without room is left out (it is in the open day and in the words).
+  function placeStops(bar, scale) {
+    var x = function(s) { return Math.min(94.5, Math.max(5.5, s.at / scale * 100)); };
+    var s = bar.stops, first = s[0], last = s[s.length - 1];
+    first.x = x(first);
+    last.x = Math.max(x(last), first.x + 14);
+    if (last.x > 94.5) { last.x = 94.5; first.x = Math.min(first.x, 80.5); }
+    var prev = first.x;
+    bar.stops = s.filter(function(p) {
+      if (p === first || p === last) return true;
+      p.x = x(p);
+      if (p.x - prev < 9 || last.x - p.x < 9) return false;
+      prev = p.x;
+      return true;
+    });
+    bar.below = last.x > 72;                                         // no room for "to limit" on the same line
+  }
+  function leftText(bar) {
+    if (bar.left == null) return null;
+    if (bar.left >= 0) return { time: hm(bar.left), what: 'to limit' };
+    var over = bar.abs != null ? -(bar.abs - bar.sched + bar.left) : -1;     // past the absolute max?
+    return over > 0 ? { time: hm(over), what: 'past absolute max', past: true } : { time: hm(-bar.left), what: 'past scheduled max', past: true };
+  }
+
+  // ── The model ──────────────────────────────────────────────
+  // trip: RC.fromText() or fromPackage(). res: RC.compare(plan, trip) when the original is known. number: as typed by the pilot.
+  function model(o) {
+    var trip = o.trip, res = o.res || null, src = res ? res.days : trip.days.map(function(d, i) { return { n: i + 1, date: d.date, flown: d, plan: null, legs: null }; });
+    var days = src.map(function(r, i) { return dayOf(r, i, !!res); });
+    var flown = days.filter(function(d) { return d.day; }), scale = 1, rest = DAY;
+    days.forEach(function(d) { [d.bar, d.planned].forEach(function(b) { if (b) scale = Math.max(scale, b.end); }); if (d.night && d.night.rest != null) rest = Math.max(rest, d.night.rest); });
+    days.forEach(function(d) { var b = d.bar || d.planned; if (b) placeStops(b, scale); });
+    var legs = trip.days.reduce(function(n, d) { return n + d.legs.length; }, 0), a = trip.days[0], z = trip.days[trip.days.length - 1];
+    var v = { number: o.number || trip.number, dates: a && a.date ? dates(a.date, z.date) : '', sub: many(trip.days.length, 'day') + ' · ' + many(legs, 'leg'),
+      credit: trip.totals.TL, block: trip.totals.BL, away: trip.totals.TAFB != null ? trip.totals.TAFB : trip.totals.TAFBCR, parts: trip.credit || null,
+      complete: trip.complete, toCheck: days.filter(function(d) { return d.check; }).map(function(d) { return d.n; }),
+      days: days, scale: scale, restScale: rest, map: mapOf(flown), headline: res ? headline(days, res) : null };
+    days.forEach(function(d) { d.words = words(d); });
+    return v;
+  }
+
+  function dayOf(r, i, compared) {
+    var d = r.flown, p = r.plan, base = d || p, kinds = (r.legs || []).map(function(l) { return l.kind; });
+    var has = function(k) { return kinds.indexOf(k) >= 0; }, tag = null;
+    var air = (r.legs || []).some(function(l) { return l.kind === 'changed' && l.what.indexOf('airports') >= 0; });
+    if (compared) {
+      if (!p) tag = 'extra day';
+      else if (!d) tag = 'not flown';
+      else if (air || has('added') || has('removed') || r.layoverChanged) tag = 'rerouted';
+      else if (has('changed')) tag = 'changed';
+    }
+    var end = RC.endOf([base]), rep = RC.reportAbs(base), first = base.legs[0];
+    var o = { n: r.n, i: i, color: COLORS[i % COLORS.length], date: r.date, name: RC.dayName(r.date), day: d, plan: p, row: compared ? r : null, tag: tag,
+      check: !!(d && d.check) || has('check'), bar: d ? barOf(d) : null, planned: tag && p ? barOf(p) : null, limits: d ? limitsOf(d) : null,
+      report: base.report == null ? null : clock(base.report, first ? dayShift(first.dep, rep, base.date) : 0),
+      release: end ? clock(end.at, dayShift(end.apt, end.abs, base.date)) : null, night: null };
+    if (d && d.layover) o.night = { city: d.layover.city, rest: d.layover.rest, was: tag && r.restDiff && p.layover ? p.layover.rest : null };
+    // airports the original didn't have on that day
+    var old = p ? p.legs.reduce(function(l, x) { return l.concat(x.dep, x.arr); }, []) : [];
+    o.fresh = tag && p && d ? Array.from(new Set(d.legs.reduce(function(l, x) { return l.concat(x.dep, x.arr); }, []))).filter(function(c) { return old.indexOf(c) < 0; }) : [];
+    if (o.bar) o.bar.stops.forEach(function(s) { s.fresh = o.fresh.indexOf(s.code) >= 0; });
+    return o;
+  }
+
+  function headline(days, res) {
+    var pick = function(tags) { return days.filter(function(d) { return d.tag && tags.indexOf(d.tag) >= 0; }); };
+    var on = function(l) { return (l.length > 1 ? 'days ' : 'day ') + and(l.map(function(d) { return d.n; })); };
+    var re = pick(['rerouted']), ch = pick(['changed']), rest = pick(['extra day', 'not flown']), t = '';
+    if (re.length) {
+      var lay = re.filter(function(d) { return d.row.layoverChanged && d.day.layover && d.plan.layover; })[0];
+      t = 'Rerouted on ' + on(re) + (lay ? ': overnight in ' + lay.day.layover.city + ', not ' + lay.plan.layover.city : '');
+    } else if (ch.length) t = 'Changed on ' + on(ch);
+    else if (rest.length) t = rest.length === 1 ? 'Day ' + rest[0].n + (rest[0].tag === 'extra day' ? ' is extra' : ' wasn\'t flown') : 'Other days than planned';
+    return t ? { title: t, sub: res.headline, changed: true } : { title: res.headline, sub: '', changed: !res.same && !!(res.different.length || res.check.length) };
+  }
+
+  // What the bar shows, in words: the day's button for a screen reader.
+  function words(d) {
+    var base = d.day || d.plan, out = ['Day ' + d.n + ', ' + d.name + (d.tag ? ', ' + d.tag : '') + (d.check ? ', check the reading' : '')];
+    out.push((d.report ? 'Report ' + d.report : 'Report not known') + (d.release ? ', release ' + d.release : ''));
+    out.push(base.legs.map(function(l) {
+      return (l.dh ? 'deadhead ' : '') + l.dep + ' ' + clock(l.depT, dayShift(l.dep, l.depAbs, base.date)) + ' to ' + l.arr + ' ' + clock(l.arrT, dayShift(l.arr, l.arrAbs, base.date));
+    }).join(', '));
+    if (d.day && d.day.fdp != null) {
+      var left = d.bar && leftText(d.bar);
+      out.push('Duty ' + hm(d.day.fdp) + (d.bar && d.bar.sched != null ? ' of ' + hm(d.bar.sched) + (d.bar.abs != null ? ', absolute max ' + hm(d.bar.abs) : '') : '') +
+        (left ? ', ' + left.time + ' ' + (left.past ? left.what : 'to the scheduled max') : ''));
+    }
+    if (d.fresh.length) out.push('New: ' + d.fresh.join(', '));
+    return out.join('. ') + '.';
+  }
+
+  // ── Map ────────────────────────────────────────────────────
+  var _data = null;
+  function mapData() {
+    if (_data) return _data;
+    var rings = function(text, step) {
+      return text.split(' ').map(function(s) {
+        var out = [], i = 0, x = 0, y = 0;
+        var next = function() { var r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        while (i < s.length) {
+          x += next(); y += next(); out.push([x * step, y * step]);
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        return { points: out, west: x0 * step, east: x1 * step, south: y0 * step, north: y1 * step };
+      });
+    };
+    var at = {}, a = PB.mapData.airports;
+    for (var i = 0; i < a.length; i += 9) at[a.substr(i, 3)] = [parseInt(a.substr(i + 6, 3), 36) / 100 - 180, parseInt(a.substr(i + 3, 3), 36) / 100 - 90];
+    return (_data = { states: rings(PB.mapData.states, 0.01), world: rings(PB.mapData.world, 0.1), at: at });
+  }
+
+  // days: those that were flown. → { lines, dots, nights, unknown: [code], shapes, route } or without a map when no two places are known
+  function mapOf(days) {
+    var at = mapData().at, legs = [], codes = [], unknown = [];
+    days.forEach(function(d) { d.day.legs.forEach(function(l) {
+      legs.push({ a: l.dep, b: l.arr, dh: l.dh, i: d.i, color: d.color });
+      [l.dep, l.arr].forEach(function(c) { var list = at[c] ? codes : unknown; if (list.indexOf(c) < 0) list.push(c); });
+    }); });
+    var m = { unknown: unknown, lines: [], dots: [], route: legs.map(function(l, i) { return (i && legs[i - 1].b === l.a ? '' : l.a + ' ') + l.b; }).join(' ') };
+    if (!codes.length) return m;
+    // the map starts after the widest empty stretch, so a trip over the Pacific is drawn over the Pacific
+    var lons = codes.map(function(c) { return at[c][0]; }).sort(function(a, b) { return a - b; }), gap = -1, west = lons[0];
+    lons.forEach(function(x, i) { var g = i + 1 < lons.length ? lons[i + 1] - x : lons[0] + 360 - x; if (g > gap) { gap = g; west = lons[(i + 1) % lons.length]; } });
+    var lon = function(c) { var x = at[c][0]; return x < west ? x + 360 : x; };
+    var lats = codes.map(function(c) { return at[c][1]; }), lo = Math.min.apply(null, lats), hi = Math.max.apply(null, lats), east = Math.max.apply(null, codes.map(lon));
+    var k = Math.cos((lo + hi) / 2 * Math.PI / 180), s = Math.min(26, (W - 84) / Math.max(0.1, (east - west) * k), (H - 72) / Math.max(0.1, hi - lo));
+    var cx = (west + east) / 2, cy = (lo + hi) / 2;
+    var X = function(x) { return W / 2 + (x - cx) * k * s; }, Y = function(y) { return H / 2 + 4 - (y - cy) * s; };
+
+    // outlines: only the ones near the picture; wide screens see a part left and right of it
+    var draw = function(rings) {
+      var out = '';
+      rings.forEach(function(r) { [-360, 0, 360].forEach(function(turn) {
+        if (X(r.east + turn) < -W || X(r.west + turn) > 2 * W || Y(r.south) < -10 || Y(r.north) > H + 10) return;
+        var p = r.points.map(function(q) { return Math.round(X(q[0] + turn)) + ' ' + Math.round(Y(q[1])); });
+        p = p.filter(function(q, i) { return !i || q !== p[i - 1]; });
+        if (p.length > 2) out += 'M' + p.join('L') + 'Z';
+      }); });
+      return out;
+    };
+    m.world = draw(mapData().world); m.states = draw(mapData().states); m.fine = s > 4;
+
+    var points = [], seen = {};
+    legs.forEach(function(l) {
+      if (!at[l.a] || !at[l.b] || l.a === l.b) return;
+      var key = l.a + l.b, times = seen[key] = (seen[key] || 0) + 1;
+      var ax = lon(l.a), bx = lon(l.b), turn = bx - ax > 180 ? -360 : bx - ax < -180 ? 360 : 0;       // the short way round
+      line(ax, bx + turn);
+      if (turn) line(ax - turn, bx);
+      function line(x, u) {
+        var p = [X(x), Y(at[l.a][1])], q = [X(u), Y(at[l.b][1])], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+        var bend = Math.min(26, 4 + len * 0.1) * (0.4 + times * 0.6);                    // there and back, or twice the same way: side by side
+        var c = [(p[0] + q[0]) / 2 - dy / len * bend, (p[1] + q[1]) / 2 + dx / len * bend];
+        for (var t = 0.1; t < 1; t += 0.1) points.push([(1 - t) * (1 - t) * p[0] + 2 * t * (1 - t) * c[0] + t * t * q[0], (1 - t) * (1 - t) * p[1] + 2 * t * (1 - t) * c[1] + t * t * q[1]]);
+        m.lines.push({ d: 'M' + n1(p[0]) + ' ' + n1(p[1]) + 'Q' + n1(c[0]) + ' ' + n1(c[1]) + ' ' + n1(q[0]) + ' ' + n1(q[1]), dh: l.dh, i: l.i, color: l.color });
+      }
+    });
+
+    codes.forEach(function(c) { m.dots.push({ code: c, x: X(lon(c)), y: Y(at[c][1]), nights: [] }); });
+    days.forEach(function(d, i) {                                    // a night stop is where the day ended
+      var z = d.day.legs[d.day.legs.length - 1], dot = z && m.dots.filter(function(p) { return p.code === z.arr; })[0];
+      if (dot && (d.day.layover || i < days.length - 1)) dot.nights.push({ n: d.n, color: d.color });
+    });
+    // names: the place around the dot that covers the least
+    var taken = m.dots.map(function(p) { var w = p.nights.length ? p.nights.length * 8.5 : 4; return [p.x - w, p.y - (p.nights.length ? 8 : 4), p.x + w, p.y + (p.nights.length ? 8 : 4)]; });
+    var over = function(a, b) { return Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])); };
+    m.dots.forEach(function(p) {
+      var w = p.nights.length ? p.nights.length * 8.5 + 4 : 7, h = p.nights.length ? 11 : 7, best = null;
+      [[0, -h - 7], [0, h + 7], [w + 15, 0], [-w - 15, 0], [w + 11, h + 3], [-w - 11, h + 3], [w + 11, -h - 3], [-w - 11, -h - 3]].forEach(function(o, i) {
+        var x = p.x + o[0], y = p.y + o[1], box = [x - 15, y - 7, x + 15, y + 7], cost = i * 0.5;
+        taken.forEach(function(t) { cost += over(box, t); });
+        points.forEach(function(q) { if (q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]) cost += 12; });
+        if (box[0] < 3 || box[2] > W - 3 || box[1] < 2 || box[3] > H - 2) cost += 1000;
+        if (!best || cost < best.cost) best = { cost: cost, x: x, y: y, box: box };
+      });
+      p.tx = best.x; p.ty = best.y; taken.push(best.box);
+    });
+    return m;
+  }
+
+  // ── Drawing ────────────────────────────────────────────────
+  function mapHtml(m) {
+    var out = '';
+    if (m.dots.length) {
+      out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Map of the route: ' + esc(m.route) + '">' +
+        '<path class="rv-world" d="' + m.world + '"/><path class="rv-states' + (m.fine ? '' : ' rv-states--far') + '" d="' + m.states + '"/>' +
+        m.lines.map(function(l) { return '<path class="rv-line" data-day="' + l.i + '" d="' + l.d + '" stroke="' + l.color + '"' + (l.dh ? ' stroke-dasharray="4 4"' : '') + '/>'; }).join('') +
+        m.dots.map(function(p) {
+          var x = n1(p.x), y = n1(p.y), w = 17;
+          return (p.nights.length ? p.nights.map(function(n, i) {
+            var nx = n1(p.x + (i - (p.nights.length - 1) / 2) * w);
+            return '<circle cx="' + nx + '" cy="' + y + '" r="8" fill="' + n.color + '"/><text class="rv-num" x="' + nx + '" y="' + n1(p.y + 4) + '">' + n.n + '</text>';
+          }).join('') : '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#fff"/>') +
+            '<text class="rv-apt" x="' + n1(p.tx) + '" y="' + n1(p.ty + 4.5) + '">' + esc(p.code) + '</text>';
+        }).join('') + '</svg>';
+    }
+    if (m.unknown.length) out += '<div class="rv-unknown">Not on the map: ' + esc(m.unknown.join(', ')) + '</div>';
+    return '<div class="rv-map">' + out + '</div>';
+  }
+
+  function pct(v, scale) { return n1(v / scale * 100) + '%'; }
+  function barHtml(d, scale) {
+    var b = d.bar || d.planned, left = d.bar && leftText(d.bar);
+    if (!b) return '<div class="rv-nobar">No bar: ' + (d.day.legs.some(function(l) { return l.depT == null || l.arrT == null; }) ? 'a time wasn\'t read.' : 'the time zone of an airport isn\'t known.') + '</div>';
+    var legs = function(list, cls) { return list.map(function(l) { return '<i class="' + cls + (l.dh ? ' ' + cls + '--dh' : '') + '" style="left:' + pct(l.from, scale) + ';width:' + pct(Math.max(l.to - l.from, scale / 150), scale) + '"></i>'; }).join(''); };
+    var out = '';
+    if (d.planned) out += '<div class="rv-planned">' + legs(d.planned.legs, 'rv-ghost') + '</div>';
+    if (d.bar) {
+      out += '<div class="rv-bar">' + (b.sched != null ? '<i class="rv-room" style="width:' + pct(b.sched, scale) + '"></i>' : '') +
+        (b.abs != null ? '<i class="rv-ext" style="left:' + pct(b.sched, scale) + ';width:' + pct(b.abs - b.sched, scale) + '"></i>' : '') +
+        '<i class="rv-duty' + (left && left.past ? ' rv-duty--past' : '') + '" style="width:' + pct(b.duty, scale) + '"></i>' + legs(b.legs, 'rv-leg') +
+        (b.sched != null ? '<i class="rv-max" style="left:' + pct(b.sched, scale) + '"></i>' : '') +
+        (b.abs != null && b.duty > b.abs ? '<i class="rv-max" style="left:' + pct(b.abs, scale) + '"></i>' : '') + '</div>';
+    }
+    out += '<div class="rv-stops">' + b.stops.map(function(s) {
+      return '<span style="left:' + n1(s.x) + '%"><b' + (s.fresh ? ' class="rv-new"' : '') + '>' + esc(s.code) + '</b>' + (s.time ? '<br>' + s.time : '') + '</span>';
+    }).join('') + (left && !b.below && !left.past ? '<span class="rv-left"><b>' + left.time + '</b><br>' + left.what + '</span>' : '') + '</div>';
+    if (left && (b.below || left.past)) out += '<div class="rv-leftline' + (left.past ? ' rv-past' : '') + '"><b>' + left.time + '</b> ' + left.what + '</div>';
+    return out;
+  }
+
+  var LEG_HEAD = '<tr><th scope="col">Flight</th><th scope="col">Local times</th><th scope="col">Block</th><th scope="col">Sit</th></tr>';
+  function legRow(l, day, sit, cls, lead, note) {
+    var t = function(code, at, abs) { return '<b>' + esc(code) + '</b> ' + clock(at, dayShift(code, abs, day)); };
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + (lead ? '<span class="rv-side">' + lead + '</span> ' : '') + (l.dh ? 'DH ' : '') + esc(l.flt) + '</td><td>' + t(l.dep, l.depT, l.depAbs) + ' <span class="rv-arrow">→</span> ' + t(l.arr, l.arrT, l.arrAbs) +
+      (note ? '<div class="rv-note">' + esc(note) + '</div>' : '') + '</td><td>' + hm(l.blk) + '</td><td>' + (sit == null ? '' : hm(sit)) + '</td></tr>';
+  }
+  function sitAfter(legs, i) {
+    var l = legs[i], next = legs[i + 1];
+    return next && next.dep === l.arr ? (l.arrAbs != null && next.depAbs != null ? next.depAbs - l.arrAbs : l.gap) : null;
+  }
+  function openHtml(d) {
+    var day = d.day, p = d.plan, r = d.row, rows, facts = [];
+    var sit = function(l) { return sitAfter(day.legs, day.legs.indexOf(l)); };
+    var sched = function(l) { return 'block planned ' + hm(l.p.blk) + (l.f.mu != null ? ', scheduled now ' + hm(l.f.sched) : ''); };
+    if (!r) rows = day.legs.map(function(l, i) { return legRow(l, day.date, sitAfter(day.legs, i)); });
+    var swapped = !!(r && r.legs.some(function(l) { return l.kind === 'removed'; }) && r.legs.some(function(l) { return l.kind === 'added'; }));     // one flown instead of the other
+    if (r) rows = r.legs.map(function(l) {
+      if (l.kind === 'same') return legRow(l.f, day.date, sit(l.f), '', '', l.p.blk !== l.f.blk ? sched(l) : '');
+      if (l.kind === 'moved') return legRow(l.f, day.date, sit(l.f), '', '', l.time.join(', ') + (l.p.blk !== l.f.blk ? ', ' + sched(l) : ''));
+      if (l.kind === 'removed') return legRow(l.p, p.date, null, 'rv-old', 'Planned', swapped ? '' : 'not flown');
+      if (l.kind === 'added') return legRow(l.f, day.date, sit(l.f), 'rv-now', swapped ? 'Flown' : p ? 'Added' : '', '');
+      return legRow(l.p, p.date, null, 'rv-old', 'Planned') + legRow(l.f, day.date, sit(l.f), 'rv-now', 'Flown', (l.kind === 'check' ? 'check with the screenshot: ' : '') + l.what.concat(l.time).join(', '));
+    });
+    var both = function(name, a, b, f) { if (a != null && b != null && a !== b) facts.push(name + ' planned ' + f(a) + ', flown <b>' + f(b) + '</b>'); };
+    if (day) {
+      facts.push((day.bl != null ? 'Block <b>' + hm(day.bl) + '</b>' : '') + (day.bl != null && day.fdp != null ? ' · ' : '') + (day.fdp != null ? 'FDP <b>' + hm(day.fdp) + '</b>' : '') +
+        (d.limits && !d.limits.differ && day.fdp != null ? ' of ' + hm(d.limits.sched) + (d.limits.abs != null ? ', max ' + hm(d.limits.abs) : '') : ''));
+      if (d.limits && d.limits.differ) facts.push('The limits differ: ' + esc(d.limits.differ));
+    }
+    if (r && day && p) {
+      both('Report', p.report, day.report, hhmm);
+      if (p.report == null || day.report == null) facts.push('Report ' + (p.report == null ? 'not in the original' : 'planned ' + hhmm(p.report) + ', flown not read'));
+      both('FDP', p.fdp, day.fdp, hm);
+      var lay = function(x) { return x.layover ? x.layover.city + ' ' + hm(x.layover.rest) : 'none'; };
+      both('Layover', lay(p), lay(day), esc);
+    }
+    if ((day || p).layover && (day || p).layover.hotel) facts.push('Hotel ' + esc((day || p).layover.hotel.replace(/\+?\(?\d[\d\-.() ]{5,}\d/g, '').trim()));
+    return '<table class="rv-legs"><thead>' + LEG_HEAD + '</thead><tbody>' + rows.join('') + '</tbody></table>' +
+      facts.filter(Boolean).map(function(f) { return '<div class="rv-fact">' + f + '</div>'; }).join('');
+  }
+
+  function dayHtml(d, v) {
+    var tags = (d.tag ? '<span class="rv-tag">' + d.tag + '</span>' : '') + (d.check ? '<span class="rv-tag rv-tag--check">check</span>' : '');
+    var times = (d.report ? 'report <b>' + d.report + '</b>' : 'report not read') + (d.release ? ' · release <b>' + d.release + '</b>' : '');
+    return '<details class="rv-day" data-day="' + d.i + '"><summary><span class="sr-only">' + esc(d.words) + '</span><div aria-hidden="true">' +
+      '<div class="rv-top' + (tags ? ' rv-top--two' : '') + '"><span class="rv-dot" style="background:' + d.color + '">' + d.n + '</span><span class="rv-date">' + esc(d.name) + '</span>' + tags +
+        '<span class="rv-times">' + times + '</span><svg class="rv-chev" width="14" height="14" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4"/></svg></div>' +
+      barHtml(d, v.scale) + '</div></summary><div class="rv-open">' + openHtml(d) + '</div></details>' +
+      (d.night ? nightHtml(d.night, v.restScale) : '');
+  }
+  function nightHtml(n, scale) {
+    return '<div class="rv-night"><span><b>' + esc(n.city) + '</b> night</span>' + (n.rest == null ? '<span class="rv-rest"></span><span>rest not read</span>' :
+      '<span class="rv-rest" aria-hidden="true"><i style="width:' + pct(n.rest, scale) + '"></i><u style="left:' + pct(600, scale) + '"></u></span><span><b>' + hm(n.rest) + '</b> rest' +
+      (n.was != null ? ' <span class="rv-was">was ' + hm(n.was) + '</span>' : '') + '</span>') + '</div>';
+  }
+
+  function creditHtml(v) {
+    var c = v.parts;
+    if (!c) return '';
+    var list = function(l) { return l.map(function(p, i) { return '<span>' + (c.exact && l === c.parts ? '<i class="rv-c' + Math.min(i, 5) + '"></i>' : '') + p.label + ' <b>' + hm(p.mins) + '</b></span>'; }).join(''); };
+    return '<div class="rv-card"><div class="rv-credit"><b>Credit ' + hm(c.tl) + '</b>' + (v.away != null ? '<span>Away ' + hm(v.away) + '</span>' : '') + '</div>' +
+      (c.exact ? '<div class="rv-parts" aria-hidden="true">' + c.parts.map(function(p, i) { return '<i class="rv-c' + Math.min(i, 5) + '" style="flex:' + p.mins + ' 0 0"></i>'; }).join('') + '</div>' : '') +
+      '<div class="rv-list">' + list(c.parts) + '</div>' +
+      (c.others.length ? '<div class="rv-list rv-list--more">Also in the text: ' + list(c.others) + '</div>' : '') + '</div>';
+  }
+
+  function html(v) {
+    return '<section class="rv" aria-label="Trip ' + esc(v.number || '') + '"><div class="rv-head"><div><h3>' + esc(v.number || 'No number') + '</h3><div>' + esc([v.dates, v.sub].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="rv-sums">' + [['Credit', v.credit], ['Block', v.block]].map(function(x) { return x[1] == null ? '' : '<div><b>' + hm(x[1]) + '</b>' + x[0] + '</div>'; }).join('') + '</div></div>' +
+      (v.complete ? '' : '<div class="rv-warn" role="note"><b>Not read completely.</b> ' + (v.toCheck.length ? 'Marked “check”: day ' + and(v.toCheck) + '. ' : '') + 'The reasons are above.</div>') +
+      mapHtml(v.map) + '<div class="rv-days">' + v.days.map(function(d) { return dayHtml(d, v); }).join('') + creditHtml(v) + '</div></section>';
+  }
+
+  // Open days light up their legs on the map. open: { day: true } is kept by the page over a redraw.
+  function wire(el, open) {
+    var days = [].slice.call(el.querySelectorAll('.rv-day'));
+    var light = function() {
+      var any = days.some(function(d) { return d.open; });
+      el.querySelectorAll('.rv-line').forEach(function(l) {
+        var on = days.some(function(d) { return d.open && d.dataset.day === l.dataset.day; });
+        l.classList.toggle('rv-line--lit', on);
+        l.classList.toggle('rv-line--dim', any && !on);
+      });
+    };
+    days.forEach(function(d) {
+      d.open = !!open[d.dataset.day];
+      d.addEventListener('toggle', function() { open[d.dataset.day] = d.open; light(); });
+    });
+    light();
+  }
+
+  // The line at the top, from a comparison alone
+  return { model: model, html: html, wire: wire, headline: function(res) { return headline(res.days.map(function(r, i) { return dayOf(r, i, true); }), res); } };
+})();
+
+// ============================================================
 // ROTATION MODULE — the page of the Rotation check: paste or screenshot, check the reading, find the original, compare
 // ============================================================
 (function() {
@@ -12248,12 +12823,14 @@ PB.mapData = {
   // package, for the original.
   var RC = PB.rotationCheck;
   var S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
+  var _open = {};                                                  // the days open in the view, over a redraw
   var esc = function(s) { return PB.escapeHtml(String(s == null ? '' : s)); };
   var _job = 0;                                                    // a newer reading or search makes an older one's answer void
 
   function forget() {
     [S.flown, S.orig].forEach(function(x) { if (x && x.image) URL.revokeObjectURL(x.image); });
     S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
+    _open = {};
   }
 
   PB.modules.register({
@@ -12264,7 +12841,7 @@ PB.mapData = {
       root.innerHTML =
         '<div class="page-header">' +
           '<h2 class="page-title">Rotation check</h2>' +
-          '<p class="page-subtitle">Compare a trip as flown with the original in your bid package. Everything stays on this device.</p>' +
+          '<p class="page-subtitle">See a trip day by day, and compare it with the original in your bid package. Everything stays on this device.</p>' +
         '</div>' +
         '<div id="rot-body"></div>';
       draw(root);
@@ -12281,8 +12858,20 @@ PB.mapData = {
       '<div class="rot-hint">The rotation as it was before it changed, copied or as a screenshot.</div></div></div>' + inputCards('orig', 'The original');
     if (S.wantOrig && S.orig) html += sideCard('orig');
     if (S.picked) html += resultCards();
+    else if (S.flown && S.flown.r && S.flown.r.start) html += tripView(RC.fromText(S.flown.r), null, S.flown.number);
     body.innerHTML = html;
     wire(root, body);
+    var view = body.querySelector('.rv');
+    if (view) PB.rotationView.wire(view, _open);
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
+  }
+  // Below everything that was said about the reading: the view never stands in front of a warning.
+  function tripView(trip, res, number) {
+    try { return PB.rotationView.html(PB.rotationView.model({ trip: trip, res: res, number: number })); }
+    catch (e) {
+      PB.log.error('Rotation view failed', { error: String(e) });
+      return '<div class="rot-note rot-note--warn">The day view can\'t show this trip. The legs are in the list above.</div>';
+    }
   }
   function show(root, id) {
     var el = root.querySelector('#' + id);
@@ -12304,6 +12893,7 @@ PB.mapData = {
         '<button type="button" class="pb-drop-zone rot-drop" id="' + id + '-drop">Tap to choose a screenshot' +
           '<span class="rot-hint">Read on this device. Pasted text is more exact.</span></button>' +
         '<input type="file" id="' + id + '-file" accept="image/*" style="display:none;">' +
+        '<div data-ocr-line></div>' +
       '</div></div></div>' +
       '<div id="' + id + '-progress" class="card" style="display:none;"><div class="card__body u-mono rot-hint"></div></div>' +
       '<div id="' + id + '-error" class="rot-note rot-note--bad" role="alert" style="display:none;"></div>';
@@ -12324,7 +12914,7 @@ PB.mapData = {
     var bad = r.checks.filter(function(c) { return c.state === 'bad'; }), skip = r.checks.filter(function(c) { return c.state === 'skip'; });
     var status;
     if (r.complete) status = '<div class="rot-note rot-note--ok">Read completely: ' + legs + ' legs, and all ' + r.checks.length + ' sums fit.' +
-      (r.ocr && !r.checked ? ' Sums can\'t prove flight numbers, layover rest, credit and the extras (EDP, SIT …): look those over yourself.' : '') + '</div>';
+      (r.ocr && !r.checked ? ' Sums can\'t prove flight numbers, layover rest, duty limits, credit and the extras (EDP, SIT …): look those over yourself.' : '') + '</div>';
     else {
       var lines = r.notes.map(esc);
       if (!r.number) lines.push('The rotation number wasn\'t read' + (r.numberRead ? ' (it looks like "' + esc(r.numberRead) + '"; it always has 4 characters)' : '') + '. Type it below.');
@@ -12351,7 +12941,9 @@ PB.mapData = {
       '<div class="rot-fields">' +
         '<label>Rotation number<input class="input u-mono" id="' + id + '-number" maxlength="4" autocapitalize="characters" autocomplete="off" value="' + esc(x.number) + '"></label>' +
         '<label>Start date<input class="input" type="date" id="' + id + '-start" value="' + esc(x.start) + '"></label>' +
-      '</div>' + days +
+      '</div>' +
+      // folded away only when nothing is left to check by eye
+      '<details class="rot-details"' + (r.complete && (!r.ocr || r.checked) ? '' : ' open') + '><summary>All legs as they were read</summary>' + days + '</details>' +
       '<details class="rot-details"><summary>Totals and the ' + src + ' itself</summary>' + totals +
         (r.outside ? '<div class="rot-hint">' + r.outside + ' other lines of the page (hotel list, page end) were left out.</div>' : '') +
         (x.image ? '<img src="' + x.image + '" alt="The screenshot" class="rot-image">' : '') +
@@ -12400,38 +12992,27 @@ PB.mapData = {
     var plan = S.picked.plan, flown = S.picked.flown, res = S.picked.res, shot = flown.from === 'screenshot';
     var gone = shot ? 'not on the screenshot' : 'not in the text', none = plan.from === 'package' ? 'not in the package' : 'not in the original';
     var val = function(v, f, no) { return v == null ? '<span class="rot-none">' + no + '</span>' : f(v); };
-    var row = function(label, p, f, differs) {
-      return '<tr' + (differs ? ' class="rot-diff"' : '') + '><th scope="row">' + label + '</th><td>' + p + '</td><td>' + f + '</td></tr>';
+    // the change only where compare() gives one: flown block and TAFB move with every small delay
+    var row = function(label, p, f, diff) {
+      return '<tr' + (diff ? ' class="rot-diff"' : '') + '><th scope="row">' + label + '</th><td>' + p + '</td><td>' + f + '</td><td>' + (diff == null ? '' : diff ? (diff > 0 ? '+' : '−') + RC.hm(Math.abs(diff)) : 'same') + '</td></tr>';
     };
+    var line = PB.rotationView.headline(res);
+    // what changed, then everything that is unsure, then the view
     var head = '<div class="card" id="rot-result"><div class="card__body">' +
+      '<div class="rot-line' + (line.changed ? ' rot-line--changed' : '') + '"><b>' + esc(line.title) + '</b>' + (line.sub ? '<div>' + esc(line.sub) + '</div>' : '') + '</div>' +
       (res.revised ? '<div class="rot-note rot-note--info">Crew tracking revised this rotation, usually a reroute. Compare with the original.</div>' : '') +
-      '<div class="rot-headline">' + esc(res.headline) + '</div>' +
       '<div class="rot-hint">Rotation ' + esc(flown.number) + ' · ' + esc(RC.dayName(flown.start)) + ' · original: ' + esc(S.picked.name) + '</div>' +
       (S.picked.warn ? '<div class="rot-note rot-note--warn">' + esc(S.picked.warn) + '</div>' : '') +
       (res.readOk ? '' : '<div class="rot-note rot-note--warn">Not everything was read or checked. A difference here can be a reading error: look at the list above.</div>') +
+      (shot && flown.misread ? '<div class="rot-note rot-note--warn">Credit and the extras come from a screenshot and no sum checks them. If one differs, look at the screenshot first.</div>' : '') +
       (res.missing.length && res.same ? '<div class="rot-hint">Couldn\'t be compared: ' + esc(res.missing.join(', ')) + '</div>' : '') +
-      list('Different legs', res.different, function(l) {
+      list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
+      '</div></div>';
+
+    var all = list('Different legs', res.different, function(l) {
         return l.kind === 'added' ? 'Added: ' + RC.legText(l.f) : l.kind === 'removed' ? 'Removed: ' + RC.legText(l.p) : 'Changed (' + l.what.join(', ') + '): ' + RC.legText(l.p) + ' → ' + RC.legText(l.f);
       }) +
-      list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
-      list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); }) +
-      '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. Flown block + minutes under (M/U) is the scheduled block. A leg without M/U wasn\'t under schedule: its scheduled block isn\'t in the text.</div>' +
-      '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
-
-    var days = res.days.map(function(d) {
-      var tags = { same: 'same', check: 'check the screenshot', moved: 'time only', changed: 'changed', added: 'added', removed: 'removed' };
-      var legs = d.legs.map(function(l) {
-        var side = function(name, x) { return x ? '<div class="rot-side"><span class="rot-side__name">' + name + '</span><span class="u-mono">' + esc(RC.legText(x)) + '<br><span class="rot-hint">' + esc(RC.blockText(x)) + '</span></span></div>' : ''; };
-        return '<div class="rot-pair"><span class="rot-tag rot-tag--' + l.kind + '">' + tags[l.kind] + (l.kind === 'changed' || l.kind === 'check' ? ': ' + esc(l.what.join(', ')) : l.kind === 'moved' ? ': ' + esc(l.time.join(', ')) : '') + '</span>' + side('Planned', l.p) + side('Flown', l.f) + '</div>';
-      }).join('');
-      var facts = '';
-      var lay = function(x) { return x ? (x.layover ? esc(x.layover.city) + ' ' + RC.hm(x.layover.rest) : 'none') : '—'; };
-      if (d.plan && d.flown) facts += row('Report', val(d.report.p, RC.hhmm, none), val(d.report.f, RC.hhmm, gone), d.report.diff);
-      if ((d.plan && d.plan.layover) || (d.flown && d.flown.layover)) facts += row('Layover', lay(d.plan), lay(d.flown), d.layoverChanged);
-      return '<div class="card"><div class="card__header"><h3 class="card__title">Day ' + d.n + ' · ' + esc(RC.dayName(d.date)) + '</h3>' +
-        (!d.plan ? '<span class="rot-tag rot-tag--added">extra day</span>' : !d.flown ? '<span class="rot-tag rot-tag--removed">not in the flown trip</span>' : '') + '</div><div class="card__body">' +
-        legs + (facts ? table(facts) : '') + '</div></div>';
-    }).join('');
+      list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); });
 
     var end = function(e) { return e ? RC.hhmm(e.at) + ' ' + esc(e.apt) : '—'; };
     var totals = row('Release', end(res.release.p), end(res.release.f), res.release.diff), zero = [];
@@ -12439,12 +13020,14 @@ PB.mapData = {
       if (t.p === 0 && t.f === 0) { zero.push(t.label); return; }
       totals += row(esc(t.label), val(t.p, RC.hm, none), val(t.f, RC.hm, gone), t.diff);
     });
-    return head + days + '<div class="card"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
-      (shot && flown.misread ? '<div class="rot-note rot-note--warn">Credit and the extras come from a screenshot and no sum checks them. If one differs, look at the screenshot first.</div>' : '') +
+    return head + tripView(flown, res, flown.number) + '<div class="card rot-end"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
+      (all ? '<details class="rot-details"><summary>All differences in one list</summary>' + all + '</details>' : '') +
       '<div class="rot-hint">' + (zero.length ? 'Zero on both sides: ' + esc(zero.join(', ')) + '. ' : '') +
-      'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side.</div></div></div>';
+      'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side. ' +
+      'The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. Flown block + minutes under (M/U) is the scheduled block. A leg without M/U wasn\'t under schedule: its scheduled block isn\'t in the text.</div>' +
+      '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
 
-    function table(rows) { return '<table class="rot-table"><thead><tr><td></td><th scope="col">Planned</th><th scope="col">Flown</th></tr></thead><tbody>' + rows + '</tbody></table>'; }
+    function table(rows) { return '<table class="rot-table"><thead><tr><td></td><th scope="col">Planned</th><th scope="col">Flown</th><th scope="col">Change</th></tr></thead><tbody>' + rows + '</tbody></table>'; }
     function list(title, items, text) {
       return items.length ? '<div class="rot-list"><b>' + title + '</b><ul>' + items.map(function(x) { return '<li>Day ' + x.day + ': ' + esc(text(x.leg)) + '</li>'; }).join('') + '</ul></div>' : '';
     }
@@ -16598,6 +17181,7 @@ PB.mapData = {
             '<button class="btn btn--sm btn--primary" id="rc-top-import-btn"><span data-icon="upload"></span> Import Screenshot</button>',
           '</div>',
         '</div>',
+        '<div data-ocr-line></div>',
 
         // Evaluation Panel
         renderEvaluationPanel(evalResult),
@@ -16623,6 +17207,7 @@ PB.mapData = {
                 '<input type="file" id="rc-file-input" accept="image/*" style="display:none;">',
                 '<button class="btn btn--sm btn--secondary" onclick="document.getElementById(\'rc-file-input\').click()">Browse Images</button>',
               '</div>',
+              '<div data-ocr-line></div>',
               '<div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
                 '<label style="font-size:12px;font-weight:600;color:var(--text-secondary);">Target Month:</label>',
                 '<select id="rc-target-month-select" class="select" style="font-size:12px;padding:4px 8px;">',
@@ -16675,6 +17260,7 @@ PB.mapData = {
 
     PB.renderIcons(root);
     attachEvents(root);
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
   }
 
   function attachEvents(root) {
@@ -16980,7 +17566,7 @@ PB.mapData = {
         <span style="color:var(--amber,#f59e0b);">⚡</span> Offline Readiness Check
       </div>
       <div class="modal-sub">
-        The following items are missing from local cache. Select which items you would like to download now for 100% offline operation:
+        These parts aren't on your phone yet. Until they are, they only work with a connection: screenshots can't be read when you're offline.
       </div>
     </div>
     <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;max-height:300px;overflow-y:auto;" id="pb-offline-modal-body">
@@ -16993,7 +17579,7 @@ PB.mapData = {
       <div id="pb-offline-progress-text" style="font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:6px;text-align:center;">Preparing download…</div>
     </div>
     <div style="padding:12px 20px 20px;display:flex;gap:10px;justify-content:flex-end;">
-      <button class="btn btn--ghost btn--sm" id="pb-offline-later-btn">Remind Me Later</button>
+      <button class="btn btn--ghost btn--sm" id="pb-offline-later-btn">Later</button>
       <button class="btn btn--primary btn--sm" id="pb-offline-download-btn" style="background:var(--amber,#f59e0b);color:#000;font-weight:bold;">Download Selected Now</button>
     </div>
   </div>
