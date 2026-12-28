@@ -121,6 +121,10 @@ test('screenshot: the green bar is the second source for number and date', () =>
   assert.strictEqual(c.one(BAR.replace('9001', '9007') + '\n' + FLOWN, { ocr: true }).number, null);
 });
 
+test('screenshot: a stray mark in the header line does not lose the base', () => {
+  assert.strictEqual(c.one(FLOWN.replace('NYC   PILOT', 'NYC ~ PILOT'), { ocr: true }).base, 'NYC');
+});
+
 test('one wrong digit anywhere in the legs is found', () => {
   const lines = FLOWN.split('\n');
   let n = 0;
@@ -163,4 +167,11 @@ test('POS-AB: the second duty line does not replace the first', () => {
   const two = FLOWN.replace('POS-A ', 'POS-AB').replace(/( +PWA .*)10\.51(.*)\n(.*)/, '$110.51$2\n$3\n$110.51/11.00/14.00\n   B- LAST ACCLIMATED CITY-JFK  REST CLASS-   13.44/13.44/ 9.00');
   const r = c.one(two);
   assert.deepStrictEqual([r.position, r.days[0].fdp, r.complete], ['AB', 651, true]);
+});
+
+test('screenshot: a flight number of 5 digits, or a last arrival that is not the layover city, is found', () => {
+  assert.match(bad(c.one(FLOWN.replace('1904  SAV', '19064 SAV'), { ocr: true })).join(), /more than 4 digits/);
+  assert.match(bad(c.one(FLOWN.replace('SAV.2107', 'JAX.2107'), { ocr: true })).join(), /arrives at JAX, the layover is in SAV/);
+  const twin = FLOWN.replace('SAV.2107', 'FLL.2107').replace('SAV  15.58', 'MIA  15.58').replace('SAV 1420', 'MIA 1420');
+  assert.deepStrictEqual(bad(c.one(twin, { ocr: true })), []);                             // Miami and Fort Lauderdale: one layover city
 });

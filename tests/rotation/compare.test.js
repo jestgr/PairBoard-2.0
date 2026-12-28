@@ -77,6 +77,18 @@ test('a reading that did not work out is said with the result', () => {
   assert.notStrictEqual(res.headline, 'No changes');
 });
 
+test('a screenshot one character off in a flight number or airport: to check, not a change', () => {
+  const misread = FLOWN_EVEN.replace('1903  ATL', '1963  ATL');
+  let res = c.against(misread, PLANNED, { ocr: true });
+  assert.deepStrictEqual([res.headline, res.different.length, res.check.length], ['1 reading to check with the screenshot', 0, 1]);
+  assert.strictEqual(c.against(misread, PLANNED, { ocr: true, checked: true }).headline, '1 leg changed');   // the pilot went over it
+  assert.strictEqual(c.against(misread, PLANNED).headline, '1 leg changed');                                 // pasted: exact
+  assert.strictEqual(c.against(FLOWN_EVEN.replace('1903  ATL', '1977  ATL'), PLANNED, { ocr: true }).headline, '1 leg changed');
+  res = c.against(FLOWN_EVEN.replace(/JFK\.2024/, 'JFX.2024'), PLANNED, { ocr: true });
+  assert.deepStrictEqual([res.check.length, res.readOk], [1, false]);
+  assert.strictEqual(c.against(FLOWN_EVEN, PLANNED, { ocr: true }).headline, 'No changes');
+});
+
 test('the revised line is passed on as a hint', () => {
   assert.strictEqual(c.against(FLOWN, PLANNED).revised, true);
   assert.strictEqual(c.against(FLOWN_EVEN, PLANNED).revised, false);

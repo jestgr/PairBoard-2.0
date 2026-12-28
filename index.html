@@ -1195,6 +1195,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-side { display:flex; gap:8px; margin-top:4px; font-size:13px; line-height:1.45; }
 .rot-side__name { flex:0 0 54px; font-size:12px; color:var(--text-tertiary); }
 .rot-tag { display:inline-block; padding:1px 8px; border-radius:var(--r-md); font-size:11px; font-weight:600; background:var(--bg-subtle); color:var(--text-secondary); }
+.rot-tag--check { background:var(--warning-bg); color:var(--text-primary); }
 .rot-tag--changed { background:var(--warning-bg); color:var(--warning); }
 .rot-tag--added { background:var(--info-bg); color:var(--info); }
 .rot-tag--removed { background:var(--danger-bg); color:var(--danger); }
@@ -11520,12 +11521,14 @@ PB.rotationCheck = (function() {
   // Time zones: the app's airport table, plus airports it doesn't have or has in the wrong zone (each the same as another
   // airport's). The table itself also serves FAR 117 and is not changed here.
   var SAME_ZONE = { SDF: 'ATL', IND: 'ATL', RSW: 'ATL', DAB: 'ATL', CHS: 'ATL', DJT: 'ATL', PLS: 'ATL', ELP: 'DEN', ECP: 'ORD', PNS: 'ORD',
-    VPS: 'ORD', LAS: 'LAX', AUA: 'SJU', CUR: 'SJU', GND: 'SJU' };
+    VPS: 'ORD', LAS: 'LAX', AUA: 'SJU', CUR: 'SJU', GND: 'SJU', HAV: 'SJU' };
   function offset(code, key) {
     if (code === 'YHZ' || code === 'BDA') return window.APTTZ.get('JFK', key) + 60;
     return window.APTTZ.get(SAME_ZONE[code] || code, key);
   }
   function knownAirport(code) { return !!SAME_ZONE[code] || window.APTTZ.known(code); }
+
+  var CITIES = ['JFK LGA EWR SWF', 'MIA FLL DJT PBI', 'SFO SJC OAK', 'LAX BUR LGB ONT SNA', 'ORD MDW', 'DCA IAD BWI', 'IAH HOU', 'DFW DAL', 'TPA SRQ PIE', 'NRT HND', 'LHR LGW'];
 
   // ── Text → lines ───────────────────────────────────────────
   function cleanLines(text) {
@@ -11561,7 +11564,7 @@ PB.rotationCheck = (function() {
     return {
       dur: new RegExp(DUR, 'g'),
       number: new RegExp('^(.*?)\\s*P' + (ocr ? '[O0]' : 'O') + 'S[\\s\\-=]+([ABC](?:[,/]?[ABC])*)\\b'),
-      header: /\b([A-Z]{3})\s+P[I1L][L1I][O0]T\s+(\S+).*ROTAT/,
+      header: /\b([A-Z]{3})\W+P[I1L][L1I][O0]T\s+(\S+).*ROTAT/,
       headerLoose: /P[I1L][L1I][O0]T\s.*R[O0]TAT/,
       bar: new RegExp('RPI/([A-Z0-9]{3})/([A-Z0-9]{4})\\W?[|IL!]?\\W?(' + D + '{2})([A-Z0-9]{3})\\b'),
       effective: new RegExp('EFF[A-Z]*\\s+([A-Z' + (ocr ? '0-9' : '') + ']{3})\\s*\\.?\\s*(' + D + '{1,2})(?![A-Z0-9])'),
@@ -11608,7 +11611,8 @@ PB.rotationCheck = (function() {
   }
 
   // ── Reader ─────────────────────────────────────────────────
-  // read(text, { ocr, today: Date }) → { error } or { rotations: [rotation, …] }
+  // ocr: from a screenshot. checked: the pilot went over the text of the screenshot and corrected it.
+  // read(text, { ocr, checked, today: Date }) → { error } or { rotations: [rotation, …] }
   function read(text, opts) {
     opts = opts || {};
     var ocr = !!opts.ocr, P = patterns(ocr), lines = cleanLines(text);
@@ -11617,7 +11621,7 @@ PB.rotationCheck = (function() {
     // several legs, or header and legs, on one line: the line ends are gone and days can't be told apart
     var joined = lines.some(function(l) { var n = (l.match(P.legStart) || []).length; return n > 1 || (n && (P.number.test(l) || P.headerLoose.test(l))); });
     if (joined) return { error: 'The line ends are missing, so the legs can\'t be told apart. Copy the rotation again with its line ends, or use a screenshot.' };
-    var rotations = found.map(function(s) { return readOne(lines.slice(s.from, s.to), P, ocr, opts.today || new Date()); });
+    var rotations = found.map(function(s) { return Object.assign(readOne(lines.slice(s.from, s.to), P, ocr, opts.today || new Date()), { checked: !!opts.checked }); });
     var seen = {};
     rotations = rotations.filter(function(r) { var k = r.text; if (seen[k]) return false; seen[k] = true; return true; });
     var flown = rotations.filter(function(r) { return r.days.length; });      // "Pilot rotation" in a menu isn't one
@@ -11634,8 +11638,10 @@ PB.rotationCheck = (function() {
     function dur(s) { return mins(dig(s).replace(/[,:]/, '.')); }
     function code(s) { if (!ocr) return s; var a = toAirport(s); if (a !== s) r.repairs.push(s + ' → ' + a); return a; }
     function date(mon, dd) {
-      var m = ocr ? toMonth(mon) : (MONTHS.indexOf(mon) >= 0 ? mon : null), d = +dig(dd);
-      return m && d >= 1 && d <= 31 ? { month: m, day: d } : null;
+      var m = ocr ? toMonth(mon) : (MONTHS.indexOf(mon) >= 0 ? mon : null), d = ocr ? toDigits(dd) : dd;
+      if (!m || +d < 1 || +d > 31) return null;
+      if (m + d !== mon + dd) r.repairs.push(mon + dd + ' → ' + m + d);
+      return { month: m, day: +d };
     }
     function number(s) {
       var t = s.replace(/[^A-Z0-9]/g, '');
@@ -11815,6 +11821,7 @@ PB.rotationCheck = (function() {
         all.push(x);
         var line = name + ', "' + x.line + '"', next = d.legs[j + 1];
         if (x.noFlight) add('bad', line + ': no flight number was read');
+        else if (/^\d{5,}$/.test(x.flt)) add('bad', line + ': the flight number has more than 4 digits');
         if (x.depT == null || x.arrT == null || x.blk == null) { add('bad', line + ': a time or the block wasn\'t read'); return; }
         if (r.ocr && !(knownAirport(x.dep) && knownAirport(x.arr))) add('bad', line + ': unknown airport');
         if (x.elapsed == null) add('skip', line + ': the time zone isn\'t known, can\'t be checked');
@@ -11826,6 +11833,9 @@ PB.rotationCheck = (function() {
       same(name + ' block', sum(flown, function(x) { return x.blk; }), d.bl);
       if (dhs.length && d.dhd != null) same(name + ' deadhead', sum(dhs, function(x) { return x.blk; }), d.dhd);
       fdp(d, name, flown);
+      // one wrong letter can give another real airport: the last arrival must be the layover city or another airport of that city
+      var z = d.legs[d.legs.length - 1], stay = d.layover && d.layover.city;
+      if (r.ocr && z && stay && z.arr !== stay && !CITIES.some(function(c) { return c.indexOf(z.arr) >= 0 && c.indexOf(stay) >= 0; })) add('bad', name + ': arrives at ' + z.arr + ', the layover is in ' + stay);
       if (i < r.days.length - 1 && !d.layover) add('bad', name + ': no layover line was read');
       if (i === r.days.length - 1 && d.layover) add('bad', name + ' ends in a layover, but no next day was read');
     });
@@ -11894,7 +11904,7 @@ PB.rotationCheck = (function() {
       }) };
     });
     var g = r.totals.regular, t = Object.assign({}, r.totals.trip, { TL: g.TL, BL: g.TBL, DHD: g.TDHD, TAFB: r.tafb.ex, TAFBCR: r.tafb.cr });
-    return { from: r.ocr ? 'screenshot' : 'text', number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment };
+    return { from: r.ocr ? 'screenshot' : 'text', misread: r.ocr && !r.checked, number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment };
   }
 
   // ── Find the original ──────────────────────────────────────
@@ -11928,7 +11938,14 @@ PB.rotationCheck = (function() {
   // ── Compare ────────────────────────────────────────────────
   function sameFlight(a, b) { return String(a).replace(/^0+/, '') === String(b).replace(/^0+/, ''); }
 
-  function matchLegs(plan, flown) {
+  // One character apart in a screenshot nobody went over: a misread as likely as a change (OCR takes 1903 for 1963, and no
+  // sum can tell). The pilot is asked to look; it is never called a change.
+  function oneApart(a, b) {
+    a = String(a); b = String(b);
+    return a.length === b.length && a.split('').filter(function(ch, i) { return ch !== b[i]; }).length === 1;
+  }
+
+  function matchLegs(plan, flown, misread) {
     var left = plan.slice(), pairs = flown.map(function(f) { return { f: f, p: null }; });
     function pass(test) {
       pairs.forEach(function(x) {
@@ -11940,7 +11957,7 @@ PB.rotationCheck = (function() {
     pass(function(p, f) { return sameFlight(p.flt, f.flt) && p.dep === f.dep && p.arr === f.arr; });
     pass(function(p, f) { return p.dep === f.dep && p.arr === f.arr; });
     pass(function(p, f) { return sameFlight(p.flt, f.flt) && (p.dep === f.dep || p.arr === f.arr); });
-    var rows = pairs.map(function(x) { return legRow(x.p, x.f); });
+    var rows = pairs.map(function(x) { return legRow(x.p, x.f, misread); });
     left.forEach(function(p) {                                    // removed legs at their planned time
       var i = rows.findIndex(function(r) { var o = r.f || r.p; return o.depAbs != null && p.depAbs != null ? o.depAbs > p.depAbs : o.depT > p.depT; });
       rows.splice(i < 0 ? rows.length : i, 0, legRow(p, null));
@@ -11948,12 +11965,13 @@ PB.rotationCheck = (function() {
     return rows;
   }
   function shift(m, early, late) { return hm(Math.abs(m)) + (m < 0 ? ' ' + early : ' ' + late); }
-  function legRow(p, f) {
+  function legRow(p, f, misread) {
     if (!p) return { kind: 'added', p: null, f: f, what: ['not in the original'] };
     if (!f) return { kind: 'removed', p: p, f: null, what: ['not in the flown trip'] };
     var what = [], time = [];
     if (!sameFlight(p.flt, f.flt)) what.push('flight number');
     if (p.dep !== f.dep || p.arr !== f.arr) what.push('airports');
+    var look = misread && what.length === 1 && p.dh === f.dh && (what[0] === 'flight number' ? oneApart(p.flt, f.flt) : oneApart(p.dep + p.arr, f.dep + f.arr));
     if (p.dh !== f.dh) what.push(f.dh ? 'now a deadhead' : 'no longer a deadhead');
     function moved(name, a, b, x, y) {
       if (x == null || y == null) return;
@@ -11963,21 +11981,22 @@ PB.rotationCheck = (function() {
     if (p.dep === f.dep) moved('out', p.depAbs, f.depAbs, p.depT, f.depT);
     if (p.arr === f.arr) moved('in', p.arrAbs, f.arrAbs, p.arrT, f.arrT);
     if (p.sched != null && f.sched != null && p.sched !== f.sched) time.push('scheduled block ' + hm(p.sched) + ' → ' + hm(f.sched));
-    return { kind: what.length ? 'changed' : time.length ? 'moved' : 'same', p: p, f: f, what: what, time: time };
+    return { kind: look ? 'check' : what.length ? 'changed' : time.length ? 'moved' : 'same', p: p, f: f, what: what, time: time };
   }
 
   // plan, flown: fromPackage() / fromText(). Facts only: what is planned, what is flown, what differs.
   function compare(plan, flown) {
     var dates = Array.from(new Set(plan.days.concat(flown.days).map(function(d) { return d.date; }))).sort(), missing = [];
     var at = function(t, date) { return t.days.filter(function(d) { return d.date === date; })[0] || null; };
-    var res = { days: [], different: [], moved: [], totals: [], missing: missing, revised: !!flown.revised };
+    var res = { days: [], different: [], moved: [], check: [], totals: [], missing: missing, revised: !!flown.revised };
     var layovers = 0, reports = 0;
     dates.forEach(function(date, i) {
       var p = at(plan, date), f = at(flown, date), row = { date: date, n: i + 1, plan: p, flown: f };
-      row.legs = matchLegs(p ? p.legs : [], f ? f.legs : []);
+      row.legs = matchLegs(p ? p.legs : [], f ? f.legs : [], !!(plan.misread || flown.misread));
       row.legs.forEach(function(l) {
-        if (l.kind === 'moved') res.moved.push({ day: row.n, leg: l });
-        else if (l.kind !== 'same') res.different.push({ day: row.n, leg: l });
+        if (l.kind === 'moved' || (l.kind === 'check' && l.time.length)) res.moved.push({ day: row.n, leg: l });
+        if (l.kind === 'check') res.check.push({ day: row.n, leg: l });
+        else if (l.kind !== 'same' && l.kind !== 'moved') res.different.push({ day: row.n, leg: l });
       });
       row.report = pair(p && p.report, f && f.report);
       if (p && f) {
@@ -12030,6 +12049,7 @@ PB.rotationCheck = (function() {
     if (!parts.length && res.days.some(function(d) { return d.restDiff; })) parts.push('Same legs, rest changed');
     if (!parts.length && totalsDiffer) parts.push('Same legs and times, totals differ');
     // "No changes" only when both sides were read completely and every value was there on both
+    if (res.check.length) parts.push(n(res.check.length, 'reading') + ' to check with the screenshot');
     res.certain = !!(plan.complete && flown.complete) && !missing.length;
     res.readOk = !!(plan.complete && flown.complete);
     res.same = !parts.length;
@@ -12052,8 +12072,8 @@ PB.rotationCheck = (function() {
       out.push('Day ' + d.n + ' · ' + dayName(d.date) + (!d.plan ? ' (extra day)' : !d.flown ? ' (not in the flown trip)' : ''));
       if (d.plan && d.flown) out.push('  Report: planned ' + (d.report.p == null ? none : hhmm(d.report.p)) + ', flown ' + (d.report.f == null ? gone : hhmm(d.report.f)));
       d.legs.forEach(function(l) {
-        var tag = { same: 'same', moved: 'time only', changed: 'CHANGED', added: 'ADDED', removed: 'REMOVED' }[l.kind];
-        out.push('  ' + tag + (l.kind === 'changed' ? ': ' + l.what.join(', ') : ''));
+        var tag = { same: 'same', check: 'CHECK THE SCREENSHOT', moved: 'time only', changed: 'CHANGED', added: 'ADDED', removed: 'REMOVED' }[l.kind];
+        out.push('  ' + tag + (l.kind === 'changed' || l.kind === 'check' ? ': ' + l.what.join(', ') : l.kind === 'moved' ? ': ' + l.time.join(', ') : ''));
         if (l.p) out.push('    planned ' + legText(l.p) + ', ' + blockText(l.p));
         if (l.f) out.push('    flown   ' + legText(l.f) + ', ' + blockText(l.f));
       });
@@ -12151,6 +12171,7 @@ PB.rotationCheck = (function() {
     return '<div class="rot-inputs">' +
       '<div class="card"><div class="card__header"><h3 class="card__title">Paste text</h3></div><div class="card__body">' +
         '<div class="rot-hint">On the crew site: hold your finger on the rotation, Select all, Copy. Then paste it here.</div>' +
+        (S.correcting === side ? '<div class="rot-note rot-note--info">Correct what differs from the screenshot, flight numbers too. Then press Read text.</div>' : '') +
         '<textarea id="' + id + '-paste" class="input rot-paste" aria-label="' + title + ': pasted text" placeholder="' + title + '…"></textarea>' +
         '<div class="rot-buttons"><button class="btn btn--primary" id="' + id + '-read">Read text</button>' +
           '<button class="btn btn--ghost" id="' + id + '-clear">Clear</button></div>' +
@@ -12178,7 +12199,8 @@ PB.rotationCheck = (function() {
     var r = x.r, src = r.ocr ? 'screenshot' : 'text', legs = r.days.reduce(function(n, d) { return n + d.legs.length; }, 0);
     var bad = r.checks.filter(function(c) { return c.state === 'bad'; }), skip = r.checks.filter(function(c) { return c.state === 'skip'; });
     var status;
-    if (r.complete) status = '<div class="rot-note rot-note--ok">Read completely: ' + legs + ' legs, and all ' + r.checks.length + ' sums fit.</div>';
+    if (r.complete) status = '<div class="rot-note rot-note--ok">Read completely: ' + legs + ' legs, and all ' + r.checks.length + ' sums fit.' +
+      (r.ocr && !r.checked ? ' Sums can\'t prove flight numbers, layover rest, credit and the extras (EDP, SIT …): look those over yourself.' : '') + '</div>';
     else {
       var lines = r.notes.map(esc);
       if (!r.number) lines.push('The rotation number wasn\'t read' + (r.numberRead ? ' (it looks like "' + esc(r.numberRead) + '"; it always has 4 characters)' : '') + '. Type it below.');
@@ -12212,6 +12234,7 @@ PB.rotationCheck = (function() {
         '<pre class="u-mono rot-raw">' + esc(r.text) + '</pre>' +
         '<div class="rot-hint">Crew names and employee numbers are cut out of this text.</div>' +
         '<button class="btn btn--ghost btn--sm" data-copy-raw="' + side + '">Copy this text</button></details>' +
+      (r.ocr ? '<div class="rot-buttons"><button class="btn btn--ghost" data-correct="' + side + '">Correct the text that was read</button></div>' : '') +
       '<div class="rot-buttons"><button class="btn btn--primary" id="' + id + '-go"' + (ready(x) ? '' : ' disabled') + '>' + (side === 'flown' ? 'Find the original' : 'Compare') + '</button></div>' +
     '</div></div>';
   }
@@ -12266,15 +12289,16 @@ PB.rotationCheck = (function() {
       list('Different legs', res.different, function(l) {
         return l.kind === 'added' ? 'Added: ' + RC.legText(l.f) : l.kind === 'removed' ? 'Removed: ' + RC.legText(l.p) : 'Changed (' + l.what.join(', ') + '): ' + RC.legText(l.p) + ' → ' + RC.legText(l.f);
       }) +
+      list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
       list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); }) +
       '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. The scheduled block is known only when the leg has minutes under (M/U).</div>' +
       '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
 
     var days = res.days.map(function(d) {
-      var tags = { same: 'same', moved: 'time only', changed: 'changed', added: 'added', removed: 'removed' };
+      var tags = { same: 'same', check: 'check the screenshot', moved: 'time only', changed: 'changed', added: 'added', removed: 'removed' };
       var legs = d.legs.map(function(l) {
         var side = function(name, x) { return x ? '<div class="rot-side"><span class="rot-side__name">' + name + '</span><span class="u-mono">' + esc(RC.legText(x)) + '<br><span class="rot-hint">' + esc(RC.blockText(x)) + '</span></span></div>' : ''; };
-        return '<div class="rot-pair"><span class="rot-tag rot-tag--' + l.kind + '">' + tags[l.kind] + (l.kind === 'changed' ? ': ' + esc(l.what.join(', ')) : '') + '</span>' + side('Planned', l.p) + side('Flown', l.f) + '</div>';
+        return '<div class="rot-pair"><span class="rot-tag rot-tag--' + l.kind + '">' + tags[l.kind] + (l.kind === 'changed' || l.kind === 'check' ? ': ' + esc(l.what.join(', ')) : l.kind === 'moved' ? ': ' + esc(l.time.join(', ')) : '') + '</span>' + side('Planned', l.p) + side('Flown', l.f) + '</div>';
       }).join('');
       var facts = '';
       var lay = function(x) { return x ? (x.layover ? esc(x.layover.city) + ' ' + RC.hm(x.layover.rest) : 'none') : '—'; };
@@ -12292,6 +12316,7 @@ PB.rotationCheck = (function() {
       totals += row(esc(t.label), val(t.p, RC.hm, none), val(t.f, RC.hm, gone), t.diff);
     });
     return head + days + '<div class="card"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
+      (shot && flown.misread ? '<div class="rot-note rot-note--warn">Credit and the extras come from a screenshot and no sum checks them. If one differs, look at the screenshot first.</div>' : '') +
       '<div class="rot-hint">' + (zero.length ? 'Zero on both sides: ' + esc(zero.join(', ')) + '. ' : '') +
       'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side.</div></div></div>';
 
@@ -12311,7 +12336,8 @@ PB.rotationCheck = (function() {
       q('-read').onclick = function() {
         var text = q('-paste').value;
         if (!text.trim()) { toast('Nothing to read yet', 'warning'); return; }
-        take(root, side, text, false, null);
+        var fix = S.correcting === side;
+        take(root, side, text, fix, fix ? S[side].image : null, fix);
       };
       q('-clear').onclick = function() { _job++; if (side === 'flown') forget(); else { S.orig = null; S.picked = null; if (S.paste) S.paste.orig = ''; } draw(root); };
       q('-drop').onclick = function() { q('-file').click(); };
@@ -12335,17 +12361,22 @@ PB.rotationCheck = (function() {
       if (d.pickRot) { var a = d.pickRot.split(':'); pickRotation(S[a[0]], +a[1]); draw(root); show(root, 'rot-' + a[0] + '-card'); }
       else if (d.match) compareWith(root, S.found.matches[+d.match]);
       else if (d.copyRaw) copy(S[d.copyRaw].r.text);
+      else if (d.correct) {                                        // into the paste box; read again as a screenshot the pilot went over
+        S.paste = S.paste || {}; S.paste[d.correct] = S[d.correct].r.text; S.correcting = d.correct;
+        draw(root); show(root, 'rot-' + d.correct + '-paste');
+      }
       else if (b.id === 'rot-want-orig') { S.wantOrig = true; S.picked = null; draw(root); show(root, 'rot-orig-head'); }
       else if (b.id === 'rot-copy') copy(RC.asText(S.picked.res, S.picked.plan, S.picked.flown, S.picked.name));
     };
   }
   function pickRotation(x, i) { x.r = x.choices[i]; x.number = x.r.number || ''; x.start = x.r.start || ''; }
 
-  function take(root, side, text, ocr, image) {
+  function take(root, side, text, ocr, image, checked) {
     _job++;
-    var got = RC.read(text, { ocr: ocr });
+    var got = RC.read(text, { ocr: ocr, checked: checked });
     if (got.error) { showError(root, side, got.error); return; }
-    if (S[side] && S[side].image) URL.revokeObjectURL(S[side].image);
+    S.correcting = null;
+    if (S[side] && S[side].image && S[side].image !== image) URL.revokeObjectURL(S[side].image);
     S[side] = { image: image, choices: got.rotations, r: null, number: '', start: '' };
     if (got.rotations.length === 1) pickRotation(S[side], 0);
     S.picked = null;
@@ -18856,7 +18887,7 @@ function _postImportSync() {
 
     var pLabel = document.getElementById('rst-pairings').closest('label');
     // Pairings already cleared during import — hide that option
-    pLabel.style.display = opts.postImport ? 'none' : '';
+    pLabel.style.display = opts.postImport ? 'none' : 'flex';
 
     // After an import only the period before is "old data", and that is what the Rotation check needs
     document.getElementById('rst-kept').closest('label').style.display = opts.postImport ? 'none' : 'flex';
