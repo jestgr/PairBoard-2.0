@@ -11577,7 +11577,8 @@ PB.rotationCheck = (function() {
   }
 
   // Time zones: the app's one airport list (AIRPORT_TZ), the same as FAR 117.
-  function offset(code, key) { return window.APTTZ.get(code, key); }
+  function offset(code, key, at) { return window.APTTZ.get(code, key, at); }           // at: local minutes of that day (noon without)
+  function offsetAt(code, abs) { return window.APTTZ.offsetAt(code, abs); }
   function knownAirport(code) { return window.APTTZ.known(code); }
 
   var CITIES = ['JFK LGA EWR SWF', 'MIA FLL DJT PBI', 'SFO SJC OAK', 'LAX BUR LGB ONT SNA', 'ORD MDW', 'DCA IAD BWI', 'IAH HOU', 'DFW DAL', 'TPA SRQ PIE', 'NRT HND', 'LHR LGW'];
@@ -11745,7 +11746,8 @@ PB.rotationCheck = (function() {
           known = true;
           if (day) day.layover = { city: code(m[1]), rest: dur(m[2]), hotel: m[3].replace(P.sums, '').trim() };
         }
-        if (/FDP/.test(l) && (m = P.fdp.exec(l))) { known = true; if (day && day.fdp == null) day.fdp = dur(m[1]); }
+        if (/FDP/.test(l) && (m = P.fdp.exec(l))) { known = true; if (day) duty(dur(m[1]), dur(m[2]), dur(m[3])); }
+        if (day && day.limits.length && (m = /^\W*([ABC])\W+LAST\b/.exec(l))) { var lim = day.limits[day.limits.length - 1]; if (!lim.seat) lim.seat = m[1]; }
         if (/^REGULAR/.test(l)) { section = 'regular'; known = true; }
         if (/^RESERVE/.test(l)) { section = 'reserve'; known = true; }
         l.replace(P.tafb, function(_, v, kind) { known = true; tafbSeen = true; r.tafb[kind.toLowerCase()] = dur(v); return ''; });
@@ -11762,13 +11764,20 @@ PB.rotationCheck = (function() {
         misc = false;
       }
       if (known) { lastKnown = i; kept.push({ i: i, text: keep }); }
-      else { unknown.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
+      else { unknown.push({ i: i, day: r.days.length - 1, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
     });
     // after the totals anything else is the rest of the web page (or a name): outside the rotation
     var last = tafbSeen ? lastKnown : lines.length;
-    r.unknown = unknown.filter(function(u) { return u.i <= last; }).map(function(u) { return u.text; });
-    r.outside += unknown.length - r.unknown.length;
+    unknown = unknown.filter(function(u) { if (u.i <= last) return true; r.outside++; return false; });
+    r.unknown = unknown.map(function(u) { return u.text; });
+    r.unknownDays = unknown.map(function(u) { return u.day; });           // -1: above the first day
     r.text = kept.map(function(k) { return k.text; }).join('\n');
+
+    // FDP / scheduled max / absolute max. POS-AB has a line for each seat: the first one counts, the others' limits are kept.
+    function duty(fdp, sched, abs) {
+      if (!day.limits.length) { day.fdp = fdp; day.fdpSched = sched; day.fdpAbs = abs; }
+      day.limits.push({ sched: sched, abs: abs, seat: null });
+    }
 
     function leg(m, i) {
       var pre = m[1].replace(/\*/g, ' ').trim(), num = null, flt = null, dh = false, t;
@@ -11783,7 +11792,7 @@ PB.rotationCheck = (function() {
       else if (/^[A-Z]{1,3}\d{2,}$/.test(pre) && !(ocr && /^[OQILSBZ]\d+$/.test(pre))) { dh = true; flt = pre; }   // another airline
       else if (pre) flt = dig(pre);
       if (!day || (num != null && num !== day.num)) {
-        day = { num: num, date: null, report: day ? null : r.report != null ? r.report : r.checkIn, legs: [], layover: null, bl: null, dc: null, dhd: null, fdp: null };
+        day = { num: num, date: null, report: day ? null : r.report != null ? r.report : r.checkIn, legs: [], layover: null, bl: null, dc: null, dhd: null, fdp: null, fdpSched: null, fdpAbs: null, limits: [] };
         if (nextReport) { day.report = nextReport.at; day.reportNum = nextReport.num; nextReport = null; }
         r.days.push(day);
       }
@@ -11858,23 +11867,40 @@ PB.rotationCheck = (function() {
       var prev = null;
       d.legs.forEach(function(x) {
         x.depAbs = x.arrAbs = x.elapsed = null;
-        var a = offset(x.dep, d.date), b = offset(x.arr, d.date);
         if (x.depT == null || x.arrT == null) return;
+        // each time gets the offset of its own moment: in the night the clocks change noon's would be an hour off
+        var key = d.date, a = offset(x.dep, key, x.depT);
+        if (key && a != null) {
+          x.depAbs = dayMins(key) + x.depT - a;
+          if (prev != null && x.depAbs < prev) { key = plusDays(key, 1); a = offset(x.dep, key, x.depT); x.depAbs = dayMins(key) + x.depT - a; }
+        }
+        var b = x.depAbs != null ? offsetAt(x.arr, x.depAbs + (x.blk || 0)) : offset(x.arr, key);
         if (a != null && b != null) x.elapsed = wrap((x.arrT - b) - (x.depT - a));
-        if (!d.date || a == null) return;
-        x.depAbs = dayMins(d.date) + x.depT - a;
-        if (prev != null && x.depAbs < prev) x.depAbs += 1440;
+        if (x.depAbs == null) return;
         x.arrAbs = x.depAbs + (x.elapsed != null ? x.elapsed : x.blk || 0);
         prev = x.arrAbs;
       });
     });
   }
 
+  // The report as minutes in UTC, from the first leg: the text gives no date with it.
+  function reportAbs(d) {
+    var a = d.legs[0];
+    if (!a || a.depAbs == null || d.report == null) return null;
+    var at = a.depAbs - wrap(a.depT - d.report), before = offsetAt(a.dep, at), after = offsetAt(a.dep, a.depAbs);
+    return before != null && after != null ? at + after - before : at;
+  }
+  // The days with something that wasn't understood or didn't fit: [index]
+  function daysToCheck(r) {
+    var days = r.unknownDays.concat(r.checks.filter(function(c) { return c.state !== 'ok'; }).map(function(c) { return c.day; }));
+    return Array.from(new Set(days)).filter(function(i) { return i >= 0; }).sort(function(a, b) { return a - b; });
+  }
+
   // ── The reading checks itself ──────────────────────────────
-  // [{ state: 'ok' | 'bad' | 'skip', text }]; 'skip' = the text or the airport table lacks something, so it isn't proven.
+  // [{ state: 'ok' | 'bad' | 'skip', text, day: index or -1 }]; 'skip' = the text or the airport table lacks something, so it isn't proven.
   function selfCheck(r) {
-    var out = [];
-    function add(state, text) { out.push({ state: state, text: text }); }
+    var out = [], day = -1;
+    function add(state, text) { out.push({ state: state, text: text, day: day }); }
     function same(label, got, want) {
       if (got == null || want == null) add('skip', label + ': not in the text, can\'t be checked');
       else add(got === want ? 'ok' : 'bad', label + ': the legs give ' + hm(got) + ', the text says ' + hm(want));
@@ -11884,6 +11910,7 @@ PB.rotationCheck = (function() {
     if (!r.days.length) add('bad', 'No legs were read');
     if (r.jump) add('bad', 'The day numbers don\'t follow each other: ' + r.days.map(function(d) { return d.num; }).join(', '));
     r.days.forEach(function(d, i) {
+      day = i;
       var name = 'Day ' + (i + 1), flown = d.legs.filter(function(x) { return !x.dh; }), dhs = d.legs.filter(function(x) { return x.dh; });
       if (d.num == null) add('bad', name + ': its day number wasn\'t read');
       if (d.reportNum != null && d.num != null && d.reportNum !== d.num) add('bad', name + ': the report line is for day ' + d.reportNum + ', the legs are on day ' + d.num);
@@ -11903,12 +11930,15 @@ PB.rotationCheck = (function() {
       same(name + ' block', sum(flown, function(x) { return x.blk; }), d.bl);
       if (dhs.length && d.dhd != null) same(name + ' deadhead', sum(dhs, function(x) { return x.blk; }), d.dhd);
       fdp(d, name, flown);
+      // no sum proves the limits; at least they can't be over a day long, or the absolute one the lower
+      if (r.ocr && d.limits.some(function(l) { return l.sched == null || l.abs == null || l.abs > 1440 || l.sched > l.abs; })) add('bad', name + ': the duty limits read ' + hm(d.fdpSched) + ' and ' + hm(d.fdpAbs));
       // one wrong letter can give another real airport: the last arrival must be the layover city or another airport of that city
       var z = d.legs[d.legs.length - 1], stay = d.layover && d.layover.city;
       if (r.ocr && z && stay && z.arr !== stay && !CITIES.some(function(c) { return c.indexOf(z.arr) >= 0 && c.indexOf(stay) >= 0; })) add('bad', name + ': arrives at ' + z.arr + ', the layover is in ' + stay);
       if (i < r.days.length - 1 && !d.layover) add('bad', name + ': no layover line was read');
       if (i === r.days.length - 1 && d.layover) add('bad', name + ' ends in a layover, but no next day was read');
     });
+    day = -1;
     var t = r.totals.regular;
     var isDh = function(x) { return x.dh; }, mu = function(x) { return x.mu || 0; }, blk = function(x) { return x.blk; };
     same('Trip block (TBL)', sum(r.days, function(d) { return d.bl; }), t.TBL);
@@ -11916,7 +11946,7 @@ PB.rotationCheck = (function() {
     same('Minutes under (TBMU)', sum(all.filter(function(x) { return !x.dh; }), mu), t.TBMU);      // without the deadheads: those are TDMU
     same('Minutes under, deadheads (TDMU)', sum(all.filter(isDh), mu), t.TDMU);
     var first = all[0], last = all[all.length - 1], span = null;
-    if (first && r.days[0].report != null && first.depAbs != null && last.arrAbs != null) span = last.arrAbs - (first.depAbs - wrap(first.depT - r.days[0].report));
+    if (first && reportAbs(r.days[0]) != null && last.arrAbs != null) span = last.arrAbs - reportAbs(r.days[0]);
     // how TAFB ends after the last block-in isn't proven yet, so it only has to be close: up to 1 hour (EX) or 3 (CR)
     var tafb = r.tafb.ex != null ? r.tafb.ex : r.tafb.cr, room = r.tafb.ex != null ? 60 : 180;
     if (span == null || tafb == null) add('skip', 'Time away (TAFB): can\'t be checked');
@@ -11924,9 +11954,9 @@ PB.rotationCheck = (function() {
 
     function fdp(d, name, flown) {
       if (d.fdp == null && !flown.length) return;                 // only deadheads: no flight duty period
-      var a = d.legs[0], z = d.legs[d.legs.length - 1], f = flown[flown.length - 1];
-      if (d.fdp == null || d.report == null || !a || a.depAbs == null || z.arrAbs == null) { add('skip', name + ' duty (FDP): can\'t be checked'); return; }
-      var from = a.depAbs - wrap(a.depT - d.report), ends = [z.arrAbs - from].concat(f ? [f.arrAbs - from] : []);   // with or without a last deadhead
+      var from = reportAbs(d), z = d.legs[d.legs.length - 1], f = flown[flown.length - 1];
+      if (d.fdp == null || from == null || z.arrAbs == null) { add('skip', name + ' duty (FDP): can\'t be checked'); return; }
+      var ends = [z.arrAbs - from].concat(f ? [f.arrAbs - from] : []);   // with or without a last deadhead
       add(ends.indexOf(d.fdp) >= 0 ? 'ok' : 'bad', name + ' duty (FDP): report to last arrival is ' + hm(ends[0]) + ', the text says ' + hm(d.fdp));
     }
     return out;
@@ -11968,13 +11998,28 @@ PB.rotationCheck = (function() {
     return { from: 'package', number: p.number, start: start, days: days, totals: t, complete: days.length > 0 };
   }
   function fromText(r) {
-    var days = r.days.map(function(d) {
-      return { date: d.date, report: d.report, layover: d.layover, legs: d.legs.map(function(x) {
+    var look = daysToCheck(r);
+    var days = r.days.map(function(d, i) {
+      return { date: d.date, report: d.report, layover: d.layover, fdp: d.fdp, fdpSched: d.fdpSched, fdpAbs: d.fdpAbs, limits: d.limits, bl: d.bl, check: look.indexOf(i) >= 0, legs: d.legs.map(function(x) {
         return Object.assign({}, x, { sched: x.mu != null && x.blk != null ? x.blk + x.mu : null });   // without M/U the scheduled block isn't in the text
       }) };
     });
     var g = r.totals.regular, t = Object.assign({}, r.totals.trip, { TL: g.TL, BL: g.TBL, DHD: g.TDHD, TAFB: r.tafb.ex, TAFBCR: r.tafb.cr });
-    return { from: r.ocr ? 'screenshot' : 'text', misread: r.ocr && !r.checked, number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment };
+    return { from: r.ocr ? 'screenshot' : 'text', misread: r.ocr && !r.checked, number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment, credit: creditParts(r) };
+  }
+
+  // What the credit is made of, only from the text's own line: exact = the parts add up to TL to the minute. Tried without and
+  // with the trip's extras (HOL, CARVE, SIT, EDP); others = extras that aren't part of TL. null without a TL.
+  function creditParts(r) {
+    var g = r.totals.regular, x = r.totals.trip;
+    if (g.TL == null) return null;
+    var list = function(keys, from) { return keys.map(function(k) { return { key: k[0], label: k[1], mins: from[k[0]] || 0 }; }).filter(function(p) { return p.mins; }); };
+    var sum = function(l) { return l.reduce(function(n, p) { return n + p.mins; }, 0); };
+    var parts = list([['TBL', 'Block'], ['MU', 'Minutes under'], ['TDHD', 'Deadhead'], ['TDC', 'TDC'], ['TRP', 'TRP'], ['DPA', 'DPA'], ['DPM', 'DPM'], ['ADG', 'ADG']],
+      Object.assign({}, g, { MU: (g.TBMU || 0) + (g.TDMU || 0) }));
+    var others = list([['HOL', 'HOL'], ['CARVE', 'CARVE'], ['SIT', 'SIT'], ['EDP', 'EDP']], x);
+    if (g.TBL != null && sum(parts) !== g.TL && sum(parts) + sum(others) === g.TL) { parts = parts.concat(others); others = []; }
+    return { tl: g.TL, parts: parts, others: others, exact: g.TBL != null && sum(parts) === g.TL };
   }
 
   // ── Find the original ──────────────────────────────────────
@@ -12156,7 +12201,7 @@ PB.rotationCheck = (function() {
   }
 
   return { read: read, setStart: setStart, find: find, fromPackage: fromPackage, fromText: fromText, compare: compare, asText: asText,
-    packName: packName, hm: hm, hhmm: hhmm, dayName: dayName, legText: legText, blockText: blockText };
+    packName: packName, reportAbs: reportAbs, endOf: endOf, daysToCheck: daysToCheck, creditParts: creditParts, dayMins: dayMins, hm: hm, hhmm: hhmm, dayName: dayName, legText: legText, blockText: blockText };
 })();
 
 // <map-data> made by scripts/build_map.js; don't edit by hand
