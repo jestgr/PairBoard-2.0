@@ -65,10 +65,12 @@ SAV  HOTEL NAME                 912-555-0100
      TRANSPORT  SAMPLE CARS     912-555-0102
 END
 >+`;
+// stands after every crew line, so also between the two of a POS-AB trip
+const TIME = '\n    TIME FOR ROTS COMPLETED: PIC-GT300 738A-GT300 738B-GT300';
 const upToTafb = FLOWN.slice(0, FLOWN.indexOf('\nTAFB'));
 const FULL_A = upToTafb + '\n' + TAIL('ROT GUAR  POS A - N/A   POS B - N/A', '', 'A  0999991 SAMPLE, PAT B              RES');
 const FULL_AB = upToTafb.replace('POS-A ', 'POS-AB')
   .replace(/( +PWA .*)\n.*ACCLIMATED.*/g, (m, duty) => m + '\n' + duty.replace('12.30/15.00', '11.30/14.00') + '\n   B- LAST ACCLIMATED CITY-JFK  REST CLASS-   13.44/13.44/ 9.00') +
-  '\n' + TAIL('ROT GUAR  POS A - N/A   POS B - N/A', 'NR\n', 'A  0999991 SAMPLE, PAT B              RES\nB  0999992 EXAMPLE, KIM               REG');
+  '\n' + TAIL('ROT GUAR  POS A - N/A   POS B - N/A', 'NR\n', 'A  0999991 SAMPLE, PAT B              RES' + TIME + '\nB  0999992 EXAMPLE, KIM               REG' + TIME);
 
-module.exports = { FULL_A, FULL_AB, BAR, FLOWN, FLOWN_EVEN, PLANNED };
+module.exports = { FULL_A, FULL_AB, TIME, BAR, FLOWN, FLOWN_EVEN, PLANNED };

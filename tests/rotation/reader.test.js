@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { load, plain } = require('./rotation_page.js');
-const { BAR, FLOWN, FULL_A, FULL_AB, PLANNED } = require('./trips.js');
+const { BAR, FLOWN, FULL_A, FULL_AB, PLANNED, TIME } = require('./trips.js');
 
 const c = load();
 const facts = (r) => plain({ number: r.number, start: r.start, base: r.base, equipment: r.equipment, position: r.position, report: r.report, revised: r.revised,
@@ -187,7 +187,7 @@ for (const [name, text, seat] of [['one seat', FULL_A, 'A'], ['POS-AB, NR line',
       const res = c.against(args[0], PLANNED, args[1]);
       assert.strictEqual(res.revised, true);
       assert.deepStrictEqual(plain(res.totals.filter((t) => /EDP|SIT/.test(t.key)).map((t) => [t.p, t.f, t.diff])), [[20, 20, 0], [93, 93, 0]]);
-      assert.ok(!/SAMPLE|EXAMPLE|99999|555|HOTEL LIST/.test(r.text + JSON.stringify(r.days)), 'no names or phone numbers');
+      assert.ok(!/SAMPLE|EXAMPLE|99999|555|HOTEL LIST|COMPLETED|738A|GT300/.test(JSON.stringify([r, res])), 'no names, phone numbers or experience');
     });
   }
 }
@@ -204,4 +204,20 @@ test('only a real header starts a rotation', () => {
 test('TBMU is without the deadheads, TDMU is theirs', () => {
   assert.strictEqual(c.one(FULL_A.replace(/0\.38TBMU/g, '0.46TBMU')).complete, false);
   assert.strictEqual(c.one(FULL_A.replace(/0\.08TDMU/g, '0.00TDMU')).complete, false);
+});
+
+test("a crew member's experience line: accepted wherever it stands, never shown", () => {
+  const forms = [TIME, TIME.replace(/ +/g, ' '), '\n' + TIME.trim().replace(' 738A', '\n738A'), TIME.replace('300 738A', 'LT 50 738A').replace('738B-GT300', '738B-LT100')];
+  const ocr = [TIME.replace('TIME FOR ROTS', 'T1ME F0R R0TS').replace(/GT300/g, '6T3OO'), TIME.replace('TIME FOR ROTS COMPLETED:', 'TlME F0R'), TIME.replace('PIC-GT300', 'P1C -GT300')];
+  const lines = FULL_A.split('\n').filter((l) => !TIME.includes(l));
+  for (const [list, o] of [[forms, {}], [forms.concat(ocr), { ocr: true }]]) {
+    const without = plain(c.one(lines.join('\n'), o));
+    for (const form of list) {
+      for (let i = 1; i <= lines.length; i++) {
+        const r = c.one(lines.slice(0, i).join('\n') + form + '\n' + lines.slice(i).join('\n'), o), at = form.trim() + ' after ' + lines[i - 1];
+        assert.deepStrictEqual(plain([bad(r), r.unknown, r.complete]), [[], [], true], at);
+        assert.deepStrictEqual(plain(r), without, at);                                       // nothing of it left, not even in the text
+      }
+    }
+  }
 });
