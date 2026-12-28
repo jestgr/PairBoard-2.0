@@ -1,0 +1,166 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const { load, plain } = require('./rotation_page.js');
+const { BAR, FLOWN } = require('./trips.js');
+
+const c = load();
+const facts = (r) => plain({ number: r.number, start: r.start, base: r.base, equipment: r.equipment, position: r.position, report: r.report, revised: r.revised,
+  totals: r.totals, tafb: r.tafb, complete: r.complete, unknown: r.unknown,
+  days: r.days.map((d) => [d.date, d.report, d.bl, d.fdp, d.layover, d.legs.map((l) => [l.flt, l.dh, l.dep, l.depT, l.arr, l.arrT, l.blk, l.mu, l.turn, l.starDep, l.starArr])]) });
+const clean = facts(c.one(FLOWN));
+const bad = (r) => plain(r.checks.filter((x) => x.state === 'bad').map((x) => x.text));
+
+test('the clean text: everything read, every sum fits', () => {
+  const r = c.one(FLOWN);
+  assert.deepStrictEqual(bad(r), []);
+  assert.strictEqual(r.complete, true);
+  assert.deepStrictEqual([clean.number, clean.start, clean.base, clean.equipment, clean.position, clean.report], ['9001', '2026-12-01', 'NYC', '73N', 'A', 616]);
+  assert.deepStrictEqual(clean.days[0][5][0], ['1901', false, 'JFK', 690, 'MIA', 872, 182, 14, 71, false, true]);
+  assert.deepStrictEqual(clean.days[0][5][1].slice(0, 2), ['1902', true]);
+  assert.strictEqual(clean.days[0][5][1][9], true, 'the star before MIA is kept');
+  assert.deepStrictEqual(clean.days[1].slice(0, 2), ['2026-12-02', 815], 'the report line above belongs to day 2');
+  assert.deepStrictEqual(clean.days[0][4], { city: 'SAV', rest: 958, hotel: 'HOTEL NAME' });
+  assert.strictEqual(clean.revised, true);
+});
+
+test('totals are minutes, never decimal numbers', () => {
+  assert.strictEqual(clean.totals.regular.TL, 630);
+  assert.strictEqual(clean.totals.trip.EDP, 93);
+  assert.strictEqual(clean.tafb.ex, 34 * 60 + 38);
+  assert.strictEqual(c.RC.hm(945), '15:45');
+});
+
+const MENU = Array.from({ length: 15 }, (_, i) => ['Home', 'My schedule', 'Pilot Rotation Search', 'Bids', 'Log out', 'Help'][i % 6] + ' ' + i).join('\n');
+const variants = {
+  'as pasted: first line without its leading spaces, spaces at the line ends': FLOWN.trimStart().replace(/\n/g, '   \n'),
+  'spaces squeezed to one': FLOWN.replace(/ +/g, ' '),
+  'Windows line ends': FLOWN.replace(/\n/g, '\r\n'),
+  'first line keeps its leading spaces': FLOWN,
+  '15 lines of menu text above': MENU + '\n' + FLOWN,
+  'menu above, page below': MENU + '\n' + FLOWN + '\nPrivacy\nContact us 2026\nSAMPLE, PAT',
+  'non-breaking spaces': FLOWN.replace(/ /g, '\u00a0'),
+  'narrow and zero-width spaces, tabs': FLOWN.replace(/ {4}/g, '\t').replace(/ {2}/g, '\u202f\u200b '),
+  'blank line after every line': FLOWN.replace(/\n/g, '\n\n'),
+  'green bar above': BAR + '\n' + FLOWN,
+};
+for (const [name, text] of Object.entries(variants)) {
+  test('pasted, ' + name + ': same result', () => assert.deepStrictEqual(facts(c.one(text)), clean));
+}
+
+test('pasted on one line, or legs joined: refused, never shown as a trip', () => {
+  assert.match(c.read(FLOWN.replace(/\s*\n\s*/g, ' ')).error, /line ends are missing/);
+  assert.match(c.read(FLOWN.replace(/\n\s+1903/, '  1903')).error, /line ends are missing/);
+  assert.match(c.read('nothing here').error, /No rotation/);
+});
+
+test('two rotations in one paste: both are offered; the same one twice is one', () => {
+  const two = c.read(FLOWN + '\n\n' + FLOWN.replace('9001 ', 'A123 ').replace('DEC01 ', 'DEC01 '));
+  assert.deepStrictEqual(plain(two.rotations.map((r) => [r.number, r.days.length, r.complete])), [['9001', 2, true], ['A123', 2, true]]);
+  assert.strictEqual(c.read(FLOWN + '\n' + FLOWN).rotations.length, 1);
+});
+
+test('names and employee numbers are not in what can be shown or copied', () => {
+  for (const text of [FLOWN, FLOWN + '\nSAMPLE, PAT B', 'SAMPLE, PAT B  0999991\n' + FLOWN, FLOWN.replace(/ +/g, ' ')]) {
+    const r = c.one(text), all = JSON.stringify(r);
+    for (const word of ['SAMPLE', 'EXAMPLE', 'PAT', 'KIM', '99999', '555123']) assert.ok(!all.includes(word), word);
+  }
+});
+
+test('the rotation number is a text of 4 characters', () => {
+  assert.strictEqual(c.one(FLOWN.replace('9001 ', '0312 ')).number, '0312');
+  assert.strictEqual(c.one(FLOWN.replace('9001 ', 'A123 ')).number, 'A123');
+  for (const wrong of ['901 ', '90011 ', '9O01 ']) {
+    const r = c.one(FLOWN.replace('9001 ', wrong));
+    assert.strictEqual(r.number, null, wrong);
+    assert.strictEqual(r.complete, false);
+  }
+});
+
+test('the year is the one nearest to today', () => {
+  const jan = FLOWN.replace(/DEC01/, 'JAN01').replace(/01DEC/, '01JAN');
+  assert.strictEqual(c.one(jan).start, '2027-01-01');                                      // read on 28 Dec 2026
+  assert.strictEqual(c.one(FLOWN, { today: new Date(2027, 0, 9) }).start, '2026-12-01');
+});
+
+test('a trip over the end of the month: DEC 31, then JAN 1', () => {
+  const text = FLOWN.replace(/DEC01/, 'DEC31').replace('  1  1901', ' 31  1901').replace('  2  1904', '  1  1904').replace(/1335\/02/g, '1335/01');
+  const r = c.one(text);
+  assert.deepStrictEqual(plain(r.days.map((d) => d.date)), ['2026-12-31', '2027-01-01']);
+  assert.deepStrictEqual(bad(r), []);
+});
+
+test('an unsure date is asked, never guessed', () => {
+  const typo = c.one(FLOWN.replace('DEC01', 'DECO1'));                                     // pasted characters are exact: no repair
+  assert.deepStrictEqual([typo.start, typo.complete], [null, false]);
+  assert.strictEqual(c.one(BAR.replace('01DEC', '07DEC') + '\n' + FLOWN).start, null);     // two sources disagree
+  assert.strictEqual(c.one(FLOWN.replace('DEC01', 'DEC11')).start, null);                  // the first leg is on day 1
+  assert.strictEqual(c.one(FLOWN.replace('EFFECTIVE DEC01', '')).start, null);
+  const fixed = c.RC.setStart(typo, '2026-12-01');
+  assert.deepStrictEqual([fixed.days[1].date, fixed.complete], ['2026-12-02', true]);
+});
+
+test('screenshot: typical mistakes are repaired, only where nothing else can stand', () => {
+  const ocr = FLOWN.replace('DEC01', 'DECO1').replace('MIA.1432', 'M1A.1432').replace(/SAV 1420/, 'SAV 142O').replace('9001 ', '9OO1 ').replace('10.51/', '1O.51/').replace('0.46TBMU', 'O.46TBMU');
+  for (const text of [ocr, BAR + '\n' + ocr]) {
+    const r = c.one(text, { ocr: true });
+    assert.deepStrictEqual(facts(r), clean);
+    assert.ok(r.repairs.includes('M1A → MIA'));
+  }
+  const bos = FLOWN.replace(/JFK/g, 'B0S');
+  assert.strictEqual(c.one(bos, { ocr: true }).days[0].legs[0].dep, 'BOS');
+  assert.strictEqual(c.one(FLOWN.replace(/MIA/g, '1AH'), { ocr: true }).days[0].legs[0].arr, 'IAH');
+  assert.strictEqual(c.one(FLOWN.replace(/MIA/g, '1AX'), { ocr: true }).days[0].legs[0].arr, 'LAX');
+  assert.strictEqual(c.one(FLOWN.replace('D1902', '01902'), { ocr: true }).days[0].legs[1].dh, true);
+});
+
+test('screenshot: the green bar is the second source for number and date', () => {
+  const r = c.one(BAR + '\n' + FLOWN.replace('EFFECTIVE DEC01', 'EFFECTIVE D3C@1').replace('9001 ', '90 01x '), { ocr: true });
+  assert.deepStrictEqual([r.number, r.start], ['9001', '2026-12-01']);
+  assert.strictEqual(c.one(BAR.replace('9001', '9007') + '\n' + FLOWN, { ocr: true }).number, null);
+});
+
+test('one wrong digit anywhere in the legs is found', () => {
+  const lines = FLOWN.split('\n');
+  let n = 0;
+  lines.forEach((l, i) => {
+    if (!/ [A-Z]{3} \d{4} [A-Z]{3}\.\d{4}/.test(l)) return;
+    for (const m of l.matchAll(/\d{4}(?= [A-Z]{3}\.)|(?<=\.)\d{4}|\d\.\d\d/g)) {
+      for (let k = 0; k < m[0].length; k++) {
+        if (m[0][k] === '.') continue;
+        const wrong = m[0].slice(0, k) + ((+m[0][k] + 1) % 10) + m[0].slice(k + 1);
+        const text = lines.map((x, j) => (j === i ? l.slice(0, m.index) + wrong + l.slice(m.index + m[0].length) : x)).join('\n');
+        assert.strictEqual(c.one(text, { ocr: true }).complete, false, l.trim() + ': ' + m[0] + ' → ' + wrong);
+        n++;
+      }
+    }
+  });
+  assert.ok(n >= 60, n + ' cases');
+});
+
+test('a missing line is found', () => {
+  const lines = FLOWN.split('\n');
+  for (const cut of ['1901  JFK', 'D1902', '1903  ATL', 'SAV  15.58', '3.59BL', '1904  SAV', '1905  ATL', 'REGULAR', 'TAFB', 'ACTUAL REPORT TIME 1016.x|FDP/SKD MAX']) {
+    const i = lines.findIndex((l) => new RegExp(cut.replace(/\./g, '\\.')).test(l));
+    assert.ok(i >= 0, cut);
+    assert.strictEqual(c.one(lines.filter((_, j) => j !== i).join('\n'), { ocr: true }).complete, false, cut);
+  }
+});
+
+test('a line that is not understood is shown', () => {
+  const r = c.one(FLOWN.replace('SAV  15.58', '  7x7~ ???\nSAV  15.58'));
+  assert.deepStrictEqual(plain(r.unknown), ['7X7~ ???']);
+  assert.strictEqual(r.complete, false);
+});
+
+test('M/U or TURN alone: the gap to the next leg tells which', () => {
+  const r = c.one(FLOWN.replace('3.02 0.14  1.11', '3.02       1.11').replace(/0\.46TBMU/g, '0.32TBMU'));
+  assert.deepStrictEqual([r.days[0].legs[0].mu, r.days[0].legs[0].turn, r.complete], [null, 71, true]);
+});
+
+test('POS-AB: the second duty line does not replace the first', () => {
+  const two = FLOWN.replace('POS-A ', 'POS-AB').replace(/( +PWA .*)10\.51(.*)\n(.*)/, '$110.51$2\n$3\n$110.51/11.00/14.00\n   B- LAST ACCLIMATED CITY-JFK  REST CLASS-   13.44/13.44/ 9.00');
+  const r = c.one(two);
+  assert.deepStrictEqual([r.position, r.days[0].fdp, r.complete], ['AB', 651, true]);
+});

@@ -1161,6 +1161,52 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   gap: var(--s-2);
 }
 
+/* Rotation check */
+.rot-inputs { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:var(--s-4); margin-bottom:var(--s-4); }
+.rot-inputs .card + .card { margin-top:0; }
+.card + .rot-inputs, .rot-note + .rot-inputs, .rot-note + .card { margin-top:var(--s-4); }
+.rot-hint { font-size:12px; line-height:1.45; color:var(--text-tertiary); }
+.rot-paste { width:100%; min-height:96px; margin-top:var(--s-3); padding:10px; font-family:var(--font-mono); font-size:16px; resize:vertical; }
+.rot-drop { width:100%; min-height:96px; font:inherit; font-size:14px; color:var(--text-primary); }
+.rot-drop .rot-hint { display:block; margin-top:4px; }
+.rot-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--s-4); }
+.rot-buttons .btn, .rot-choice { min-height:44px; }
+.rot-choice { display:flex; width:100%; height:auto; margin-top:8px; padding:10px 14px; justify-content:flex-start; white-space:normal; text-align:left; }
+.rot-choice[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--accent); }
+.rot-note { margin:0 0 var(--s-3); padding:10px 12px; border-radius:var(--r-md); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+.rot-note ul, .rot-list ul { margin:6px 0 0; padding-left:18px; list-style:disc; }
+.rot-note--ok { background:var(--success-bg); }
+.rot-note--warn { background:var(--warning-bg); }
+.rot-note--bad { background:var(--danger-bg); }
+.rot-note--info { background:var(--info-bg); }
+.rot-fields { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3); margin:var(--s-3) 0; }
+.rot-fields label { font-size:12px; color:var(--text-secondary); min-width:0; }
+.rot-fields input { display:block; width:100%; min-width:0; min-height:44px; margin-top:4px; font-size:16px; }
+.rot-day { padding:10px 0; border-top:1px solid var(--border-subtle); }
+.rot-day__name { font-size:13px; font-weight:600; margin-bottom:4px; }
+.rot-leg { display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.7; }
+.rot-details { margin-top:var(--s-3); border-top:1px solid var(--border-subtle); }
+.rot-details summary { padding:12px 0; font-size:13px; cursor:pointer; }
+.rot-raw { white-space:pre; overflow-x:auto; font-size:11px; color:var(--text-secondary); margin:10px 0; }
+.rot-image { max-width:100%; margin-top:10px; border:1px solid var(--border-subtle); border-radius:var(--r-md); }
+.rot-headline { font-size:18px; line-height:1.35; font-weight:600; margin-bottom:4px; }
+.rot-list { margin:var(--s-3) 0; font-size:13px; line-height:1.5; }
+.rot-pair { padding:8px 0; border-bottom:1px solid var(--border-subtle); }
+.rot-side { display:flex; gap:8px; margin-top:4px; font-size:13px; line-height:1.45; }
+.rot-side__name { flex:0 0 54px; font-size:12px; color:var(--text-tertiary); }
+.rot-tag { display:inline-block; padding:1px 8px; border-radius:var(--r-md); font-size:11px; font-weight:600; background:var(--bg-subtle); color:var(--text-secondary); }
+.rot-tag--changed { background:var(--warning-bg); color:var(--warning); }
+.rot-tag--added { background:var(--info-bg); color:var(--info); }
+.rot-tag--removed { background:var(--danger-bg); color:var(--danger); }
+.rot-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+.rot-table th, .rot-table td { padding:6px 4px; text-align:left; vertical-align:top; font-weight:400; }
+.rot-table thead th { font-size:12px; color:var(--text-tertiary); }
+.rot-table tbody th { width:38%; color:var(--text-secondary); }
+.rot-table tbody tr { border-top:1px solid var(--border-subtle); }
+.rot-table td { font-family:var(--font-mono); }
+.rot-diff td { font-weight:700; }
+.rot-none { font-family:var(--font-ui); font-size:12px; color:var(--text-tertiary); }
+
 /* ============================================================
    CONTROLS
    ============================================================ */
@@ -7771,9 +7817,10 @@ function tripEffective(p, range) {
 }
 
 // Occurrence engine — shared by filter + calendar. The trip's departure dates ('YYYY-MM-DD'), in order.
-function computeOccurrences(p) {
+// inPeriod: { start, end } of a kept package (Rotation check); without it the loaded package's bid period.
+function computeOccurrences(p, inPeriod) {
   var DAY_CODES = {MO:1,TU:2,WE:3,TH:4,FR:5,SA:6,SU:0};
-  var range = bidPeriodRange();
+  var range = inPeriod && inPeriod.start ? inPeriod : bidPeriodRange();
   if (!range) return [];
   var eff = tripEffective(p, range);
   var opDows = new Set(tripDayRule(p).days.map(function(d) { return DAY_CODES[d]; }));
@@ -10046,6 +10093,13 @@ function loadAllData() {
 
       _dataLoaded = true;
       updateSidebarDatablock();
+      // the loaded package counts for the Rotation check too, from the first start on; the app doesn't wait for it
+      _loadedMeta = packageMeta({ bidMonth: val(results[0]), bidPeriodStart: val(results[1]), bidPeriodEnd: val(results[2]),
+        baseCityCode: val(results[5]), aircraftCode: val(results[17]) });
+      function val(x) { return x ? x.value : null; }
+      PB.keptPackages.keep(_loadedMeta, appState.pairings).then(function(r) {
+        if (!r.ok) PB.log.warn('Package not kept for the Rotation check', { reason: r.reason });
+      });
       if (appState.occurrenceFilters.length) {
         try { applyFilters(); } catch (e) { PB.log.warn('Saved filters could not be applied', { error: String(e) }); }
       }
@@ -10061,7 +10115,36 @@ function loadAllData() {
     });
 }
 
+// What PB.keptPackages needs to know about a package, from the values saved with it. Without printed dates: the bid
+// month's usual period, in the year nearest to today (a JAN package read in December is next year's).
+var _loadedMeta = null;
+function packageMeta(saved) {
+  var start = parseBPDate(saved.bidPeriodStart), end = parseBPDate(saved.bidPeriodEnd);
+  if (!start || !end || isNaN(start) || isNaN(end)) {
+    var cfg = DELTA_BID_SCHEDULE[String(saved.bidMonth || '').toUpperCase()], now = new Date();
+    start = end = null;
+    if (cfg) [-1, 0, 1].forEach(function(i) {
+      var y = now.getFullYear() + i, s = new Date(cfg.isPrevYearStart ? y - 1 : y, cfg.startMonth, cfg.startDay), e = new Date(y, cfg.endMonth, cfg.endDay);
+      if (!start || Math.abs((+s + +e) / 2 - now) < Math.abs((+start + +end) / 2 - now)) { start = s; end = e; }
+    });
+  }
+  return { start: start, end: end, bidMonth: saved.bidMonth || '', base: saved.baseCityCode || '', aircraft: saved.aircraftCode || '' };
+}
+// Every package the Rotation check can search: the kept ones and the loaded one (also when keeping it failed).
+function allPackages() {
+  return loadAllData().then(function() { return PB.keptPackages.list(); }).then(function(r) {
+    var kept = r.ok ? r.value : [], loaded = PB.keptPackages.describe(_loadedMeta, appState.pairings);
+    if (loaded && !kept.some(function(k) { return k.print === loaded.head.print && k.base === loaded.head.base && k.aircraft === loaded.head.aircraft && k.seat === loaded.head.seat; })) {
+      kept = [Object.assign({}, loaded.head, { trips: loaded.trips })].concat(kept.filter(function(k) { return k.key !== loaded.head.key; }));
+    }
+    return { packages: kept, failed: !r.ok };
+  });
+}
+
 // Expose shared refs for other modules / next-session filter work
+PB.pairings.packageMeta        = packageMeta;
+PB.pairings.packageDate        = packageDate;
+PB.pairings.allPackages        = allPackages;
 PB.pairings.loadAllData        = loadAllData;
 PB.pairings.applyFilters       = applyFilters;
 PB.pairings.showPairingDetail  = showPairingDetail;
@@ -11279,14 +11362,718 @@ function renderDayPairingsPanel(dk) {
 // ============================================================
 
 // ============================================================
-// ROTATION MODULE — OCR + paste + parser
+// KEPT PACKAGES — the trips of the loaded bid package and of the 3 bid periods before it, for the Rotation check only.
+// Its own database: raising the version of pairboard_db would lock out an older open tab. Nothing else in the app reads
+// it. Every call answers { ok: … } and never throws or hangs, so an import works the same when keeping fails.
+// ============================================================
+PB.keptPackages = (function() {
+  var DB = 'pairboard_kept', EARLIER = 3, WAIT_MS = 8000;
+
+  function open() {
+    return new Promise(function(resolve, reject) {
+      var req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = function(e) {
+        e.target.result.createObjectStore('packages', { keyPath: 'key' });   // what it is: period, base, aircraft, seat
+        e.target.result.createObjectStore('trips', { keyPath: 'key' });      // its trips
+      };
+      req.onsuccess = function(e) { resolve(e.target.result); };
+      req.onerror   = function(e) { reject(e.target.error); };
+      req.onblocked = function() { reject(new Error('blocked')); };
+    });
+  }
+  function ask(req) {
+    return new Promise(function(resolve, reject) {
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror   = function() { reject(req.error); };
+    });
+  }
+  // work(db) → a promise; { ok: true, value } or { ok: false, reason }, at the latest after WAIT_MS.
+  function run(work) {
+    var timer, late = new Promise(function(_, reject) { timer = setTimeout(function() { reject(new Error('no answer')); }, WAIT_MS); });
+    var job = Promise.resolve().then(open).then(function(db) {
+      return Promise.resolve().then(function() { return work(db); })
+        .then(function(v) { db.close(); return v; }, function(e) { db.close(); throw e; });
+    });
+    return Promise.race([job, late]).then(function(v) { return { ok: true, value: v }; }, function(e) {
+      return { ok: false, reason: String((e && (e.message || e.name)) || e) };
+    }).then(function(r) { clearTimeout(timer); return r; });
+  }
+
+  // The period's own month ('2026-12'): the month its middle day is in (31 Dec – 30 Jan is January).
+  function periodMonth(start, end) {
+    var mid = new Date((start.getTime() + end.getTime()) / 2);
+    return mid.getFullYear() + '-' + String(mid.getMonth() + 1).padStart(2, '0');
+  }
+  function fingerprint(trips) {
+    var h = 5381, s = JSON.stringify(trips);
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return trips.length + '-' + s.length + '-' + h;
+  }
+  var FIELDS = ['number', 'operatingDays', 'exceptDays', 'exceptDates', 'effectiveStart', 'effectiveEnd', 'effectiveOnly', 'checkIn',
+    'days', 'tripDays', 'rawTotalCredit', 'rawTotalPay', 'rawMCDLine', 'rawBlock'];
+  function slim(p) { var o = {}; FIELDS.forEach(function(f) { if (p[f] !== undefined) o[f] = p[f]; }); return o; }
+
+  // meta: { start, end (Date), bidMonth, base, aircraft }. pairings: as in pairboard_db. null when there's nothing to keep.
+  function describe(meta, pairings) {
+    if (!pairings || !pairings.length || !meta || !meta.start || !meta.end || isNaN(meta.start) || isNaN(meta.end)) return null;
+    var month = periodMonth(meta.start, meta.end), seat = pairings[0].seat || '';
+    var trips = pairings.map(slim);
+    return {
+      head: {
+        key: [month, meta.base || '', meta.aircraft || '', seat].join('|'), month: month, bidMonth: meta.bidMonth || '',
+        start: PB.pairings.localDKey(meta.start.getFullYear(), meta.start.getMonth(), meta.start.getDate()),
+        end: PB.pairings.localDKey(meta.end.getFullYear(), meta.end.getMonth(), meta.end.getDate()),
+        base: meta.base || '', aircraft: meta.aircraft || '', seat: seat, count: trips.length, print: fingerprint(trips)
+      },
+      trips: trips
+    };
+  }
+
+  // Keeps this package (the one that is or was loaded) and drops periods older than the 3 newest others.
+  // All in one transaction: when the storage is full, what was kept before stays.
+  function keep(meta, pairings) {
+    var pack;
+    try { pack = describe(meta, pairings); } catch (e) { return Promise.resolve({ ok: false, reason: String(e) }); }
+    if (!pack) return Promise.resolve({ ok: true, value: 'nothing to keep' });
+    return run(function(db) {
+      return new Promise(function(resolve, reject) {
+        var tx = db.transaction(['packages', 'trips'], 'readwrite'), heads = tx.objectStore('packages'), trips = tx.objectStore('trips');
+        var answer = 'kept';
+        tx.oncomplete = function() { resolve(answer); };
+        tx.onabort = tx.onerror = function() { reject(tx.error || new Error('not saved')); };
+        heads.getAll().onsuccess = function(e) {
+          var all = e.target.result || [];
+          // the same trips are there already: leave them (a period worked out from the month alone can't change later)
+          var same = all.filter(function(h) {
+            return h.print === pack.head.print && h.base === pack.head.base && h.aircraft === pack.head.aircraft && h.seat === pack.head.seat;
+          })[0];
+          var current = same ? same.month : pack.head.month;
+          if (same) answer = 'already kept';
+          else {
+            heads.put(pack.head);
+            trips.put({ key: pack.head.key, trips: pack.trips });
+          }
+          var others = Array.from(new Set(all.map(function(h) { return h.month; }))).filter(function(m) { return m !== current; }).sort().reverse();
+          var drop = others.slice(EARLIER);
+          all.forEach(function(h) { if (drop.indexOf(h.month) >= 0) { heads.delete(h.key); trips.delete(h.key); } });
+        };
+      });
+    });
+  }
+
+  // [{ key, month, bidMonth, start, end, base, aircraft, seat, trips }], newest period first.
+  function list() {
+    return run(function(db) {
+      var tx = db.transaction(['packages', 'trips'], 'readonly');
+      return Promise.all([ask(tx.objectStore('packages').getAll()), ask(tx.objectStore('trips').getAll())]).then(function(r) {
+        var byKey = {};
+        r[1].forEach(function(t) { byKey[t.key] = t.trips; });
+        return r[0].map(function(h) { return Object.assign({}, h, { trips: byKey[h.key] || [] }); })
+          .sort(function(a, b) { return a.month < b.month ? 1 : a.month > b.month ? -1 : a.key < b.key ? -1 : 1; });
+      });
+    });
+  }
+  function clear() {
+    return run(function(db) {
+      return new Promise(function(resolve, reject) {
+        var tx = db.transaction(['packages', 'trips'], 'readwrite');
+        tx.objectStore('packages').clear();
+        tx.objectStore('trips').clear();
+        tx.oncomplete = function() { resolve(); };
+        tx.onabort = tx.onerror = function() { reject(tx.error || new Error('not cleared')); };
+      });
+    });
+  }
+  return { keep: keep, list: list, clear: clear, describe: describe };
+})();
+
+// ============================================================
+// ROTATION CHECK — reads a rotation as the crew site shows it (pasted text or OCR), checks its own reading, finds the
+// original in the bid packages and compares the two. No screen code here (that is the Rotation module below).
+// Times and totals are whole minutes everywhere: the text's "15.45" is 15 h 45 min, never a decimal number.
+// ============================================================
+PB.rotationCheck = (function() {
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  // ── Times ──────────────────────────────────────────────────
+  function mins(s) {                                   // "15.45", ".57", "26:22" → minutes
+    var m = String(s == null ? '' : s).match(/^(\d*)[.:](\d\d)$/);
+    return m && +m[2] < 60 ? +(m[1] || 0) * 60 + +m[2] : null;
+  }
+  function clock(s) {                                  // "0705" → minutes after midnight
+    return /^\d{4}$/.test(s || '') && +s.slice(0, 2) < 24 && +s.slice(2) < 60 ? +s.slice(0, 2) * 60 + +s.slice(2) : null;
+  }
+  function two(n) { return String(n).padStart(2, '0'); }
+  function hm(m) { return m == null ? '—' : (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + two(Math.abs(m) % 60); }
+  function hhmm(m) { return m == null ? '—' : two(Math.floor(m / 60) % 24) + ':' + two(m % 60); }
+  function wrap(m) { return ((m % 1440) + 1440) % 1440; }
+  function dayMins(key) { var a = key.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 60000; }
+  function keyOf(minutes) { return new Date(minutes * 60000).toISOString().slice(0, 10); }
+  function plusDays(key, n) { return keyOf(dayMins(key) + n * 1440); }
+  function dayName(key) {
+    if (!key) return '';
+    var d = new Date(dayMins(key) * 60000);
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' +
+      MONTHS[d.getUTCMonth()].charAt(0) + MONTHS[d.getUTCMonth()].slice(1).toLowerCase();
+  }
+
+  // Time zones: the app's airport table, plus airports it doesn't have or has in the wrong zone (each the same as another
+  // airport's). The table itself also serves FAR 117 and is not changed here.
+  var SAME_ZONE = { SDF: 'ATL', IND: 'ATL', RSW: 'ATL', DAB: 'ATL', CHS: 'ATL', DJT: 'ATL', PLS: 'ATL', ELP: 'DEN', ECP: 'ORD', PNS: 'ORD',
+    VPS: 'ORD', LAS: 'LAX', AUA: 'SJU', CUR: 'SJU', GND: 'SJU' };
+  function offset(code, key) {
+    if (code === 'YHZ' || code === 'BDA') return window.APTTZ.get('JFK', key) + 60;
+    return window.APTTZ.get(SAME_ZONE[code] || code, key);
+  }
+  function knownAirport(code) { return !!SAME_ZONE[code] || window.APTTZ.known(code); }
+
+  // ── Text → lines ───────────────────────────────────────────
+  function cleanLines(text) {
+    return String(text || '')
+      .replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, '\n')
+      .replace(/[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+      .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, '')
+      .replace(/[\u2010-\u2015\u2212]/g, '-')
+      .split('\n').map(function(l) { return l.trim().toUpperCase(); });
+  }
+  // Names and employee numbers of the crew: never kept, shown in a result or copied.
+  function isCrewLine(l) {
+    return /^\W*[A-Z]\W*\s*[\dOIL]{7}\b/.test(l) || /\b\d{7}\b.*[A-Z]{2,}[,.]?\s+[A-Z]/.test(l) || /^[A-Z][A-Z .,'\-]{2,}\s(RES|REG)$/.test(l);
+  }
+
+  // Digits and letters that OCR mixes up, repaired only where nothing else can stand, and only for screenshots.
+  function toDigits(s) { return s.replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2'); }
+  function toAirport(s) {
+    if (/^[A-Z]{3}$/.test(s)) return s;
+    var base = s.replace(/0/g, 'O').replace(/5/g, 'S').replace(/8/g, 'B').replace(/2/g, 'Z').replace(/6/g, 'G');
+    var i = base.replace(/1/g, 'I'), l = base.replace(/1/g, 'L');
+    return knownAirport(i) ? i : knownAirport(l) ? l : i;
+  }
+  function toMonth(s) {
+    var tries = [s, s.replace(/0/g, 'O').replace(/1/g, 'L').replace(/5/g, 'S').replace(/8/g, 'B')];
+    for (var i = 0; i < 2; i++) if (MONTHS.indexOf(tries[i]) >= 0) return tries[i];
+    return null;
+  }
+
+  function patterns(ocr) {
+    var D = ocr ? '[0-9OQIL|SBZ]' : '[0-9]', DUR = ocr ? '[0-9OQIL|]{0,3}[.,:]' + D + '{2}' : '[0-9]{0,3}\\.[0-9]{2}';
+    var CODE = ocr ? '(?=[0-9]{0,2}[A-Z])[A-Z0-9]{3}' : '[A-Z]{3}', T = D + '{4}';
+    return {
+      dur: new RegExp(DUR, 'g'),
+      number: new RegExp('^(.*?)\\s*P' + (ocr ? '[O0]' : 'O') + 'S[\\s\\-=]+([ABC](?:[,/]?[ABC])*)\\b'),
+      header: /\b([A-Z]{3})\s+P[I1L][L1I][O0]T\s+(\S+).*ROTAT/,
+      headerLoose: /P[I1L][L1I][O0]T\s.*R[O0]TAT/,
+      bar: new RegExp('RPI/([A-Z0-9]{3})/([A-Z0-9]{4})\\W?[|IL!]?\\W?(' + D + '{2})([A-Z0-9]{3})\\b'),
+      effective: new RegExp('EFF[A-Z]*\\s+([A-Z' + (ocr ? '0-9' : '') + ']{3})\\s*\\.?\\s*(' + D + '{1,2})(?![A-Z0-9])'),
+      checkIn: new RegExp('CHECK\\s*-?\\s*IN\\s+AT\\s+(' + DUR + ')'),
+      report: new RegExp('ACTUAL\\s+REP[O0]RT\\s+TIME\\s+(' + T + ')(?:\\s*/\\s*(' + D + '{1,2}))?'),
+      leg: new RegExp('^(.*?)(\\*?)\\s*(?<![A-Z])(' + CODE + ')[\\s.]*(' + T + ')\\s*(\\*?)\\s*(' + CODE + ')[\\s.]*(' + T + ')(?![0-9])\\s*(\\*?)(.*)$'),
+      legStart: new RegExp('(?<![A-Z0-9])' + CODE + '[\\s.]*' + T + '\\s*\\*?\\s*' + CODE + '[\\s.]*' + T, 'g'),
+      layover: new RegExp('^(' + CODE + ')\\s+(' + DUR + ')\\s*/(.*)$'),
+      fdp: new RegExp('FDP.*?(' + DUR + ')\\s*/\\s*(' + DUR + ')\\s*/\\s*(' + DUR + ')'),
+      tafb: new RegExp('TAFB\\s+(' + DUR + ')\\s*(CR|EX)', 'g'),
+      sums: new RegExp('(' + DUR + ')\\s*(TBMU|TDMU|TDHD|TBL|TDC|TL|BL|DC|DHD|MCD|TRP|DPA|DPM|ADG|HOL|CARVE|SIT|EDP)\\b', 'g'),
+      noise: /^DAY\s+FL|^\W*$|^\d+\s+ROOMS?\b|ORIGINALLY\s+BOOKED|ACCLIMATED|REST\s+CLASS|PAY\s+REP[O0]RT|^[\d.\s]+\/[\d.\s]+\/[\d.\s]+$/
+    };
+  }
+
+  // ── Where the rotations are in the text ────────────────────
+  // [{ from, to }]: a rotation starts at its "… PILOT … ROTATION OPER" line (or the green bar just above, or the number
+  // line when the header is cut off) and ends before the next one.
+  function sections(lines, P) {
+    var starts = [];
+    lines.forEach(function(l, i) {
+      if (!P.number.test(l) && !P.headerLoose.test(l)) return;
+      if (P.number.test(l) && !P.headerLoose.test(l)) {        // its header is above, already counted
+        for (var b = i - 1, seen = 0; b >= 0 && seen < 3; b--) {
+          if (!lines[b]) continue;
+          seen++;
+          if (P.headerLoose.test(lines[b]) && starts.some(function(s) { return s.head === b; })) return;
+        }
+      }
+      var from = i;
+      for (var j = i - 1, n = 0; j >= 0 && n < 3; j--) {
+        if (!lines[j]) continue;
+        n++;
+        if (P.bar.test(lines[j])) from = j;
+      }
+      starts.push({ head: i, from: from });
+    });
+    if (!starts.length) {
+      var first = lines.findIndex(function(l) { return P.leg.test(l); });
+      if (first < 0) return [];
+      starts.push({ head: first, from: 0 });
+    }
+    return starts.map(function(s, i) { return { from: s.from, to: i + 1 < starts.length ? starts[i + 1].from : lines.length }; });
+  }
+
+  // ── Reader ─────────────────────────────────────────────────
+  // read(text, { ocr, today: Date }) → { error } or { rotations: [rotation, …] }
+  function read(text, opts) {
+    opts = opts || {};
+    var ocr = !!opts.ocr, P = patterns(ocr), lines = cleanLines(text);
+    var found = sections(lines, P);
+    if (!found.length) return { error: 'No rotation found in this ' + (ocr ? 'screenshot' : 'text') + '.' };
+    // several legs, or header and legs, on one line: the line ends are gone and days can't be told apart
+    var joined = lines.some(function(l) { var n = (l.match(P.legStart) || []).length; return n > 1 || (n && (P.number.test(l) || P.headerLoose.test(l))); });
+    if (joined) return { error: 'The line ends are missing, so the legs can\'t be told apart. Copy the rotation again with its line ends, or use a screenshot.' };
+    var rotations = found.map(function(s) { return readOne(lines.slice(s.from, s.to), P, ocr, opts.today || new Date()); });
+    var seen = {};
+    rotations = rotations.filter(function(r) { var k = r.text; if (seen[k]) return false; seen[k] = true; return true; });
+    var flown = rotations.filter(function(r) { return r.days.length; });      // "Pilot rotation" in a menu isn't one
+    return flown.length ? { rotations: flown } : { error: 'No legs were found in this ' + (ocr ? 'screenshot' : 'text') + '.' };
+  }
+
+  function readOne(lines, P, ocr, today) {
+    var r = { ocr: ocr, number: null, numberRead: '', position: null, base: null, equipment: null, start: null, dateRead: [], report: null, checkIn: null,
+      days: [], totals: { trip: {}, regular: {}, reserve: {} }, tafb: {}, revised: false, unknown: [], repairs: [], notes: [], outside: 0 };
+    var day = null, lastFlt = null, nextReport = null, section = null, tafbSeen = false, kept = [], lastKnown = 0, unknown = [];
+    var bar = null, eff = null;
+
+    function dig(s) { if (!ocr) return s; var d = toDigits(s); if (d !== s) r.repairs.push(s + ' → ' + d); return d; }
+    function dur(s) { return mins(dig(s).replace(/[,:]/, '.')); }
+    function code(s) { if (!ocr) return s; var a = toAirport(s); if (a !== s) r.repairs.push(s + ' → ' + a); return a; }
+    function date(mon, dd) {
+      var m = ocr ? toMonth(mon) : (MONTHS.indexOf(mon) >= 0 ? mon : null), d = +dig(dd);
+      return m && d >= 1 && d <= 31 ? { month: m, day: d } : null;
+    }
+    function number(s) {
+      var t = s.replace(/[^A-Z0-9]/g, '');
+      if (t.length !== 4) t = (s.trim().split(/\s+/).pop() || '').replace(/[^A-Z0-9]/g, '');
+      if (ocr && t.length === 4) t = (/[OQ]/.test(t[0]) ? '0' : t[0]) + toDigits(t.slice(1));
+      return /^[A-Z0-9]\d{3}$/.test(t) ? t : null;
+    }
+
+    lines.forEach(function(l, i) {
+      if (!l) return;
+      var known = false, keep = l, m;
+
+      if (/HAS\s+BEEN\s+REVISED|REVISED\s*-\s*CREW/.test(l)) { r.revised = true; known = true; keep = l.replace(/(TRACKER).*$/, '$1'); }
+      else if (isCrewLine(l)) { lastKnown = i; return; }
+      else if ((m = P.bar.exec(l))) {
+        known = true;
+        bar = { number: number(m[2]), date: date(m[4], m[3]) };
+        keep = m[0];
+      } else {
+        if ((m = P.header.exec(l))) { r.base = m[1]; r.equipment = m[2]; }
+        if (P.headerLoose.test(l)) known = true;
+        if ((m = P.number.exec(l))) { known = true; r.numberRead = m[1].trim(); r.number = number(m[1]); r.position = m[2].replace(/[^ABC]/g, ''); }
+        if ((m = P.effective.exec(l))) { known = true; eff = date(m[1], m[2]); r.dateRead.push(m[1] + m[2]); }
+        else if ((m = /EFFECTIVE\s+(\S+)/.exec(l))) { known = true; r.dateRead.push(m[1]); }
+        if ((m = P.checkIn.exec(l))) { known = true; r.checkIn = dur(m[1]); }
+        if ((m = P.report.exec(l))) {
+          known = true;
+          var at = clock(dig(m[1]));
+          if (!day && !m[2]) r.report = at; else nextReport = { at: at, num: m[2] ? +dig(m[2]) : null };
+        }
+        if ((m = P.leg.exec(l))) { known = true; leg(m, i); }
+        else if ((m = P.layover.exec(l))) {
+          known = true;
+          if (day) day.layover = { city: code(m[1]), rest: dur(m[2]), hotel: m[3].replace(P.sums, '').trim() };
+        }
+        if (/FDP/.test(l) && (m = P.fdp.exec(l))) { known = true; if (day && day.fdp == null) day.fdp = dur(m[1]); }
+        if (/^REGULAR/.test(l)) { section = 'regular'; known = true; }
+        if (/^RESERVE/.test(l)) { section = 'reserve'; known = true; }
+        l.replace(P.tafb, function(_, v, kind) { known = true; tafbSeen = true; r.tafb[kind.toLowerCase()] = dur(v); return ''; });
+        l.replace(P.sums, function(_, v, name) {
+          known = true;
+          var val = dur(v);
+          if (/^(BL|DC|DHD)$/.test(name)) { if (day && !section) day[name.toLowerCase()] = val; }
+          else if (/^(HOL|CARVE|SIT|EDP|MCD)$/.test(name) || !section) r.totals.trip[name] = val;
+          else r.totals[section][name] = val;
+          return '';
+        });
+        if (P.noise.test(l)) known = true;
+      }
+      if (known) { lastKnown = i; kept.push({ i: i, text: keep }); }
+      else { unknown.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
+    });
+    // after the totals anything else is the rest of the web page (or a name): outside the rotation
+    var last = tafbSeen ? lastKnown : lines.length;
+    r.unknown = unknown.filter(function(u) { return u.i <= last; }).map(function(u) { return u.text; });
+    r.outside = unknown.length - r.unknown.length;
+    r.text = kept.map(function(k) { return k.text; }).join('\n');
+
+    function leg(m, i) {
+      var pre = m[1].replace(/\*/g, ' ').trim(), num = null, flt = null, dh = false, t;
+      var expect = day ? null : (eff || (bar && bar.date) || {}).day;
+      if (ocr) pre = pre.replace(/^[IL|](?=\s|$)/, '1');
+      if ((t = /^(\d{1,2})\s+(\S.*)$/.exec(pre)) || (t = /^(\d{1,2})(D\s*\d+|[A-Z]{2}\s*\d+)$/.exec(pre))) { num = +t[1]; pre = t[2]; }
+      else if (ocr && (t = /^([1-9]\d?)(\d{4})$/.exec(pre)) && (+t[1] === expect || (day && isNextNum(day.num, +t[1])))) { num = +t[1]; pre = t[2]; }
+      else if (/^\d{1,2}$/.test(pre) && (+pre === expect || (day && isNextNum(day.num, +pre)))) { num = +pre; pre = ''; }   // its flight number is missing
+      pre = pre.replace(/\s+/g, '');
+      if (ocr && /^[0OQ]\d{4}$/.test(pre)) pre = 'D' + pre.slice(1);         // a flight number has 4 digits at most: this was the D
+      if ((t = /^D([0-9OQIL|SBZ]{1,4})$/.exec(pre))) { dh = true; flt = dig(t[1]); }
+      else if (/^[A-Z]{1,3}\d{2,}$/.test(pre) && !(ocr && /^[OQILSBZ]\d+$/.test(pre))) { dh = true; flt = pre; }   // another airline
+      else if (pre) flt = dig(pre);
+      if (!day || (num != null && num !== day.num)) {
+        day = { num: num, date: null, report: day ? null : r.report != null ? r.report : r.checkIn, legs: [], layover: null, bl: null, dc: null, dhd: null, fdp: null };
+        if (nextReport) { day.report = nextReport.at; day.reportNum = nextReport.num; nextReport = null; }
+        r.days.push(day);
+      }
+      var rest = m[9], nums = [];
+      rest = rest.replace(P.dur, function(v) { nums.push(dur(v)); return ' '; }).trim();
+      var o = { flt: flt || lastFlt || '?', dh: dh, dep: code(m[3]), depT: clock(dig(m[4])), arr: code(m[6]), arrT: clock(dig(m[7])), nums: nums,
+        blk: nums.length ? nums[0] : null, mu: null, turn: null, starDep: !!(m[2] || /\*\s*$/.test(m[1])), starArr: !!(m[5] || m[8]), noFlight: !flt,
+        line: lines[i].replace(/\s+/g, ' ') };
+      if (flt) lastFlt = flt;
+      day.legs.push(o);
+    }
+
+    // Two sources for number and date (three with the first day's number): used only when they agree.
+    if (bar) {
+      if (!r.number) r.number = bar.number;
+      else if (bar.number && bar.number !== r.number) { r.notes.push('The rotation number reads ' + r.number + ' and ' + bar.number + '.'); r.number = null; }
+      if (bar.date) r.dateRead.push(two(bar.date.day) + bar.date.month);
+      if (eff && bar.date && (eff.day !== bar.date.day || eff.month !== bar.date.month)) { eff = null; r.notes.push('The start date reads ' + r.dateRead.join(' and ') + '.'); }
+      else if (!eff) eff = bar.date;
+    }
+    if (eff && r.days.length && r.days[0].num != null && r.days[0].num !== eff.day) {
+      r.notes.push('The start date reads ' + r.dateRead[0] + ', but the first leg is on day ' + r.days[0].num + '.');
+      eff = null;
+    }
+    if (ocr && /^[OQIL]/.test(r.numberRead) && r.number) r.notes.push('Check the first character of the rotation number.');
+    r.days.forEach(function(d) { d.legs.forEach(function(x, j) { splitNums(x, d.legs[j + 1]); }); });
+    var start = null;
+    if (eff) {
+      // no year in the text: the year that puts it nearest to today (a JAN trip read in December is next month's)
+      var now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      var d = PB.pairings.packageDate(eff.month + ' ' + eff.day, { start: now, end: now });
+      if (d && d.getDate() === eff.day) start = PB.pairings.localDKey(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    r.repairs = Array.from(new Set(r.repairs));
+    return setStart(r, start);
+  }
+
+  function isNextNum(a, b) { return a != null && (b > a && b - a <= 3 || a >= 26 && b <= 3); }
+
+  // BLK [M/U] [TURN]: with one of the two, the text alone doesn't say which. TURN is the gap to the next leg.
+  function splitNums(x, next) {
+    var gap = next && next.dep === x.arr && x.arrT != null && next.depT != null ? wrap(next.depT - x.arrT) : null;
+    if (x.nums.length > 2) { x.mu = x.nums[1]; x.turn = x.nums[2]; }
+    else if (x.nums.length === 2) { if (gap != null && x.nums[1] === gap) x.turn = gap; else x.mu = x.nums[1]; }
+    x.gap = gap;
+  }
+
+  // Puts the days on real dates from the trip's first day (the text only has day numbers: 31, 1, 2 …), then checks.
+  function setStart(r, start) {
+    r.start = start;
+    var prev = null;
+    r.jump = false;
+    r.days.forEach(function(d, i) {
+      if (!start) { d.date = null; return; }
+      if (!i) d.date = start;
+      else {
+        d.date = plusDays(prev, 1);
+        for (var n = 1; n <= 4 && d.num != null; n++) if (+plusDays(prev, n).slice(8) === d.num) { d.date = plusDays(prev, n); break; }
+        if (d.num != null && +d.date.slice(8) !== d.num) r.jump = true;
+      }
+      prev = d.date;
+    });
+    placeLegs(r.days);
+    r.checks = selfCheck(r);
+    r.complete = !r.unknown.length && !!r.number && !!r.start && r.checks.every(function(c) { return c.state === 'ok'; });
+    return r;
+  }
+
+  // Each leg's out and in time as minutes in UTC (null when the zone isn't known).
+  function placeLegs(days) {
+    days.forEach(function(d) {
+      var prev = null;
+      d.legs.forEach(function(x) {
+        x.depAbs = x.arrAbs = x.elapsed = null;
+        var a = offset(x.dep, d.date), b = offset(x.arr, d.date);
+        if (x.depT == null || x.arrT == null) return;
+        if (a != null && b != null) x.elapsed = wrap((x.arrT - b) - (x.depT - a));
+        if (!d.date || a == null) return;
+        x.depAbs = dayMins(d.date) + x.depT - a;
+        if (prev != null && x.depAbs < prev) x.depAbs += 1440;
+        x.arrAbs = x.depAbs + (x.elapsed != null ? x.elapsed : x.blk || 0);
+        prev = x.arrAbs;
+      });
+    });
+  }
+
+  // ── The reading checks itself ──────────────────────────────
+  // [{ state: 'ok' | 'bad' | 'skip', text }]; 'skip' = the text or the airport table lacks something, so it isn't proven.
+  function selfCheck(r) {
+    var out = [];
+    function add(state, text) { out.push({ state: state, text: text }); }
+    function same(label, got, want) {
+      if (got == null || want == null) add('skip', label + ': not in the text, can\'t be checked');
+      else add(got === want ? 'ok' : 'bad', label + ': the legs give ' + hm(got) + ', the text says ' + hm(want));
+    }
+    function sum(list, f) { return list.reduce(function(s, x) { return s == null || f(x) == null ? null : s + f(x); }, 0); }
+    var all = [];
+    if (!r.days.length) add('bad', 'No legs were read');
+    if (r.jump) add('bad', 'The day numbers don\'t follow each other: ' + r.days.map(function(d) { return d.num; }).join(', '));
+    r.days.forEach(function(d, i) {
+      var name = 'Day ' + (i + 1), flown = d.legs.filter(function(x) { return !x.dh; }), dhs = d.legs.filter(function(x) { return x.dh; });
+      if (d.num == null) add('bad', name + ': its day number wasn\'t read');
+      if (d.reportNum != null && d.num != null && d.reportNum !== d.num) add('bad', name + ': the report line is for day ' + d.reportNum + ', the legs are on day ' + d.num);
+      d.legs.forEach(function(x, j) {
+        all.push(x);
+        var line = name + ', "' + x.line + '"', next = d.legs[j + 1];
+        if (x.noFlight) add('bad', line + ': no flight number was read');
+        if (x.depT == null || x.arrT == null || x.blk == null) { add('bad', line + ': a time or the block wasn\'t read'); return; }
+        if (r.ocr && !(knownAirport(x.dep) && knownAirport(x.arr))) add('bad', line + ': unknown airport');
+        if (x.elapsed == null) add('skip', line + ': the time zone isn\'t known, can\'t be checked');
+        else if (x.elapsed !== x.blk) add('bad', line + ': out to in is ' + hm(x.elapsed) + ', the block says ' + hm(x.blk));
+        else add('ok', line);
+        if (next && next.dep !== x.arr) add('bad', line + ': the next leg leaves from ' + next.dep);
+        if (x.turn != null && x.turn !== x.gap) add('bad', line + (next ? ': the turn doesn\'t fit the next leg' : ': has a turn, but no next leg was read'));
+      });
+      same(name + ' block', sum(flown, function(x) { return x.blk; }), d.bl);
+      if (dhs.length && d.dhd != null) same(name + ' deadhead', sum(dhs, function(x) { return x.blk; }), d.dhd);
+      fdp(d, name, flown);
+      if (i < r.days.length - 1 && !d.layover) add('bad', name + ': no layover line was read');
+      if (i === r.days.length - 1 && d.layover) add('bad', name + ' ends in a layover, but no next day was read');
+    });
+    var t = r.totals.regular;
+    var isDh = function(x) { return x.dh; }, mu = function(x) { return x.mu || 0; }, blk = function(x) { return x.blk; };
+    same('Trip block (TBL)', sum(r.days, function(d) { return d.bl; }), t.TBL);
+    same('Deadhead (TDHD)', sum(all.filter(isDh), blk), t.TDHD);
+    same('Minutes under (TBMU)', sum(all, mu), t.TBMU);
+    same('Minutes under, deadheads (TDMU)', sum(all.filter(isDh), mu), t.TDMU);
+    var first = all[0], last = all[all.length - 1], span = null;
+    if (first && r.days[0].report != null && first.depAbs != null && last.arrAbs != null) span = last.arrAbs - (first.depAbs - wrap(first.depT - r.days[0].report));
+    // how TAFB ends after the last block-in isn't proven yet, so it only has to be close: up to 1 hour (EX) or 3 (CR)
+    var tafb = r.tafb.ex != null ? r.tafb.ex : r.tafb.cr, room = r.tafb.ex != null ? 60 : 180;
+    if (span == null || tafb == null) add('skip', 'Time away (TAFB): can\'t be checked');
+    else add(tafb >= span - (r.tafb.ex != null ? 0 : 180) && tafb <= span + room ? 'ok' : 'bad', 'Time away (TAFB): report to last arrival is ' + hm(span) + ', the text says ' + hm(tafb));
+
+    function fdp(d, name, flown) {
+      if (d.fdp == null && !flown.length) return;                 // only deadheads: no flight duty period
+      var a = d.legs[0], z = d.legs[d.legs.length - 1], f = flown[flown.length - 1];
+      if (d.fdp == null || d.report == null || !a || a.depAbs == null || z.arrAbs == null) { add('skip', name + ' duty (FDP): can\'t be checked'); return; }
+      var from = a.depAbs - wrap(a.depT - d.report), ends = [z.arrAbs - from].concat(f ? [f.arrAbs - from] : []);   // with or without a last deadhead
+      add(ends.indexOf(d.fdp) >= 0 ? 'ok' : 'bad', name + ' duty (FDP): report to last arrival is ' + hm(ends[0]) + ', the text says ' + hm(d.fdp));
+    }
+    return out;
+  }
+
+  // ── One form for both sides ────────────────────────────────
+  // { number, start, days: [{ date, report, legs: [{ flt, dep, depT, arr, arrT, dh, blk, sched, depAbs, arrAbs }], layover }], totals }
+  function endOf(days) {
+    var d = days[days.length - 1], x = d && d.legs[d.legs.length - 1];
+    if (!x || x.arrT == null) return null;
+    return { at: wrap(x.arrT + 30), abs: x.arrAbs == null ? null : x.arrAbs + 30, apt: x.arr };    // as everywhere in the app: last landing + 30
+  }
+  function fromPackage(p, start) {
+    var first = p.tripDays && p.tripDays[0] ? p.tripDays[0].letter.charCodeAt(0) : 0;
+    var days = (p.tripDays || []).map(function(d) {
+      return {
+        date: plusDays(start, d.letter.charCodeAt(0) - first), report: null,
+        layover: d.layoverCity ? { city: d.layoverCity, rest: mins(d.restTime), hotel: d.hotel || '' } : null,
+        legs: d.legs.map(function(l) {
+          var b = mins(l.block);
+          return { flt: l.flightNum || '?', dh: !!l.isDH, dep: l.depCity, depT: clock(l.depTime), arr: l.arrCity, arrT: clock(l.arrTime), blk: b, sched: b };
+        })
+      };
+    });
+    placeLegs(days);
+    days.forEach(function(d, i) {
+      if (!i) { d.report = mins(String(p.checkIn || '').replace(':', '.')); return; }
+      // later days: the package prints no report time, only the rest after the release before it
+      var e = endOf(days.slice(0, i)), rest = days[i - 1].layover && days[i - 1].layover.rest, z = offset(days[i - 1].layover ? days[i - 1].layover.city : '', d.date);
+      if (e && rest != null) d.report = e.abs != null && z != null ? wrap(e.abs + rest + z) : wrap(e.at + rest);
+    });
+    var t = {};
+    [p.rawTotalCredit, p.rawTotalPay, p.rawMCDLine].forEach(function(s, i) {
+      String(s || '').replace(/([\d]*[.:]\d\d)\s*(TL|BL|SIT|EDP|HOL|CARVE|MCD|TRP|DPA|ADG)\b/g, function(_, v, n) { if (!(i === 1 && n === 'TL')) t[n] = mins(v); return ''; });
+    });
+    var tafb = /TAFB\s+([\d.]+)/.exec(p.rawTotalCredit || '');
+    t.TAFB = tafb ? mins(tafb[1]) : null;
+    t.DHD = days.reduce(function(s, d) { return d.legs.reduce(function(q, l) { return q + (l.dh ? l.blk || 0 : 0); }, s); }, 0);
+    return { from: 'package', number: p.number, start: start, days: days, totals: t, complete: days.length > 0 };
+  }
+  function fromText(r) {
+    var days = r.days.map(function(d) {
+      return { date: d.date, report: d.report, layover: d.layover, legs: d.legs.map(function(x) {
+        return Object.assign({}, x, { sched: x.mu != null && x.blk != null ? x.blk + x.mu : null });   // without M/U the scheduled block isn't in the text
+      }) };
+    });
+    var g = r.totals.regular, t = Object.assign({}, r.totals.trip, { TL: g.TL, BL: g.TBL, DHD: g.TDHD, TAFB: r.tafb.ex, TAFBCR: r.tafb.cr });
+    return { from: r.ocr ? 'screenshot' : 'text', number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment };
+  }
+
+  // ── Find the original ──────────────────────────────────────
+  // packages: PB.keptPackages.list(). → { matches: [{ pack, trip, sameCategory }], otherDates: [{ pack, dates }], searched: [pack] }
+  function find(number, start, packages, who) {
+    var res = { matches: [], otherDates: [], searched: packages }, seen = {};
+    packages.forEach(function(pk) {
+      var a = pk.start.split('-'), b = pk.end.split('-');
+      var range = { start: new Date(+a[0], +a[1] - 1, +a[2]), end: new Date(+b[0], +b[1] - 1, +b[2]) };
+      pk.trips.forEach(function(p) {
+        if (p.number !== number) return;
+        var dates = Array.from(PB.pairings.computeOccurrences(p, range));
+        if (dates.indexOf(start) < 0) { res.otherDates.push({ pack: pk, dates: dates }); return; }
+        // the captain's and the first officer's package of one category hold the same trip: one match
+        var id = [pk.month, pk.base, pk.aircraft, p.rawTotalCredit, p.rawTotalPay, JSON.stringify(p.tripDays.map(function(d) {
+          return d.legs.map(function(l) { return [l.flightNum, l.isDH, l.depCity, l.depTime, l.arrCity, l.arrTime]; });
+        }))].join('|');
+        if (seen[id]) return;
+        seen[id] = true;
+        var differs = function(x, y) { return x && y && x !== y; };
+        res.matches.push({ pack: pk, trip: p, sameCategory: !(who && (differs(who.base, pk.base) || differs(who.equipment, pk.aircraft))) });
+      });
+    });
+    res.matches.sort(function(x, y) { return y.sameCategory - x.sameCategory; });
+    return res;
+  }
+  function packName(pk) {
+    return MONTHS[+pk.month.slice(5) - 1] + ' ' + pk.month.slice(0, 4) + ' ' + [pk.base, pk.aircraft, pk.seat].filter(Boolean).join(' ');
+  }
+
+  // ── Compare ────────────────────────────────────────────────
+  function sameFlight(a, b) { return String(a).replace(/^0+/, '') === String(b).replace(/^0+/, ''); }
+
+  function matchLegs(plan, flown) {
+    var left = plan.slice(), pairs = flown.map(function(f) { return { f: f, p: null }; });
+    function pass(test) {
+      pairs.forEach(function(x) {
+        if (x.p) return;
+        var i = left.findIndex(function(p) { return test(p, x.f); });
+        if (i >= 0) x.p = left.splice(i, 1)[0];
+      });
+    }
+    pass(function(p, f) { return sameFlight(p.flt, f.flt) && p.dep === f.dep && p.arr === f.arr; });
+    pass(function(p, f) { return p.dep === f.dep && p.arr === f.arr; });
+    pass(function(p, f) { return sameFlight(p.flt, f.flt) && (p.dep === f.dep || p.arr === f.arr); });
+    var rows = pairs.map(function(x) { return legRow(x.p, x.f); });
+    left.forEach(function(p) {                                    // removed legs at their planned time
+      var i = rows.findIndex(function(r) { var o = r.f || r.p; return o.depAbs != null && p.depAbs != null ? o.depAbs > p.depAbs : o.depT > p.depT; });
+      rows.splice(i < 0 ? rows.length : i, 0, legRow(p, null));
+    });
+    return rows;
+  }
+  function shift(m, early, late) { return hm(Math.abs(m)) + (m < 0 ? ' ' + early : ' ' + late); }
+  function legRow(p, f) {
+    if (!p) return { kind: 'added', p: null, f: f, what: ['not in the original'] };
+    if (!f) return { kind: 'removed', p: p, f: null, what: ['not in the flown trip'] };
+    var what = [], time = [];
+    if (!sameFlight(p.flt, f.flt)) what.push('flight number');
+    if (p.dep !== f.dep || p.arr !== f.arr) what.push('airports');
+    if (p.dh !== f.dh) what.push(f.dh ? 'now a deadhead' : 'no longer a deadhead');
+    function moved(name, a, b, x, y) {
+      if (x == null || y == null) return;
+      var d = a != null && b != null ? b - a : wrap(y - x + 720) - 720;
+      if (d) time.push(name + ' ' + shift(d, 'earlier', 'later'));
+    }
+    if (p.dep === f.dep) moved('out', p.depAbs, f.depAbs, p.depT, f.depT);
+    if (p.arr === f.arr) moved('in', p.arrAbs, f.arrAbs, p.arrT, f.arrT);
+    if (p.sched != null && f.sched != null && p.sched !== f.sched) time.push('scheduled block ' + hm(p.sched) + ' → ' + hm(f.sched));
+    return { kind: what.length ? 'changed' : time.length ? 'moved' : 'same', p: p, f: f, what: what, time: time };
+  }
+
+  // plan, flown: fromPackage() / fromText(). Facts only: what is planned, what is flown, what differs.
+  function compare(plan, flown) {
+    var dates = Array.from(new Set(plan.days.concat(flown.days).map(function(d) { return d.date; }))).sort(), missing = [];
+    var at = function(t, date) { return t.days.filter(function(d) { return d.date === date; })[0] || null; };
+    var res = { days: [], different: [], moved: [], totals: [], missing: missing, revised: !!flown.revised };
+    var layovers = 0, reports = 0;
+    dates.forEach(function(date, i) {
+      var p = at(plan, date), f = at(flown, date), row = { date: date, n: i + 1, plan: p, flown: f };
+      row.legs = matchLegs(p ? p.legs : [], f ? f.legs : []);
+      row.legs.forEach(function(l) {
+        if (l.kind === 'moved') res.moved.push({ day: row.n, leg: l });
+        else if (l.kind !== 'same') res.different.push({ day: row.n, leg: l });
+      });
+      row.report = pair(p && p.report, f && f.report);
+      if (p && f) {
+        if (row.report.diff) reports++;
+        if (row.report.p == null || row.report.f == null) missing.push('Day ' + row.n + ' report');
+        row.layoverChanged = (p.layover ? p.layover.city : '') !== (f.layover ? f.layover.city : '');
+        if (row.layoverChanged) layovers++;
+        if (p.layover && f.layover && (p.layover.rest == null || f.layover.rest == null)) missing.push('Day ' + row.n + ' rest');
+        row.restDiff = p.layover && f.layover && p.layover.rest != null && f.layover.rest != null ? f.layover.rest - p.layover.rest : 0;
+      }
+      res.days.push(row);
+    });
+    function pair(a, b) {
+      var o = { p: a == null ? null : a, f: b == null ? null : b, diff: null };
+      if (o.p != null && o.f != null) o.diff = wrap(o.f - o.p + 720) - 720;
+      return o;
+    }
+    var a = endOf(plan.days), b = endOf(flown.days);
+    res.release = { p: a, f: b, diff: a && b ? (a.abs != null && b.abs != null ? b.abs - a.abs : null) : null };
+    if (res.release.diff == null) missing.push('release');
+    var span = function(t) { return t.days.length ? (dayMins(t.days[t.days.length - 1].date) - dayMins(t.days[0].date)) / 1440 + 1 : 0; };
+    res.dayDiff = span(flown) - span(plan);
+
+    var totalsDiffer = 0;
+    [['TL', 'Credit (TL)'], ['BL', 'Block'], ['DHD', 'Deadhead block'], ['TAFB', 'Time away (TAFB)'], ['SIT', 'SIT'], ['EDP', 'EDP'], ['HOL', 'HOL'], ['CARVE', 'CARVE'],
+     ['MCD', 'MCD'], ['TRP', 'TRP'], ['DPA', 'DPA'], ['ADG', 'ADG']].forEach(function(k) {
+      var x = plan.totals[k[0]], y = flown.totals[k[0]];
+      x = x == null ? null : x; y = y == null ? null : y;
+      if (x == null && y == null) return;
+      // flown block and TAFB move with every small delay, and how the text ends TAFB isn't proven: shown, no difference
+      var fact = k[0] !== 'BL' && k[0] !== 'TAFB' && k[0] !== 'DHD';
+      var diff = x != null && y != null && fact ? y - x : null;
+      if (diff) totalsDiffer++;
+      if (x == null || y == null) missing.push(k[1]);
+      res.totals.push({ key: k[0], label: k[1], p: x, f: y, diff: diff });
+    });
+
+    var parts = [], n = function(c, one) { return c + ' ' + one + (c > 1 ? 's' : ''); };
+    var count = function(kind) { return res.different.filter(function(d) { return d.leg.kind === kind; }).length; };
+    if (count('changed')) parts.push(n(count('changed'), 'leg') + ' changed');
+    if (count('added')) parts.push(n(count('added'), 'leg') + ' added');
+    if (count('removed')) parts.push(n(count('removed'), 'leg') + ' removed');
+    if (layovers) parts.push(layovers > 1 ? layovers + ' layovers changed' : 'layover changed');
+    if (!parts.length && (res.moved.length || res.release.diff)) parts.push('Same legs, times moved');
+    var firstReport = res.days.filter(function(d) { return d.plan && d.flown; })[0];
+    if (firstReport && firstReport === res.days[0] && firstReport.report.diff) parts.push('report ' + shift(firstReport.report.diff, 'earlier', 'later'));
+    if (res.release.diff) parts.push('release ' + shift(res.release.diff, 'earlier', 'later'));
+    if (res.dayDiff) parts.push(n(Math.abs(res.dayDiff), 'day') + (res.dayDiff > 0 ? ' longer' : ' shorter'));
+    if (!parts.length && reports) parts.push('Same legs, ' + n(reports, 'report time') + ' changed');
+    if (!parts.length && res.days.some(function(d) { return d.restDiff; })) parts.push('Same legs, rest changed');
+    if (!parts.length && totalsDiffer) parts.push('Same legs and times, totals differ');
+    // "No changes" only when both sides were read completely and every value was there on both
+    res.certain = !!(plan.complete && flown.complete) && !missing.length;
+    res.readOk = !!(plan.complete && flown.complete);
+    res.same = !parts.length;
+    var head = parts.join(' · ');
+    res.headline = res.same ? (res.certain ? 'No changes' : 'No changes in what could be compared') : head.charAt(0).toUpperCase() + head.slice(1);
+    return res;
+  }
+
+  function legText(l) { return (l.dh ? 'DH ' : '') + l.flt + ' ' + l.dep + ' ' + hhmm(l.depT) + ' – ' + l.arr + ' ' + hhmm(l.arrT); }
+  function blockText(l) { return 'block ' + hm(l.blk) + (l.mu != null ? ' (scheduled ' + hm(l.sched) + ')' : ''); }
+
+  // The result as plain text, for the copy button. It is built from the comparison only, so no name can be in it.
+  function asText(res, plan, flown, sourceName) {
+    var gone = 'not ' + (flown.from === 'screenshot' ? 'on the screenshot' : 'in the text'), none = plan.from === 'package' ? 'not in the package' : 'not in the original';
+    var out = ['Rotation ' + flown.number + ', starts ' + flown.start, res.headline];
+    if (res.revised) out.push('Crew tracking revised this rotation, usually a reroute.');
+    if (!res.readOk) out.push('Not everything was read or checked: a difference can be a reading error.');
+    out.push('Original: ' + sourceName, '');
+    res.days.forEach(function(d) {
+      out.push('Day ' + d.n + ' · ' + dayName(d.date) + (!d.plan ? ' (extra day)' : !d.flown ? ' (not in the flown trip)' : ''));
+      if (d.plan && d.flown) out.push('  Report: planned ' + (d.report.p == null ? none : hhmm(d.report.p)) + ', flown ' + (d.report.f == null ? gone : hhmm(d.report.f)));
+      d.legs.forEach(function(l) {
+        var tag = { same: 'same', moved: 'time only', changed: 'CHANGED', added: 'ADDED', removed: 'REMOVED' }[l.kind];
+        out.push('  ' + tag + (l.kind === 'changed' ? ': ' + l.what.join(', ') : ''));
+        if (l.p) out.push('    planned ' + legText(l.p) + ', ' + blockText(l.p));
+        if (l.f) out.push('    flown   ' + legText(l.f) + ', ' + blockText(l.f));
+      });
+      var p = d.plan && d.plan.layover, f = d.flown && d.flown.layover;
+      if (p || f) out.push('  Layover: planned ' + (p ? p.city + ' ' + hm(p.rest) : 'none') + ', flown ' + (f ? f.city + ' ' + hm(f.rest) : 'none'));
+    });
+    out.push('', 'Release: planned ' + (res.release.p ? hhmm(res.release.p.at) : '—') + ', flown ' + (res.release.f ? hhmm(res.release.f.at) : '—'));
+    res.totals.forEach(function(t) { out.push(t.label + ': planned ' + (t.p == null ? none : hm(t.p)) + ', flown ' + (t.f == null ? gone : hm(t.f))); });
+    return out.join('\n');
+  }
+
+  return { read: read, setStart: setStart, find: find, fromPackage: fromPackage, fromText: fromText, compare: compare, asText: asText,
+    packName: packName, hm: hm, hhmm: hhmm, dayName: dayName, legText: legText, blockText: blockText };
+})();
+
+// ============================================================
+// ROTATION MODULE — the page of the Rotation check: paste or screenshot, check the reading, find the original, compare
 // ============================================================
 (function() {
   var _tessLoaded = false;
-  var _lastParsed = null;
-  var _view = 'raw';
-  var _rawText = '';
-  var _imgUrl = null;
 
   function loadTesseract() {
     return new Promise(function(resolve, reject) {
@@ -11312,211 +12099,17 @@ function renderDayPairingsPanel(dk) {
     });
   }
 
-  function isOtherAirlineDH(flt) {
-    if (!flt) return false;
-    if (/^\d+$/.test(flt)) return false;
-    if (/^DH\d*/i.test(flt)) return false;
-    return /^[A-Z]{1,3}\d{2,}$/.test(flt);
-  }
+  // ── State: what the pilot gave, kept while the app is open (nothing of it is saved) ──
+  // side: { ocr, image, choices: [rotation], r: rotation, number, start } — for the flown trip and, when the original isn't in a
+  // package, for the original.
+  var RC = PB.rotationCheck;
+  var S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
+  var esc = function(s) { return PB.escapeHtml(String(s == null ? '' : s)); };
+  var _job = 0;                                                    // a newer reading or search makes an older one's answer void
 
-  function parseText(raw) {
-    var lines = raw.split('\n').map(function(l) { return l.replace(/\r/g, ''); });
-    var r = {
-      pairingNum: null, position: null, equipment: null, base: null,
-      effectiveDate: null, reportTime: null,
-      days: [], totals: {}, pilotName: null
-    };
-
-    function hhmm(s) {
-      if (!s) return null;
-      s = String(s).trim();
-      if (s.indexOf('.') >= 0) { var a = s.split('.'); return parseInt(a[0]) + parseInt((a[1]||'0').padEnd(2,'0').slice(0,2))/60; }
-      if (s.indexOf(':') >= 0) { var b = s.split(':'); return parseInt(b[0]) + parseInt(b[1]||0)/60; }
-      if (/^\d{4}$/.test(s)) return parseInt(s.slice(0,2)) + parseInt(s.slice(2))/60;
-      return parseFloat(s) || null;
-    }
-    function ft(t) { if (!t) return '?'; var s = String(t).replace(/\D/g,'').padStart(4,'0'); return s.slice(0,2)+':'+s.slice(2,4); }
-    function makeDay(num, sl) { return { num: num, tripDay: null, calDate: null, legs: [], layover: null, fdp: null, payRpt: null, actRpt: null, startLine: sl || 0, endLine: null }; }
-
-    var MMAP = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
-    var MNAMES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-
-    // Header
-    lines.slice(0, 12).forEach(function(line) {
-      var hm = line.match(/^([A-Z]{3})\s+P[I1][L1][O0]T\s+(\S+)/i);
-      if (hm) { r.base = hm[1]; r.equipment = hm[2]; }
-      var pm = line.match(/([A-Z]{0,2}\s*\d{3,5})\s+POS[-–—=\s]([AB]{1,2})\b/);
-      if (pm) { r.pairingNum = pm[1].replace(/\s/g,''); r.position = pm[2]; }
-      var em = line.match(/EFFECTIVE\s+([A-Z]{3})\s*(\d{1,2})/i);
-      if (em) r.effectiveDate = em[1].toUpperCase() + em[2].padStart(2,'0');
-      var ci = line.match(/CHECK\s+IN\s+AT\s+([\d.]+)/i);
-      if (ci) r.reportTime = hhmm(ci[1]);
-      var rt = line.match(/ACTUAL\s+REPORT\s+TIME\s+(\d{3,4})\s*$/i);
-      if (rt) r.reportTime = hhmm(rt[1]);
-      var pn = line.match(/[A-Z]\s+\d{7}\s+([A-Z]+[,.]\s+[A-Z]+(?:\s+[A-Z]+)?)\s+RES/);
-      if (pn) r.pilotName = pn[1];
-    });
-
-    var LEG_CORE = /([A-Z][A-Z0-9]{2})[\s.]?(\d{4})\s*([A-Z][A-Z0-9]{2})[\s.]?(\d{4})[^.]*?(\d+\.\d+)/;
-    var curDay = null, lastFlt = null, pendingPayRpt = null, pendingActRpt = null;
-
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i], trim = line.trim();
-      if (!trim) continue;
-
-      var pnx = trim.match(/[A-Z]\s+\d{7}\s+([A-Z]+[,.]\s+[A-Z]+(?:\s+[A-Z]+)?)\s+RES/);
-      if (pnx && !r.pilotName) { r.pilotName = pnx[1]; continue; }
-
-      var prm = trim.match(/PAY\s+REPORT\s+TIME\s+(\d{3,4})(?:\/(\d+))?/i);
-      if (prm) pendingPayRpt = { time: ft(prm[1]), day: prm[2] ? parseInt(prm[2]) : null };
-      var arm = trim.match(/ACTUAL\s+REPORT\s+TIME\s+(\d{3,4})\/(\d+)/i);
-      if (arm) pendingActRpt = { time: ft(arm[1]), day: parseInt(arm[2]) };
-
-      var lm = trim.match(/^([A-Z][A-Z0-9]{2})\s+([\d]+\.[\d]+)\/(.+)/);
-      if (lm && curDay) {
-        var rawHotel = lm[3].trim().replace(/(\s+[\d.]+[A-Z]{2,5})+\s*$/, '').trim();
-        curDay.layover = { city: lm[1], restHrs: hhmm(lm[2]), hotel: rawHotel };
-        continue;
-      }
-
-      var fdpm = trim.match(/PWA\s+FDP\/SKD\s+MAX\/ACT\s+MAX\s+([\d.]+)\/\s*([\d.]+)\/\s*([\d.]+)/i);
-      if (fdpm && curDay) {
-        if (!curDay.fdp) {
-          curDay.fdp = { actual: hhmm(fdpm[1]), skedMax: hhmm(fdpm[2]), actMax: hhmm(fdpm[3]), pwaMax: null, maxBlk: null };
-          var nxt = (lines[i+1] || '').trim();
-          var pw2 = nxt.match(/([\d.]+)\/\s*([\d.]+)\/\s*([\d.]+)/);
-          if (pw2) { curDay.fdp.pwaMax = hhmm(pw2[1]); curDay.fdp.maxBlk = hhmm(pw2[3]); }
-        }
-        continue;
-      }
-
-      if (/^REGULAR-/i.test(trim)) {
-        [trim, (lines[i+1]||'').trim(), (lines[i+2]||'').trim()].forEach(function(ln) {
-          [['tl','TL'],['tbl','TBL'],['tdhd','TDHD'],['tbmu','TBMU'],['trp','TRP'],['adg','ADG'],['dpm','DPM'],['tdc','TDC']].forEach(function(p) {
-            var m = ln.match(new RegExp('([\\d.]+)' + p[1] + '(?!\\w)'));
-            if (m) r.totals[p[0]] = parseFloat(m[1]);
-          });
-          if (!r.totals.tbl) { var bl = ln.match(/([\.\d]+)BL(?!\w)/); if (bl) r.totals.tbl = parseFloat(bl[1]); }
-        });
-      }
-      [['edp','EDP'],['sit','SIT'],['hol','HOL'],['carve','CARVE']].forEach(function(p) {
-        if (r.totals[p[0]]) return;
-        var m = trim.match(new RegExp('([\\d.]+)' + p[1] + '(?!\\w)'));
-        if (m) r.totals[p[0]] = parseFloat(m[1]);
-      });
-      var tafbM = trim.match(/TAFB\s+([\d.]+)(?:CR|EX)/i);
-      if (tafbM && !r.totals.tafb) r.totals.tafb = parseFloat(tafbM[1]);
-
-      var cm = LEG_CORE.exec(trim);
-      if (!cm) continue;
-
-      var dep = cm[1], depT = cm[2], arr = cm[3], arrT = cm[4], block = hhmm(cm[5]);
-      var coreIdx = cm.index;
-      var prefix = trim.slice(0, coreIdx).trim();
-      var isCont = /^\*/.test(trim) || /^\*/.test(prefix);
-
-      if (isCont) {
-        if (!curDay) { var ed = r.effectiveDate ? parseInt((r.effectiveDate.match(/\d+$/)||['1'])[0]) : 1; curDay = makeDay(ed, i); r.days.push(curDay); }
-        curDay.legs.push({ flt: lastFlt || '?', dep: dep, depTime: ft(depT), arr: arr, arrTime: ft(arrT), isDH: false, isContinuation: true, block: block });
-        continue;
-      }
-
-      var dayNum = null, fltNum = null;
-      var p2 = prefix.replace(/^\*/, '').replace(/\s*\*\s*$/, '').trim();
-      if (p2) {
-        var m2 = p2.match(/^(\d{2})([A-Z][A-Z0-9]{2,})$/);
-        if (m2) { dayNum = parseInt(m2[1]); fltNum = m2[2]; }
-        if (!dayNum) { var m1 = p2.match(/^(\d{1})([A-Z][A-Z0-9]{2,})$/); if (m1) { dayNum = parseInt(m1[1]); fltNum = m1[2]; } }
-        if (!dayNum) { var ms = p2.match(/^(\d{1,2})\s+(\S+)$/); if (ms) { dayNum = parseInt(ms[1]); fltNum = ms[2]; } }
-        if (!dayNum && /^\S+$/.test(p2)) fltNum = p2;
-      }
-
-      if (dayNum !== null && dayNum !== (curDay && curDay.num)) {
-        if (curDay) curDay.endLine = i - 1;
-        curDay = makeDay(dayNum, i);
-        if (pendingPayRpt) { curDay.payRpt = pendingPayRpt; pendingPayRpt = null; }
-        if (pendingActRpt) { curDay.actRpt = pendingActRpt; pendingActRpt = null; }
-        r.days.push(curDay);
-      }
-      if (!curDay) { var ed2 = r.effectiveDate ? parseInt((r.effectiveDate.match(/\d+$/)||['1'])[0]) : 1; curDay = makeDay(ed2, i); r.days.push(curDay); }
-
-      var isDH = isOtherAirlineDH(fltNum) || /^DH/i.test(fltNum || '');
-      lastFlt = fltNum || '?';
-      curDay.legs.push({ flt: fltNum || '?', dep: dep, depTime: ft(depT), arr: arr, arrTime: ft(arrT), isDH: isDH, block: block });
-    }
-
-    if (r.days.length > 0) r.days[r.days.length - 1].endLine = lines.length - 1;
-    r.lines = lines;
-
-    // Trip-relative day numbers
-    if (r.days.length > 0) {
-      var effMonth = null, effYear = new Date().getFullYear();
-      if (r.effectiveDate) { var mo = r.effectiveDate.match(/^([A-Z]{3})(\d+)/i); if (mo) effMonth = MMAP[mo[1].toUpperCase()]; }
-      if (effMonth === null && r.days[0]) { var now = new Date(); effMonth = now.getMonth(); effYear = now.getFullYear(); }
-      r.days.forEach(function(d, idx) {
-        d.tripDay = idx + 1;
-        if (effMonth !== null) { var calD = new Date(effYear, effMonth, d.num); d.calDate = String(calD.getDate()).padStart(2,'0') + MNAMES[calD.getMonth()]; }
-      });
-      if (effMonth !== null) { r.startMonth = MNAMES[effMonth]; r.startDay = r.days[0].num; r.endDay = r.days[r.days.length-1].num; }
-    }
-    return r;
-  }
-
-  function renderParsed(p) {
-    function fd(v) { if (v == null || isNaN(v)) return '—'; var h = Math.floor(v), m = Math.round((v-h)*60); return h + ':' + String(m).padStart(2,'0'); }
-    var dateRange = (p.startMonth && p.startDay && p.endDay)
-      ? p.startMonth + ' ' + String(p.startDay).padStart(2,'0') + '–' + String(p.endDay).padStart(2,'0')
-      : (p.effectiveDate || '—');
-    var seat = p.position === 'AB' ? 'CA/FO' : p.position === 'A' ? 'CA' : p.position === 'B' ? 'FO' : p.position || '—';
-
-    var header =
-      '<div class="card" style="margin-bottom:12px;"><div class="card__body">' +
-        '<div style="display:flex;gap:18px;flex-wrap:wrap;">' +
-          stat('Pairing', '#' + (p.pairingNum || '—')) +
-          stat('Seat', seat) +
-          stat('Equipment', p.equipment || '—') +
-          stat('Base', p.base || '—') +
-          stat('Dates', dateRange) +
-          stat('CI Time', p.reportTime ? fd(p.reportTime) : '—') +
-        '</div>' +
-      '</div></div>';
-
-    var dayCards = p.days.map(function(d) {
-      var legsHtml = d.legs.map(function(l) {
-        var dh = l.isDH ? '<span style="color:var(--info);margin-right:4px;">DH</span>' : '';
-        return '<div class="row">' +
-          '<div class="row__label u-mono" style="font-size:12px;">' + dh + l.flt + ' · ' + l.dep + ' ' + l.depTime + ' → ' + l.arr + ' ' + l.arrTime + '</div>' +
-          '<div class="row__value u-mono">' + fd(l.block) + '</div>' +
-        '</div>';
-      }).join('');
-      var lay = d.layover ? '<div class="row"><div class="row__label u-mono" style="color:var(--text-muted);font-size:12px;">Layover: ' + d.layover.city + ' · ' + fd(d.layover.restHrs) + ' rest · ' + (d.layover.hotel || '—') + '</div></div>' : '';
-      var fdp = d.fdp ? '<div class="row"><div class="row__label u-mono" style="font-size:11px;">FDP ' + fd(d.fdp.actual) + ' / skd-max ' + fd(d.fdp.skedMax) + ' / act-max ' + fd(d.fdp.actMax) + '</div></div>' : '';
-      return '<div class="card" style="margin-bottom:10px;">' +
-        '<div class="card__header"><h3 class="card__title">Day ' + d.tripDay + (d.calDate ? ' · ' + d.calDate : '') + '</h3></div>' +
-        '<div class="card__body--flush">' + legsHtml + fdp + lay + '</div></div>';
-    }).join('');
-
-    var t = p.totals || {};
-    var totals = '<div class="card"><div class="card__header"><h3 class="card__title">Totals</h3></div><div class="card__body--flush">' +
-      row('Credit (TL)', t.tl ? t.tl.toFixed(2) : '—') +
-      row('Block (TBL)', t.tbl ? t.tbl.toFixed(2) : '—') +
-      row('Deadhead (TDHD)', t.tdhd ? t.tdhd.toFixed(2) : '—') +
-      row('TAFB', t.tafb ? t.tafb.toFixed(2) : '—') +
-      row('EDP', t.edp ? t.edp.toFixed(2) : '—') +
-      row('SIT', t.sit ? t.sit.toFixed(2) : '—') +
-      row('HOL', t.hol ? t.hol.toFixed(2) : '—') +
-      row('CARVE', t.carve ? t.carve.toFixed(2) : '—') +
-    '</div></div>';
-
-    return header + dayCards + totals;
-
-    function stat(label, val) {
-      return '<div><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;">' + label + '</div>' +
-        '<div class="u-mono" style="font-size:14px;font-weight:600;margin-top:2px;">' + val + '</div></div>';
-    }
-    function row(label, val) {
-      return '<div class="row"><div class="row__label">' + label + '</div><div class="row__value u-mono">' + val + '</div></div>';
-    }
+  function forget() {
+    [S.flown, S.orig].forEach(function(x) { if (x && x.image) URL.revokeObjectURL(x.image); });
+    S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
   }
 
   PB.modules.register({
@@ -11524,145 +12117,310 @@ function renderDayPairingsPanel(dk) {
     title: 'Rotation',
     icon: 'file-text',
     render: function(root) {
-      root.innerHTML = [
-        '<div class="page-header">',
-          '<h2 class="page-title">Rotation</h2>',
-          '<p class="page-subtitle">Paste CWA text or import a screenshot via on-device OCR.</p>',
-        '</div>',
-
-        '<div class="card"><div class="card__header"><h3 class="card__title">Screenshot OCR</h3></div>',
-          '<div class="card__body">',
-            '<div class="pb-drop-zone" id="rot-drop">',
-              '<div style="font-size:28px;margin-bottom:8px;">🖼</div>',
-              '<div style="font-size:13px;color:var(--text-secondary);">Tap to choose a screenshot</div>',
-              '<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">PNG, JPG, WEBP · works best with high contrast</div>',
-            '</div>',
-            '<input type="file" id="rot-input" accept="image/*" style="display:none;">',
-          '</div>',
-        '</div>',
-
-        '<div class="card"><div class="card__header"><h3 class="card__title">Paste Text</h3></div>',
-          '<div class="card__body">',
-            '<textarea id="rot-paste" class="input" style="width:100%;min-height:100px;padding:10px;font-family:var(--font-mono);font-size:12px;resize:vertical;" placeholder="Paste rotation text here…"></textarea>',
-            '<div style="margin-top:10px;display:flex;gap:8px;">',
-              '<button class="btn btn--primary btn--sm" id="rot-parse">⚡ Parse Text</button>',
-              '<button class="btn btn--ghost btn--sm" id="rot-clear">Clear</button>',
-            '</div>',
-          '</div>',
-        '</div>',
-
-        '<div id="rot-progress" class="card" style="display:none;"><div class="card__body">',
-          '<div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:6px;">' +
-            '<span id="rot-status">Initialising…</span><span id="rot-pct" style="color:var(--accent);">0%</span></div>',
-          '<div style="background:var(--bg-subtle);border-radius:4px;height:4px;overflow:hidden;"><div id="rot-bar" style="height:100%;background:var(--accent);width:0%;transition:width .2s;"></div></div>',
-        '</div></div>',
-
-        '<div id="rot-output" class="card" style="display:none;"><div class="card__header" style="justify-content:flex-start;gap:12px;">',
-          '<div class="segmented" id="rot-view-seg">',
-            '<button class="segmented__item" data-v="raw" aria-pressed="true">Raw Text</button>',
-            '<button class="segmented__item" data-v="parsed" aria-pressed="false">⚡ Parsed</button>',
-          '</div>',
-          '<button class="btn btn--ghost btn--sm" id="rot-copy" style="margin-left:auto;">Copy</button>',
-        '</div><div class="card__body" id="rot-output-body"></div></div>',
-
-        '<div id="rot-error" style="display:none;margin-top:10px;padding:10px 14px;background:var(--danger-bg);border:1px solid var(--danger);border-radius:var(--r-md);font-family:var(--font-mono);font-size:12px;color:var(--danger);"></div>'
-      ].join('');
-
-      root.querySelector('#rot-drop').onclick = function() { root.querySelector('#rot-input').click(); };
-      root.querySelector('#rot-input').onchange = function(e) { handleFile(root, e.target.files[0]); };
-      root.querySelector('#rot-parse').onclick = function() { handlePaste(root); };
-      root.querySelector('#rot-clear').onclick = function() {
-        root.querySelector('#rot-paste').value = '';
-        root.querySelector('#rot-output').style.display = 'none';
-        root.querySelector('#rot-error').style.display = 'none';
-        _lastParsed = null; _rawText = '';
-      };
-      root.querySelector('#rot-copy').onclick = function() {
-        if (!_rawText) return;
-        try { navigator.clipboard.writeText(_rawText).then(function() { toast('Copied', 'success'); }); }
-        catch(e) { /* fallback omitted */ }
-      };
-      root.querySelector('#rot-view-seg').onclick = function(e) {
-        var b = e.target.closest('.segmented__item'); if (!b) return;
-        root.querySelectorAll('#rot-view-seg .segmented__item').forEach(function(x) { x.setAttribute('aria-pressed', 'false'); });
-        b.setAttribute('aria-pressed', 'true');
-        _view = b.getAttribute('data-v');
-        renderOutput(root);
-      };
+      root.innerHTML =
+        '<div class="page-header">' +
+          '<h2 class="page-title">Rotation check</h2>' +
+          '<p class="page-subtitle">Compare a trip as flown with the original in your bid package. Everything stays on this device.</p>' +
+        '</div>' +
+        '<div id="rot-body"></div>';
+      draw(root);
     }
   });
 
-  function setProgress(root, status, pct) {
-    root.querySelector('#rot-progress').style.display = 'block';
-    root.querySelector('#rot-status').textContent = status;
-    root.querySelector('#rot-pct').textContent = pct + '%';
-    root.querySelector('#rot-bar').style.width = pct + '%';
+  function draw(root) {
+    var body = root.querySelector('#rot-body');
+    if (!body) return;
+    var html = inputCards('flown', 'The trip as flown');
+    if (S.flown) html += sideCard('flown');
+    if (S.found) html += foundCard();
+    if (S.wantOrig) html += '<div class="card" id="rot-orig-head"><div class="card__body"><b>Add the original</b>' +
+      '<div class="rot-hint">The rotation as it was before it changed, copied or as a screenshot.</div></div></div>' + inputCards('orig', 'The original');
+    if (S.wantOrig && S.orig) html += sideCard('orig');
+    if (S.picked) html += resultCards();
+    body.innerHTML = html;
+    wire(root, body);
   }
-  function showError(root, msg) {
-    root.querySelector('#rot-progress').style.display = 'none';
-    var e = root.querySelector('#rot-error'); e.style.display = 'block'; e.textContent = msg;
+  function show(root, id) {
+    var el = root.querySelector('#' + id);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  function handlePaste(root) {
-    var ta = root.querySelector('#rot-paste');
-    var text = ta.value.trim();
-    if (!text) { toast('Nothing to parse', 'warning'); return; }
-    _rawText = text;
-    _lastParsed = parseText(text);
-    _view = 'parsed';
-    root.querySelectorAll('#rot-view-seg .segmented__item').forEach(function(x) {
-      x.setAttribute('aria-pressed', x.getAttribute('data-v') === 'parsed' ? 'true' : 'false');
+  // ── Input: paste and screenshot, equal ways in ──
+  function inputCards(side, title) {
+    var id = 'rot-' + side;
+    return '<div class="rot-inputs">' +
+      '<div class="card"><div class="card__header"><h3 class="card__title">Paste text</h3></div><div class="card__body">' +
+        '<div class="rot-hint">On the crew site: hold your finger on the rotation, Select all, Copy. Then paste it here.</div>' +
+        '<textarea id="' + id + '-paste" class="input rot-paste" aria-label="' + title + ': pasted text" placeholder="' + title + '…"></textarea>' +
+        '<div class="rot-buttons"><button class="btn btn--primary" id="' + id + '-read">Read text</button>' +
+          '<button class="btn btn--ghost" id="' + id + '-clear">Clear</button></div>' +
+      '</div></div>' +
+      '<div class="card"><div class="card__header"><h3 class="card__title">Screenshot</h3></div><div class="card__body">' +
+        '<button type="button" class="pb-drop-zone rot-drop" id="' + id + '-drop">Tap to choose a screenshot' +
+          '<span class="rot-hint">Read on this device. Pasted text is more exact.</span></button>' +
+        '<input type="file" id="' + id + '-file" accept="image/*" style="display:none;">' +
+      '</div></div></div>' +
+      '<div id="' + id + '-progress" class="card" style="display:none;"><div class="card__body u-mono rot-hint"></div></div>' +
+      '<div id="' + id + '-error" class="rot-note rot-note--bad" role="alert" style="display:none;"></div>';
+  }
+
+  // ── What was read: the pilot checks it before anything is compared ──
+  function sideCard(side) {
+    var x = S[side], id = 'rot-' + side;
+    if (!x.r) {
+      return '<div class="card" id="' + id + '-card"><div class="card__header"><h3 class="card__title">' + x.choices.length + ' rotations found</h3></div><div class="card__body">' +
+        '<div class="rot-hint">Which one?</div>' +
+        x.choices.map(function(r, i) {
+          return '<button class="btn btn--secondary rot-choice" data-pick-rot="' + side + ':' + i + '">' + esc(r.number || '????') + ' · ' +
+            esc(r.start ? RC.dayName(r.start) : 'date not read') + ' · ' + r.days.length + ' days</button>';
+        }).join('') + '</div></div>';
+    }
+    var r = x.r, src = r.ocr ? 'screenshot' : 'text', legs = r.days.reduce(function(n, d) { return n + d.legs.length; }, 0);
+    var bad = r.checks.filter(function(c) { return c.state === 'bad'; }), skip = r.checks.filter(function(c) { return c.state === 'skip'; });
+    var status;
+    if (r.complete) status = '<div class="rot-note rot-note--ok">Read completely: ' + legs + ' legs, and all ' + r.checks.length + ' sums fit.</div>';
+    else {
+      var lines = r.notes.map(esc);
+      if (!r.number) lines.push('The rotation number wasn\'t read' + (r.numberRead ? ' (it looks like "' + esc(r.numberRead) + '"; it always has 4 characters)' : '') + '. Type it below.');
+      if (!r.start) lines.push('The start date isn\'t sure' + (r.dateRead.length && !r.notes.length ? ' (it looks like "' + esc(r.dateRead[0]) + '")' : '') + '. Fill it in below.');
+      bad.forEach(function(c) { lines.push(esc(c.text)); });
+      if (r.unknown.length) lines.push(r.unknown.length + (r.unknown.length > 1 ? ' lines weren\'t' : ' line wasn\'t') + ' understood: ' + r.unknown.map(function(l) { return '<span class="u-mono">' + esc(l) + '</span>'; }).join('<br>'));
+      if (skip.length) lines.push('Couldn\'t be checked: ' + skip.map(function(c) { return esc(c.text.split(':')[0]); }).join('; '));
+      status = '<div class="rot-note rot-note--warn"><b>Not read completely.</b> Compare these with the ' + src + ':<ul>' + lines.map(function(l) { return '<li>' + l + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (r.complete && r.notes.length) status += '<div class="rot-note rot-note--warn">' + r.notes.map(esc).join('<br>') + '</div>';
+    if (r.repairs.length) status += '<div class="rot-hint">Letters and digits put right: ' + esc(r.repairs.join(', ')) + '</div>';
+
+    var days = r.days.map(function(d, i) {
+      return '<div class="rot-day"><div class="rot-day__name">Day ' + (i + 1) + (d.date ? ' · ' + RC.dayName(d.date) : '') + (d.report != null ? ' · report ' + RC.hhmm(d.report) : '') + '</div>' +
+        d.legs.map(function(l) { return '<div class="rot-leg u-mono"><span>' + esc(RC.legText(l)) + '</span><span>' + RC.hm(l.blk) + '</span></div>'; }).join('') +
+        (d.layover ? '<div class="rot-hint">Layover ' + esc(d.layover.city) + ' ' + RC.hm(d.layover.rest) + '</div>' : '') + '</div>';
+    }).join('');
+    var t = r.totals.regular, extra = r.totals.trip;
+    var totals = [['Credit (TL)', t.TL], ['Block (TBL)', t.TBL], ['Deadhead (TDHD)', t.TDHD], ['TAFB', r.tafb.ex != null ? r.tafb.ex : r.tafb.cr], ['EDP', extra.EDP], ['SIT', extra.SIT], ['HOL', extra.HOL], ['CARVE', extra.CARVE]]
+      .map(function(v) { return '<div class="rot-leg"><span>' + v[0] + '</span><span class="u-mono">' + RC.hm(v[1]) + '</span></div>'; }).join('');
+
+    return '<div class="card" id="' + id + '-card"><div class="card__header"><h3 class="card__title">' + (side === 'flown' ? 'As flown' : 'The original') + ': check what was read</h3></div><div class="card__body">' +
+      status +
+      '<div class="rot-fields">' +
+        '<label>Rotation number<input class="input u-mono" id="' + id + '-number" maxlength="4" autocapitalize="characters" autocomplete="off" value="' + esc(x.number) + '"></label>' +
+        '<label>Start date<input class="input" type="date" id="' + id + '-start" value="' + esc(x.start) + '"></label>' +
+      '</div>' + days +
+      '<details class="rot-details"><summary>Totals and the ' + src + ' itself</summary>' + totals +
+        (r.outside ? '<div class="rot-hint">' + r.outside + ' other lines of the page after the rotation were left out.</div>' : '') +
+        (x.image ? '<img src="' + x.image + '" alt="The screenshot" class="rot-image">' : '') +
+        '<pre class="u-mono rot-raw">' + esc(r.text) + '</pre>' +
+        '<div class="rot-hint">Crew names and employee numbers are cut out of this text.</div>' +
+        '<button class="btn btn--ghost btn--sm" data-copy-raw="' + side + '">Copy this text</button></details>' +
+      '<div class="rot-buttons"><button class="btn btn--primary" id="' + id + '-go"' + (ready(x) ? '' : ' disabled') + '>' + (side === 'flown' ? 'Find the original' : 'Compare') + '</button></div>' +
+    '</div></div>';
+  }
+  function ready(x) { return /^[A-Z0-9]\d{3}$/.test(x.number) && /^\d{4}-\d\d-\d\d$/.test(x.start); }
+
+  // ── Where the original is ──
+  function foundCard() {
+    var f = S.found, num = S.flown.number, day = RC.dayName(S.flown.start), html;
+    var add = '<div class="rot-buttons"><button class="btn btn--' + (f.matches.length ? 'ghost' : 'primary') + '" id="rot-want-orig">' + (f.matches.length ? 'Use another original' : 'Add the original') + '</button></div>';
+    var other = f.otherDates.map(function(o) {
+      return '<li>' + esc(RC.packName(o.pack)) + ': ' + (o.dates.length ? o.dates.map(RC.dayName).join(', ') : 'no dates') + '</li>';
+    }).join('');
+    if (S.picked && S.picked.match) {
+      if (f.matches.length < 2 && f.matches[0].sameCategory) return '<div class="card" id="rot-found"><div class="card__body"><b>Original found:</b> ' + esc(RC.packName(S.picked.match.pack)) + add + '</div></div>';
+    }
+    if (f.matches.length) {
+      html = '<h3 class="card__title">' + (f.matches.length > 1 ? 'Found in ' + f.matches.length + ' packages' : 'Found, but in another category') + '</h3>' +
+        '<div class="rot-hint">' + (f.matches.length > 1 ? 'Choose the one your trip came from.' : 'Your rotation says ' + esc([S.flown.r.base, S.flown.r.equipment].filter(Boolean).join(' ')) + '. Rotations in other categories can have the same number.') + '</div>' +
+        f.matches.map(function(m, i) {
+          var first = m.trip.tripDays[0] && m.trip.tripDays[0].legs[0];
+          return '<button class="btn btn--secondary rot-choice" aria-pressed="' + !!(S.picked && S.picked.match === m) + '" data-match="' + i + '">' + esc(RC.packName(m.pack)) + ' · ' + m.trip.tripDays.length + ' duty days' +
+            (first ? ' · ' + esc(first.depCity + '–' + first.arrCity) : '') + (m.sameCategory ? '' : ' · other category') + '</button>';
+        }).join('');
+    } else if (f.otherDates.length) {
+      html = '<h3 class="card__title">' + esc(num) + ' doesn\'t start on ' + esc(day) + '</h3>' +
+        '<div class="rot-hint">It is in your bid packages, with these start dates. Correct the date above, or add the original.</div><ul>' + other + '</ul>';
+    } else {
+      html = '<h3 class="card__title">Not in your bid packages</h3>' +
+        (num.charAt(0) === '0' ? '<p>Numbers starting with 0 usually aren\'t in the bid package.</p>'
+          : '<div class="rot-hint">This happens often, on reserve most of all. It can be a trip added later, open time, another base or aircraft, or one that was changed before the month began.</div>') +
+        (f.failed ? '<div class="rot-hint">Earlier packages couldn\'t be opened on this device.</div>' : '') +
+        '<div class="rot-hint">Searched: ' + (f.searched.length ? f.searched.map(function(p) { return esc(RC.packName(p)); }).join(', ') : 'no package on this device yet') + '</div>';
+    }
+    return '<div class="card" id="rot-found"><div class="card__body">' + html + add + '</div></div>';
+  }
+
+  // ── What changed ──
+  function resultCards() {
+    var plan = S.picked.plan, flown = S.picked.flown, res = S.picked.res, shot = flown.from === 'screenshot';
+    var gone = shot ? 'not on the screenshot' : 'not in the text', none = plan.from === 'package' ? 'not in the package' : 'not in the original';
+    var val = function(v, f, no) { return v == null ? '<span class="rot-none">' + no + '</span>' : f(v); };
+    var row = function(label, p, f, differs) {
+      return '<tr' + (differs ? ' class="rot-diff"' : '') + '><th scope="row">' + label + '</th><td>' + p + '</td><td>' + f + '</td></tr>';
+    };
+    var head = '<div class="card" id="rot-result"><div class="card__body">' +
+      (res.revised ? '<div class="rot-note rot-note--info">Crew tracking revised this rotation, usually a reroute. Compare with the original.</div>' : '') +
+      '<div class="rot-headline">' + esc(res.headline) + '</div>' +
+      '<div class="rot-hint">Rotation ' + esc(flown.number) + ' · ' + esc(RC.dayName(flown.start)) + ' · original: ' + esc(S.picked.name) + '</div>' +
+      (S.picked.warn ? '<div class="rot-note rot-note--warn">' + esc(S.picked.warn) + '</div>' : '') +
+      (res.readOk ? '' : '<div class="rot-note rot-note--warn">Not everything was read or checked. A difference here can be a reading error: look at the list above.</div>') +
+      (res.missing.length && res.same ? '<div class="rot-hint">Couldn\'t be compared: ' + esc(res.missing.join(', ')) + '</div>' : '') +
+      list('Different legs', res.different, function(l) {
+        return l.kind === 'added' ? 'Added: ' + RC.legText(l.f) : l.kind === 'removed' ? 'Removed: ' + RC.legText(l.p) : 'Changed (' + l.what.join(', ') + '): ' + RC.legText(l.p) + ' → ' + RC.legText(l.f);
+      }) +
+      list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); }) +
+      '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. The scheduled block is known only when the leg has minutes under (M/U).</div>' +
+      '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
+
+    var days = res.days.map(function(d) {
+      var tags = { same: 'same', moved: 'time only', changed: 'changed', added: 'added', removed: 'removed' };
+      var legs = d.legs.map(function(l) {
+        var side = function(name, x) { return x ? '<div class="rot-side"><span class="rot-side__name">' + name + '</span><span class="u-mono">' + esc(RC.legText(x)) + '<br><span class="rot-hint">' + esc(RC.blockText(x)) + '</span></span></div>' : ''; };
+        return '<div class="rot-pair"><span class="rot-tag rot-tag--' + l.kind + '">' + tags[l.kind] + (l.kind === 'changed' ? ': ' + esc(l.what.join(', ')) : '') + '</span>' + side('Planned', l.p) + side('Flown', l.f) + '</div>';
+      }).join('');
+      var facts = '';
+      var lay = function(x) { return x ? (x.layover ? esc(x.layover.city) + ' ' + RC.hm(x.layover.rest) : 'none') : '—'; };
+      if (d.plan && d.flown) facts += row('Report', val(d.report.p, RC.hhmm, none), val(d.report.f, RC.hhmm, gone), d.report.diff);
+      if ((d.plan && d.plan.layover) || (d.flown && d.flown.layover)) facts += row('Layover', lay(d.plan), lay(d.flown), d.layoverChanged);
+      return '<div class="card"><div class="card__header"><h3 class="card__title">Day ' + d.n + ' · ' + esc(RC.dayName(d.date)) + '</h3>' +
+        (!d.plan ? '<span class="rot-tag rot-tag--added">extra day</span>' : !d.flown ? '<span class="rot-tag rot-tag--removed">not in the flown trip</span>' : '') + '</div><div class="card__body">' +
+        legs + (facts ? table(facts) : '') + '</div></div>';
+    }).join('');
+
+    var end = function(e) { return e ? RC.hhmm(e.at) + ' ' + esc(e.apt) : '—'; };
+    var totals = row('Release', end(res.release.p), end(res.release.f), res.release.diff), zero = [];
+    res.totals.forEach(function(t) {
+      if (t.p === 0 && t.f === 0) { zero.push(t.label); return; }
+      totals += row(esc(t.label), val(t.p, RC.hm, none), val(t.f, RC.hm, gone), t.diff);
     });
-    root.querySelector('#rot-output').style.display = 'block';
-    root.querySelector('#rot-error').style.display = 'none';
-    renderOutput(root);
+    return head + days + '<div class="card"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
+      '<div class="rot-hint">' + (zero.length ? 'Zero on both sides: ' + esc(zero.join(', ')) + '. ' : '') +
+      'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side.</div></div></div>';
+
+    function table(rows) { return '<table class="rot-table"><thead><tr><td></td><th scope="col">Planned</th><th scope="col">Flown</th></tr></thead><tbody>' + rows + '</tbody></table>'; }
+    function list(title, items, text) {
+      return items.length ? '<div class="rot-list"><b>' + title + '</b><ul>' + items.map(function(x) { return '<li>Day ' + x.day + ': ' + esc(text(x.leg)) + '</li>'; }).join('') + '</ul></div>' : '';
+    }
   }
 
-  function handleFile(root, file) {
+  // ── Actions ──
+  function wire(root, body) {
+    ['flown', 'orig'].forEach(function(side) {
+      var q = function(s) { return body.querySelector('#rot-' + side + s); };
+      if (!q('-paste')) return;
+      q('-paste').value = (S.paste && S.paste[side]) || '';
+      q('-paste').oninput = function() { S.paste = S.paste || {}; S.paste[side] = this.value; };
+      q('-read').onclick = function() {
+        var text = q('-paste').value;
+        if (!text.trim()) { toast('Nothing to read yet', 'warning'); return; }
+        take(root, side, text, false, null);
+      };
+      q('-clear').onclick = function() { _job++; if (side === 'flown') forget(); else { S.orig = null; S.picked = null; if (S.paste) S.paste.orig = ''; } draw(root); };
+      q('-drop').onclick = function() { q('-file').click(); };
+      q('-file').onchange = function(e) { readImage(root, side, e.target.files[0]); };
+      if (!q('-number')) return;
+      q('-number').oninput = function() { S[side].number = this.value.trim().toUpperCase(); edited(); };
+      q('-start').onchange = function() { S[side].start = this.value; if (this.value) RC.setStart(S[side].r, this.value); edited(); draw(root); };
+      q('-go').onclick = function() { S[side].r.number = S[side].number; RC.setStart(S[side].r, S[side].start); if (side === 'flown') search(root); else compareWith(root, null); };
+      function edited() {                                          // an answer for the old number or date is void
+        _job++;
+        S.picked = null;
+        if (side === 'flown') { S.found = null; S.wantOrig = false; S.orig = null; }
+        q('-go').disabled = !ready(S[side]);
+        ['rot-found', 'rot-result'].forEach(function(id) { var el = body.querySelector('#' + id); if (el && (side === 'flown' || id === 'rot-result')) el.style.display = 'none'; });
+      }
+    });
+    body.onclick = function(e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var d = b.dataset;
+      if (d.pickRot) { var a = d.pickRot.split(':'); pickRotation(S[a[0]], +a[1]); draw(root); show(root, 'rot-' + a[0] + '-card'); }
+      else if (d.match) compareWith(root, S.found.matches[+d.match]);
+      else if (d.copyRaw) copy(S[d.copyRaw].r.text);
+      else if (b.id === 'rot-want-orig') { S.wantOrig = true; S.picked = null; draw(root); show(root, 'rot-orig-head'); }
+      else if (b.id === 'rot-copy') copy(RC.asText(S.picked.res, S.picked.plan, S.picked.flown, S.picked.name));
+    };
+  }
+  function pickRotation(x, i) { x.r = x.choices[i]; x.number = x.r.number || ''; x.start = x.r.start || ''; }
+
+  function take(root, side, text, ocr, image) {
+    _job++;
+    var got = RC.read(text, { ocr: ocr });
+    if (got.error) { showError(root, side, got.error); return; }
+    if (S[side] && S[side].image) URL.revokeObjectURL(S[side].image);
+    S[side] = { image: image, choices: got.rotations, r: null, number: '', start: '' };
+    if (got.rotations.length === 1) pickRotation(S[side], 0);
+    S.picked = null;
+    if (side === 'flown') { S.found = null; S.wantOrig = false; S.orig = null; }
+    draw(root);
+    show(root, 'rot-' + side + '-card');
+  }
+
+  function search(root) {
+    var job = ++_job, x = S.flown;
+    PB.pairings.allPackages().then(function(all) {
+      if (job !== _job) return;
+      S.found = RC.find(x.number, x.start, all.packages, x.r);
+      S.found.failed = all.failed;
+      S.orig = null; S.picked = null;
+      // straight to adding the original: numbers starting with 0 usually have none in the package
+      S.wantOrig = !S.found.matches.length && !S.found.otherDates.length && x.number.charAt(0) === '0';
+      if (S.found.matches.length === 1 && S.found.matches[0].sameCategory) { compareWith(root, S.found.matches[0]); return; }
+      draw(root);
+      show(root, 'rot-found');
+    });
+  }
+
+  function compareWith(root, match) {
+    var flown = RC.fromText(S.flown.r), plan = match ? RC.fromPackage(match.trip, S.flown.start) : RC.fromText(S.orig.r);
+    var warn = null;
+    if (!match && (plan.number !== flown.number || plan.start !== flown.start)) warn = 'The original you added is rotation ' + plan.number + ' starting ' + RC.dayName(plan.start) + ', not the same number and date.';
+    S.picked = { match: match, plan: plan, flown: flown, res: RC.compare(plan, flown), warn: warn, name: match ? RC.packName(match.pack) : 'added by you' };
+    if (match) { S.wantOrig = false; S.orig = null; }
+    draw(root);
+    show(root, 'rot-result');
+  }
+
+  function copy(text) {
+    var done = function() { toast('Copied', 'success'); };
+    var old = function() {
+      var t = document.createElement('textarea');
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* reported below */ }
+      t.remove();
+      if (ok) done(); else toast('Copying isn\'t allowed here', 'warning');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  }
+  function showError(root, side, msg) {
+    var p = root.querySelector('#rot-' + side + '-progress'), e = root.querySelector('#rot-' + side + '-error');
+    if (p) p.style.display = 'none';
+    if (e) { e.style.display = 'block'; e.textContent = msg; }
+  }
+
+  function readImage(root, side, file) {
     if (!file) return;
-    root.querySelector('#rot-output').style.display = 'none';
-    root.querySelector('#rot-error').style.display = 'none';
-    _imgUrl = URL.createObjectURL(file);
-    setProgress(root, 'Loading OCR engine…', 0);
+    var job = ++_job;
+    var say = function(text) {
+      var p = root.querySelector('#rot-' + side + '-progress');
+      if (p && job === _job) { p.style.display = 'block'; p.firstChild.textContent = text; }
+    };
+    root.querySelector('#rot-' + side + '-error').style.display = 'none';
+    say('Loading the text reader…');
     loadTesseract().then(function() {
-      setProgress(root, 'Recognising text…', 0);
       var base = new URL('./vendor/tesseract/', window.location.href).href;
       return Tesseract.recognize(file, 'eng', {
         workerPath: base + 'worker.min.js',
         corePath: base + 'tesseract-core.wasm.js',
         langPath: base.replace(/\/$/, ''),
-        logger: function(m) {
-          if (m.status === 'recognizing text') {
-            setProgress(root, 'Recognising text…', Math.round((m.progress || 0) * 100));
-          } else if (m.status) {
-            setProgress(root, 'OCR: ' + String(m.status).replace(/_/g, ' ') + '…', 0);
-          }
-        }
+        logger: function(m) { if (m.status === 'recognizing text') say('Reading the screenshot… ' + Math.round((m.progress || 0) * 100) + '%'); }
       });
     }).then(function(result) {
-      var text = (result.data.text || '').trim();
-      root.querySelector('#rot-progress').style.display = 'none';
-      _rawText = text;
-      _lastParsed = text ? parseText(text) : null;
-      _view = 'raw';
-      root.querySelectorAll('#rot-view-seg .segmented__item').forEach(function(x) {
-        x.setAttribute('aria-pressed', x.getAttribute('data-v') === 'raw' ? 'true' : 'false');
-      });
-      root.querySelector('#rot-output').style.display = 'block';
-      renderOutput(root);
+      if (job !== _job) return;
+      take(root, side, result.data.text || '', true, URL.createObjectURL(file));
     }).catch(function(e) {
-      showError(root, 'OCR failed: ' + (e.message || String(e)));
+      if (job === _job) showError(root, side, 'The screenshot couldn\'t be read: ' + (e.message || String(e)));
     });
-  }
-
-  function renderOutput(root) {
-    var body = root.querySelector('#rot-output-body');
-    if (_view === 'raw') {
-      var imgHtml = _imgUrl ? '<img src="' + _imgUrl + '" style="max-width:100%;border-radius:var(--r-md);margin-bottom:10px;border:1px solid var(--border-subtle);">' : '';
-      body.innerHTML = imgHtml + '<pre class="u-mono" style="white-space:pre-wrap;font-size:11px;color:var(--text-secondary);max-height:55vh;overflow:auto;margin:0;">' + PB.escapeHtml(_rawText || '(no text)') + '</pre>';
-    } else {
-      body.innerHTML = _lastParsed ? renderParsed(_lastParsed) : '<div class="pb-empty"><div class="pb-empty__title">Nothing parsed yet</div></div>';
-    }
   }
 })();
 // ============================================================
@@ -16042,6 +16800,10 @@ function renderDayPairingsPanel(dk) {
         <input type="checkbox" id="rst-pairings" style="width:16px;height:16px;accent-color:var(--amber);"> Pairings &amp; bid package data
       </label>
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;">
+        <input type="checkbox" id="rst-kept" style="width:16px;height:16px;flex-shrink:0;accent-color:var(--amber);">
+        <span>Trips kept for the Rotation check<br><span style="font-size:12px;color:var(--text-tertiary);">This package and up to 3 earlier bid periods. They stay when you clear only the pairings.</span></span>
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;">
         <input type="checkbox" id="rst-favorites" style="width:16px;height:16px;accent-color:var(--amber);"> Favorites
       </label>
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;">
@@ -16414,6 +17176,27 @@ function dbClear(store) {
       req.onerror   = function(e) { reject(e.target.error); };
     });
   });
+}
+
+// Before an import replaces the package in pairboard_db: its trips go to the Rotation check's own storage, with the
+// values saved with it (not this script's appState, which already holds the new package). Never fails the import.
+async function keepOldPackage() {
+  try {
+    const database = await _openImportDB();
+    const get = (store, key) => new Promise((resolve, reject) => {
+      const s = database.transaction(store, 'readonly').objectStore(store), req = key ? s.get(key) : s.getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror   = () => reject(req.error);
+    });
+    const saved = {};
+    for (const key of ['bidMonth', 'bidPeriodStart', 'bidPeriodEnd', 'baseCityCode', 'aircraftCode']) {
+      const row = await get(STORE_META, key);
+      saved[key] = row ? row.value : null;
+    }
+    return await PB.keptPackages.keep(PB.pairings.packageMeta(saved), await get(STORE_PAIRINGS));
+  } catch (e) {
+    return { ok: false, reason: String((e && e.message) || e) };
+  }
 }
 
 // ── Local appState (mirrors v0.9 shape exactly for processPDF) ─
@@ -17848,10 +18631,24 @@ async function processPDF(file) {
 
     setProgress(90, 'Saving to database…');
 
+    // The old package's trips stay available for the Rotation check
+    const kept = await keepOldPackage();
+    if (!kept.ok) log('The previous package could not be kept for the Rotation check (' + kept.reason + ')', 'var(--text-muted)');
+
     // Save pairings
-    await dbClear(STORE_PAIRINGS);
-    for (const p of parsed.pairings) {
-      await dbPut(STORE_PAIRINGS, p);
+    const savePairings = async () => {
+      await dbClear(STORE_PAIRINGS);
+      for (const p of parsed.pairings) {
+        await dbPut(STORE_PAIRINGS, p);
+      }
+    };
+    try { await savePairings(); }
+    catch (err) {
+      if (!err || err.name !== 'QuotaExceededError') throw err;
+      // No room: the new package goes before the kept ones
+      await PB.keptPackages.clear();
+      log('Storage is full: earlier packages kept for the Rotation check were deleted', 'var(--amber)');
+      await savePairings();
     }
     // Save all meta
     await dbPut(STORE_META, { key: 'pdfName',        value: file.name });
@@ -18016,6 +18813,7 @@ function _postImportSync() {
           PB.pairings.state.avoided   = new Set();
         }
       }
+      var keptGone = sel.kept ? await PB.keptPackages.clear() : null;
       if (sel.far117) {
         ['pb.far117.state','pb.far117.tab','pb.rest168.state'].forEach(function(k) {
           try { localStorage.removeItem(k); } catch(e2) {}
@@ -18037,7 +18835,8 @@ function _postImportSync() {
         }
       }
 
-      var cleared = [sel.pairings && 'Pairings', sel.favorites && 'Favorites', sel.far117 && 'FAR 117']
+      if (keptGone && !keptGone.ok) throw new Error('the kept trips could not be deleted');
+      var cleared = [sel.pairings && 'Pairings', keptGone && 'Kept trips', sel.favorites && 'Favorites', sel.far117 && 'FAR 117']
         .filter(Boolean).join(', ');
       var suffix = dbOk ? '' : ' (memory only — DB unavailable)';
       if (window.toast) toast('Cleared: ' + cleared + suffix, dbOk ? 'success' : 'warn');
@@ -18059,7 +18858,10 @@ function _postImportSync() {
     // Pairings already cleared during import — hide that option
     pLabel.style.display = opts.postImport ? 'none' : '';
 
-    ['rst-pairings','rst-favorites','rst-far117'].forEach(function(id) {
+    // After an import only the period before is "old data", and that is what the Rotation check needs
+    document.getElementById('rst-kept').closest('label').style.display = opts.postImport ? 'none' : 'flex';
+
+    ['rst-pairings','rst-kept','rst-favorites','rst-far117'].forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.checked = false;
     });
@@ -18078,11 +18880,12 @@ function _postImportSync() {
     btn.addEventListener('click', function() {
       var sel = {
         pairings:  document.getElementById('rst-pairings').checked,
+        kept:      document.getElementById('rst-kept').checked,
         favorites: document.getElementById('rst-favorites').checked,
         far117:    document.getElementById('rst-far117').checked
       };
       close();
-      if (sel.pairings || sel.favorites || sel.far117)
+      if (sel.pairings || sel.kept || sel.favorites || sel.far117)
         executeReset(sel).then(function() { if (_cb) _cb(); });
     });
   });
