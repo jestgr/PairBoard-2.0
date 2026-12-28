@@ -16,14 +16,19 @@ warnings come first. At every screenshot button the app says if screenshot readi
 6. Browser 360 / 390 / 430, light and dark; DEC package; old state and kept package; version, CHANGELOG, DECISIONS
 
 ## Done when
-- [ ] Tests for A-D and F (first failing), all existing tests, npm run check
-- [ ] The DEC package's departures read as before
-- [ ] Browser: three widths, light and dark, day 5 of a long trip opened with the map in view
-- [ ] An old saved state and a kept package survive the update
-- [ ] CHANGELOG with rollback, DECISIONS, version and CACHE_VERSION
+- [x] Tests for A-D and F (first failing), all existing tests, npm run check
+- [x] The DEC package's departures read as before
+- [x] Browser: three widths, light and dark, day 5 of a long trip opened with the map in view
+- [x] An old saved state and a kept package survive the update
+- [x] CHANGELOG with rollback, DECISIONS, version and CACHE_VERSION
 
 ## Progress
 - [x] `main` holds v2.0.27; brief, drawings, reader, page and offline code read
+- [x] Reader, map data, view, page, screenshot reading; 44 new tests (7 of the first 8 failed first), 257 pass, npm run check 38
+- [x] DEC package: 399 departures read completely, found, same legs, drawn (the earlier check counted 337; this one uses the parsed package file)
+- [x] Browser: 360 / 390 / 430 light and dark, day 5 with the map in view, keyboard, contrast, Pacific, 6 legs, 7 days
+- [x] Browser: v2.0.27 → v2.0.28 with a kept package and a saved duty: all stored data identical; failed and good download; offline OCR
+- [ ] Jeff tests, merges, pushes
 
 ## Open questions
 None that block.
