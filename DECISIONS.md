@@ -202,7 +202,7 @@
 - **Planned report of later days = release + rest** (the package prints none). Fits the printed duty times of the DEC package.
 - **Credit: the text's REGULAR TL next to the package's TOTAL CREDIT TL**, not TOTAL PAY (that one includes EDP, SIT, HOL).
 - **Another base or aircraft than the text says is never taken by itself**, also when it is the only match. CA and FO copies of one trip count once.
-- **Time zones: a few airports are added or corrected inside the Rotation check only** (`SAME_ZONE`). FAR 117 reads the same table and
+- **Time zones: a few airports are added or corrected inside the Rotation check only** (`SAME_ZONE`; replaced in v2.0.27, see follow-up F and G). FAR 117 reads the same table and
   isn't in this brief; its table has Pensacola, Valparaiso, Halifax and Bermuda in a wrong zone and lacks others. Reported.
 - **The flown rotation is not saved.** Not asked for in part 1.
 
@@ -237,3 +237,12 @@
 - **An empty base city is said too** (the phone's time is used, as before).
 - **30 in 168 has no airport: it uses the phone's clock.** Not changed.
 - **CACHE_VERSION v2.0.26**: 24 and 25 are used on the rotation check branch and in its preview.
+
+## 2026-12-28 — Rotation check, follow-up F and G (task/brief-pairboard-rotation-check) (opus)
+- **"TIME FOR ROTS COMPLETED: …" is taken out before anything is read**, wherever it stands, also wrapped over two lines or with typical
+  screenshot mistakes. It tells a colleague's experience, so it isn't counted or shown as "not understood" either. Alt: accept it like
+  ROT GUAR — then it would be in the text that is shown and copied.
+- **One airport list for the whole app** (`AIRPORT_TZ`, from v2.0.26); `SAME_ZONE` is gone.
+- **The Rotation check still takes each day's offset at noon.** Only a leg flown in the night the clocks change, before the change, can be
+  an hour off; its block check then fails and the page doesn't say "Read completely" (never a wrong "No changes"). Not in this brief.
+- **Seen on one real trip, not built on** (Office Manager): TAFB CR = the package's TAFB, TAFB EX follows the flown times.

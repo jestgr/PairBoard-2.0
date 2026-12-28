@@ -33,10 +33,16 @@ bid packages on the device and shows what changed. Facts only: no pay, no contra
 - [x] Android scratch copy: contract check names 4 facts to update at the next sync (Rotation page ids, computeOccurrences(p, inPeriod))
 - [x] Section E of the brief: fixtures of the whole page first (all 10 forms failed), then the fix; npm run check 38, npm test 181 pass;
       browser: both fixtures pasted and by real OCR "Read completely", EDP and SIT there, revised hint on top; DEC package again 337 of 337
+- [x] Section G: `main` 7b705b2 (v2.0.26) merged in (8203f10), `SAME_ZONE` gone, v2.0.27; all 212 tests of both pass
+- [x] Section F (a734504): "TIME FOR ROTS COMPLETED" after both crew lines in the POS-AB fixture and after the one-seat crew line; 11 tests failed
+      first, then npm run check 38, npm test 213 pass
+- [x] Browser, coming from v2.0.26: DEC package kept without an import, pairings data the same, 337 of 337 departures complete, found and
+      "No changes"; both fixtures pasted and by real OCR at 390 px (light / dark) "Read completely", the line not in the text
 - [ ] Jeff tests, merges, pushes
 
 ## Open questions
-None that block. Unproven, not built on: TAFB EX = report to last block-in + 30 min; TAFB CR counts to the scheduled arrival;
+None that block. Unproven, not built on: TAFB EX = report to last block-in + 30 min; TAFB CR counts to the scheduled arrival (on one
+real trip CR was exactly the package's TAFB);
 "*" before an airport; which of REGULAR / RESERVE applies to a pilot.
 
 # TASK: right airport time zones in FAR 117 (task/brief-pairboard-far117-timezones) — done, live in v2.0.26
