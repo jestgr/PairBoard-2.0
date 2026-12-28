@@ -1,4 +1,35 @@
-# TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — CURRENT
+# TASK: Rotation check, as planned vs as flown, part 1 (task/brief-pairboard-rotation-check) — CURRENT
+
+Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-check.md. From `main` 05996d1.
+No push, no merge until Jeff has tested. Jeff is flying: careful option, write it down, go on.
+
+## Goal
+Rotation page: paste text or give a screenshot of a flown trip; PairBoard finds the original (rotation number + start date) in the
+bid packages on the device and shows what changed. Facts only: no pay, no contract terms, nothing leaves the device.
+
+## Plan
+1. Reader: a new flown-rotation reader (header anywhere, spaces, dates, OCR repair, self-check), tests first
+2. Kept packages: separate database, copy at start and before an import, 3 earlier periods, Reset tick box
+3. Find + compare (pure functions), tests
+4. The page: paste first, check step, choose, result, copy; 390 px, light and dark
+5. Browser: real import, real OCR on a made-up screenshot, old data, failing storage; CACHE_VERSION, CHANGELOG, DECISIONS
+
+## Done when
+- [ ] Every pasted version in the brief's table gives the clean result (one line: refused)
+- [ ] Kept packages: kept, max 3, same period again, two categories, storage failing, old data without the archive
+- [ ] DEC–JAN and month-end trips, wrong date, no match, two matches
+- [ ] Added / removed / changed / deadhead legs, a day more or less, missing values
+- [ ] OCR text with typical errors (DECO1, B0S), block check failing on a wrong digit, cropped and uncropped
+- [ ] npm run check + npm test; browser at 390 px, light + dark, screenshots
+- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+
+## Progress
+- [x] Brief, page, import, dates code read
+
+## Open questions
+None yet.
+
+# TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — done, live in v2.0.23
 
 Brief (Jeff agreed 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-checkout-filter.md. From `main` 8575e72.
 No push, no merge until Jeff has tested.
