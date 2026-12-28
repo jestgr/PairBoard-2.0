@@ -1177,7 +1177,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-drop { width:100%; min-height:96px; font:inherit; font-size:14px; color:var(--text-primary); }
 .rot-drop .rot-hint { display:block; margin-top:4px; }
 .rot-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--s-4); }
-.rot-buttons .btn, .rot-choice { min-height:44px; }
+.rot-buttons .btn, .rot-choice, .rot-details .btn { min-height:44px; }
 .rot-choice { display:flex; width:100%; height:auto; margin-top:8px; padding:10px 14px; justify-content:flex-start; white-space:normal; text-align:left; }
 .rot-choice[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--accent); }
 .rot-note { margin:0 0 var(--s-3); padding:10px 12px; border-radius:var(--r-md); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
@@ -1193,7 +1193,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-day__name { font-size:13px; font-weight:600; margin-bottom:4px; }
 .rot-leg { display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.7; }
 .rot-details { margin-top:var(--s-3); border-top:1px solid var(--border-subtle); }
-.rot-details summary { padding:12px 0; font-size:13px; cursor:pointer; }
+.rot-details summary { padding:13px 0; font-size:13px; cursor:pointer; }
 .rot-raw { white-space:pre; overflow-x:auto; font-size:11px; color:var(--text-secondary); margin:10px 0; }
 .rot-image { max-width:100%; margin-top:10px; border:1px solid var(--border-subtle); border-radius:var(--r-md); }
 .rot-line { margin-bottom:var(--s-3); line-height:1.35; font-size:13px; }
@@ -1224,7 +1224,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rv-sums { display:flex; gap:16px; text-align:right; font-size:12px; font-weight:400; }
 .rv-sums b { display:block; font-size:18px; line-height:1.1; color:#fff; }
 .rv-warn { padding:10px 20px; background:var(--rv-amber-bg); color:var(--rv-amber); }
-.rv-map { position:sticky; top:0; z-index:5; overflow:hidden; background:#0B2545; }
+.rv-map { position:sticky; top:calc(-1 * var(--s-6)); /* up to the edge: the page's own padding */ z-index:5; overflow:hidden; background:#0B2545; }
 .rv-map svg { display:block; width:100%; height:226px; overflow:visible; }
 .rv-world { fill:#102E54; stroke:#0B2545; stroke-width:.6; }
 .rv-states { fill:#143560; stroke:#0B2545; stroke-width:1; }
@@ -1304,7 +1304,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rv-list i { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:2px; }
 .rv-list--more { font-size:12px; }
 .rv-c0 { background:var(--rv-c0); } .rv-c1 { background:var(--rv-c1); } .rv-c2 { background:var(--rv-c2); } .rv-c3 { background:var(--rv-c3); } .rv-c4 { background:var(--rv-c4); } .rv-c5 { background:var(--rv-c5); }
-@media (max-width:840px) { .rv { margin-left:calc(-1 * var(--s-4)); margin-right:calc(-1 * var(--s-4)); } .rv-head { border-radius:0; } .rv-days { padding-left:16px; padding-right:16px; } }
+@media (max-width:840px) { .rv-map { top:calc(-1 * var(--s-4)); } .rv { margin-left:calc(-1 * var(--s-4)); margin-right:calc(-1 * var(--s-4)); } .rv-head { border-radius:0; } .rv-days { padding-left:16px; padding-right:16px; } }
 @media (max-height:520px) { .rv-map { position:static; } }
 @media (prefers-reduced-motion:reduce) { .rv-line { transition:none; } }
 
@@ -12762,7 +12762,7 @@ PB.rotationView = (function() {
   function html(v) {
     return '<section class="rv" aria-label="Trip ' + esc(v.number || '') + '"><div class="rv-head"><div><h3>' + esc(v.number || 'No number') + '</h3><div>' + esc([v.dates, v.sub].filter(Boolean).join(' · ')) + '</div></div>' +
         '<div class="rv-sums">' + [['Credit', v.credit], ['Block', v.block]].map(function(x) { return x[1] == null ? '' : '<div><b>' + hm(x[1]) + '</b>' + x[0] + '</div>'; }).join('') + '</div></div>' +
-      (v.complete ? '' : '<div class="rv-warn" role="note"><b>Not read completely.</b> ' + (v.toCheck.length ? 'Marked “check”: day ' + and(v.toCheck) + '. ' : '') + 'The reasons are above.</div>') +
+      (v.complete ? '' : '<div class="rv-warn" role="note"><b>Not read completely.</b> ' + (v.toCheck.length ? 'Marked “check”: day' + (v.toCheck.length > 1 ? 's ' : ' ') + and(v.toCheck) + '. ' : '') + 'The reasons are above.</div>') +
       mapHtml(v.map) + '<div class="rv-days">' + v.days.map(function(d) { return dayHtml(d, v); }).join('') + creditHtml(v) + '</div></section>';
   }
 

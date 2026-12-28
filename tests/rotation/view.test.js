@@ -191,7 +191,7 @@ test('map: names don\'t cover each other, also with one airport three times', ()
 });
 
 test('map: over the Pacific no line runs across the whole map', () => {
-  const m = view({ start: '2027-02-08', days: [{ report: '0900', limits: null, legs: ['1 SEA 1100 HND 10.40'] }, { off: 2, report: '1500', limits: null, legs: ['2 HND 1700 HNL 7.10'] }] }).map;
+  const m = view({ start: '2027-02-08', days: [{ report: '0900', limits: null, legs: ['1 SEA 1100 HND 10.40'], off: 2 }, { report: '1500', limits: null, legs: ['2 HND 1700 HNL 7.10'] }] }).map;
   const x = Object.fromEntries(m.dots.map((d) => [d.code, d.x]));
   assert.ok(x.HND < x.HNL && x.HNL < x.SEA, 'Japan left, Hawaii between, Seattle right');
   assert.strictEqual(m.lines.length, 2);
