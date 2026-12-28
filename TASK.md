@@ -31,6 +31,8 @@ bid packages on the device and shows what changed. Facts only: no pay, no contra
 - [x] Browser: package loaded by v2.0.23 is kept at the first start without an import, the rest of the app's data identical; import over NOV
       keeps NOV; storage refused and storage full: import works; Reset; OCR of 3 made-up screenshots; 390 px light + dark
 - [x] Android scratch copy: contract check names 4 facts to update at the next sync (Rotation page ids, computeOccurrences(p, inPeriod))
+- [x] Section E of the brief: fixtures of the whole page first (all 10 forms failed), then the fix; npm run check 38, npm test 181 pass;
+      browser: both fixtures pasted and by real OCR "Read completely", EDP and SIT there, revised hint on top; DEC package again 337 of 337
 - [ ] Jeff tests, merges, pushes
 
 ## Open questions

@@ -205,3 +205,12 @@
 - **Time zones: a few airports are added or corrected inside the Rotation check only** (`SAME_ZONE`). FAR 117 reads the same table and
   isn't in this brief; its table has Pensacola, Valparaiso, Halifax and Bermuda in a wrong zone and lacks others. Reported.
 - **The flown rotation is not saved.** Not asked for in part 1.
+
+## 2026-12-28 — Rotation check, follow-up E (task/brief-pairboard-rotation-check) (opus)
+- **Only a PILOT … ROTATION line, or a number in front of the line's only POS, starts a rotation.** The number line alone still counts,
+  for a screenshot with its first line cut off.
+- **TBMU = minutes under of the legs WITHOUT deadheads, TDMU = the deadheads'** (Office Manager, both real trips). Replaces the brief's first text.
+- **ROT GUAR and NR are accepted without a meaning**, not shown as a fact.
+- **From MISCELLANEOUS on, everything is left out and only counted** (hotels, phone numbers); a legs or totals line would switch reading on again.
+  Its inner layout in the test fixture is made up: the brief only names its parts.
+- **BLK + M/U = scheduled block is proven** (4 of 4 legs against the package). The page now says so, and that a leg without M/U wasn't under schedule.
