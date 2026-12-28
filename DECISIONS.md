@@ -178,3 +178,30 @@
 - **The dashboard calls the same function** instead of its own copy. The trip card keeps its own sum: it was right already.
 - **"After 20:00" no longer takes a release at 00:15**, as in PBS. "Late, night included" is what Commutable is for.
 - **Jeff (25 Dec): a commutable check-out limit after midnight ("released by 01:00") stays refused in the form, until a pilot asks.**
+
+## 2026-12-28 — Rotation check, part 1 (task/brief-pairboard-rotation-check) (opus)
+- **Kept packages live in their own database, `pairboard_kept`.** A higher version of `pairboard_db` would lock out an old open tab.
+  Every call has a time limit and answers ok / not ok, so an import never waits for it or fails with it.
+- **The loaded package plus 3 EARLIER periods are kept** (4 in all): with 3 in all, the third month back would be gone while checking.
+  Newest periods win, not the latest import. Key: the period's own month + base + aircraft + seat.
+- **Kept at every start and again just before an import**, from the values saved in `pairboard_db`. A package without printed dates gets
+  the bid month's usual period in the year nearest to today; once kept, that never changes.
+- **Clearing only "Pairings" leaves the kept trips**; the Reset window says so. The box isn't offered in the prompt after an import: a pilot
+  who ticks everything there every month would lose the originals.
+- **Storage full during an import: kept trips are deleted and the import tries once more.** The new package matters more.
+- **`read` replaces `parseText`**: one reader for paste and screenshot, everything in whole minutes. O/0 repairs only for screenshots.
+- **Missing line ends are refused**, not guessed: days and M/U could not be told apart.
+- **M/U or TURN alone: TURN is the one that equals the gap to the next leg.** Works without columns.
+- **Extra self-checks: out to in = block, turn = gap.** Tested on the DEC package: right on every leg whose time zone is known.
+- **Flight numbers, layover rest, credit and extras can't be proven by sums.** Real OCR read 1903 as 1963 with all sums right. So a
+  flight number or airport one character apart, from a screenshot nobody corrected, is "to check", never "changed", and rules out
+  "No changes". Alt: call it changed — a pilot could report a reroute that never was.
+- **"No changes" needs a complete reading and every value on both sides.** Otherwise "No changes in what could be compared".
+- **Release = last landing + 0:30 on both sides**, the app's own rule. TAFB, block and deadhead block are shown without a difference:
+  how the text ends TAFB isn't proven, and flown block moves with every leg.
+- **Planned report of later days = release + rest** (the package prints none). Fits the printed duty times of the DEC package.
+- **Credit: the text's REGULAR TL next to the package's TOTAL CREDIT TL**, not TOTAL PAY (that one includes EDP, SIT, HOL).
+- **Another base or aircraft than the text says is never taken by itself**, also when it is the only match. CA and FO copies of one trip count once.
+- **Time zones: a few airports are added or corrected inside the Rotation check only** (`SAME_ZONE`). FAR 117 reads the same table and
+  isn't in this brief; its table has Pensacola, Valparaiso, Halifax and Bermuda in a wrong zone and lacks others. Reported.
+- **The flown rotation is not saved.** Not asked for in part 1.

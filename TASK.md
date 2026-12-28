@@ -15,19 +15,27 @@ bid packages on the device and shows what changed. Facts only: no pay, no contra
 5. Browser: real import, real OCR on a made-up screenshot, old data, failing storage; CACHE_VERSION, CHANGELOG, DECISIONS
 
 ## Done when
-- [ ] Every pasted version in the brief's table gives the clean result (one line: refused)
-- [ ] Kept packages: kept, max 3, same period again, two categories, storage failing, old data without the archive
-- [ ] DEC–JAN and month-end trips, wrong date, no match, two matches
-- [ ] Added / removed / changed / deadhead legs, a day more or less, missing values
-- [ ] OCR text with typical errors (DECO1, B0S), block check failing on a wrong digit, cropped and uncropped
-- [ ] npm run check + npm test; browser at 390 px, light + dark, screenshots
-- [ ] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
+- [x] Every pasted version in the brief's table gives the clean result (one line: refused)
+- [x] Kept packages: kept, max 3, same period again, two categories, storage failing, old data without the archive
+- [x] DEC–JAN and month-end trips, wrong date, no match, two matches
+- [x] Added / removed / changed / deadhead legs, a day more or less, missing values
+- [x] OCR text with typical errors (DECO1, B0S), block check failing on a wrong digit, cropped and uncropped
+- [x] npm run check + npm test; browser at 390 px, light + dark, screenshots
+- [x] CACHE_VERSION, CHANGELOG with rollback, DECISIONS
 
 ## Progress
 - [x] Brief, page, import, dates code read
+- [x] On 05996d1: "JAN01" read in December = 2026; "DEC 31, 1" = 31 Dec, then 1 Dec; DECO1 = current month; one line = "ER9001", 1 leg
+- [x] Reader, kept packages, find, compare, page; 51 new tests: npm run check 38, npm test 169 pass
+- [x] Real DEC package (282 trips), 337 departures written out as "flown as planned" and read back: 337 complete, 337 found, 337 "No changes"
+- [x] Browser: package loaded by v2.0.23 is kept at the first start without an import, the rest of the app's data identical; import over NOV
+      keeps NOV; storage refused and storage full: import works; Reset; OCR of 3 made-up screenshots; 390 px light + dark
+- [x] Android scratch copy: contract check names 4 facts to update at the next sync (Rotation page ids, computeOccurrences(p, inPeriod))
+- [ ] Jeff tests, merges, pushes
 
 ## Open questions
-None yet.
+None that block. Unproven, not built on: TAFB EX = report to last block-in + 30 min; TAFB CR counts to the scheduled arrival;
+"*" before an airport; which of REGULAR / RESERVE applies to a pilot.
 
 # TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — done, live in v2.0.23
 
