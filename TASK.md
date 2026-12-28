@@ -39,6 +39,62 @@ bid packages on the device and shows what changed. Facts only: no pay, no contra
 None that block. Unproven, not built on: TAFB EX = report to last block-in + 30 min; TAFB CR counts to the scheduled arrival;
 "*" before an airport; which of REGULAR / RESERVE applies to a pilot.
 
+# TASK: right airport time zones in FAR 117 (task/brief-pairboard-far117-timezones) — done, live in v2.0.26
+
+Brief (Office Manager, 28 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-far117-timezones.md. From `main` 05996d1, goes live before
+the rotation check. No push, no merge until Jeff has tested.
+
+## Goal
+Every airport has its real time in FAR 117, from one list, on the right date. An airport nobody knows is said, never guessed.
+
+## Every place that asks for an offset (index.html)
+| Where | Before | Now |
+|---|---|---|
+| Report time → Zulu; Table A/B/C row (acclimated), block limit | duty date, noon | the moment of the report |
+| RAP start and limit | own day | own moment |
+| WOCL band | duty date's offset | own day |
+| Limit (LLBI), LATT, pushback, "Now" in local time | duty date's offset | own moment |
+| Legs from a screenshot / pasted text | duty date; all on one day | own moment, own day; worked out again from saved states |
+| Timeline marks, trailing deadhead end | leg after midnight was 24 h too early and not drawn | drawn |
+| Unknown airport | another offset, not said | named, "not certain", button to set it |
+| 30 in 168 | no airport in it: the phone's own clock | same, not touched |
+| Dashboard, pairings, Commutable | no airport offsets (package times are local); "Atlanta time" from the browser | same, not touched |
+
+## Done when
+- [x] Tests for all points: 31 new in tests/far117/zones.test.js; on 05996d1 24 fail, the 7 that pass are the controls
+- [x] All 149 tests and npm run check pass
+- [x] Every airport compared with IANA tzdata 2026f and Node's Intl, nine dates and both sides of each clock change
+- [x] Before / after for made-up duties (below)
+- [x] Browser at 390 px, light and dark: paste, unknown, skip, set, reload
+- [x] CHANGELOG with rollback, DECISIONS, CACHE_VERSION v2.0.26
+
+## Before / after, 28 Dec 2026, base ATL, 2 pilots, 1 leg
+Into: report ATL 06:00; the limit is 00:00Z both times, shown at the airport as. Out of: report there 05:30, landing ATL; the limit in ATL time.
+| Airport | Into: before → now | Out of: before → now |
+|---|---|---|
+| MEM, PNS, VPS, RST | 19:00 → 18:00 | 17:30 → 19:30 (max 12 → 13 h) |
+| YHZ | 19:00 → 20:00 | 17:30 → 14:30 (max 12 → 10 h; was too LONG) |
+| BDA | 21:00 → 20:00 | 12:30 → 14:30 (max 9 → 10 h) |
+| YVR | 16:00 → 17:00 | 22:30 → 21:30 (was too long) |
+| YYC | 17:00 → 18:00 | 21:30 → 19:30 (was too long) |
+| YWG | 18:00 → 19:00 | 19:30 → 17:30 (was too long) |
+| LAS (was missing) | not shown → 16:00 | after Skip 17:30 → 22:30 |
+| ATL→MEM→ATL | same (ends in ATL) | |
+| JFK, DEN, PHX, LAX, LHR | same | same |
+All airports: 451 the same, 36 changed, 532 newly known.
+
+## Progress
+- [x] de47aa0: one list, own moment per time, unknown airports, tests
+- [ ] Jeff tests, merges, pushes
+
+## Taking this over in the rotation check (tried in a scratch copy: its 63 tests and these pass)
+1. Merge `main` into it. Only sw.js (and the docs) conflict: give it v2.0.27.
+2. index.html: remove `SAME_ZONE`; `offset(code, key)` = `window.APTTZ.get(code, key)`, `knownAirport(code)` = `window.APTTZ.known(code)`.
+3. tests/rotation/rotation_page.js: `zones` = the `PB.legacy.far117` block + the APTTZ block, `PB: { legacy: {}, … }`, and run `zones` whole.
+
+## Open questions
+None that block.
+
 # TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — done, live in v2.0.23
 
 Brief (Jeff agreed 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-checkout-filter.md. From `main` 8575e72.

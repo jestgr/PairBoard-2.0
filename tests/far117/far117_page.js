@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+// PB_HTML=<file>: the same tests on another version
+const html = fs.readFileSync(process.env.PB_HTML || path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 
 // a top-level `… (function …() { … })();` block, from its first line to the `})();` at the start of a line
 function block(startText) {
@@ -28,13 +29,13 @@ function fakeElement() {
     fire(type) { (listeners[type] || []).forEach((fn) => fn({ target: this })); },
     querySelector(sel) { return kids[sel] || (kids[sel] = fakeElement()); },
     querySelectorAll: () => [],
-    getAttribute: () => null, setAttribute() {}, appendChild() {},
+    getAttribute: () => null, setAttribute() {}, removeAttribute() {}, appendChild() {},
   };
 }
 
 // Opens the page with this saved state. nowUtc: the clock, for the countdown.
 function openPage(state, nowUtc) {
-  const logs = [], errors = [], modals = [];
+  const logs = [], errors = [], modals = [], saved = {}, onPage = {};
   const RealDate = Date;
   const now = nowUtc || '2026-12-24T18:00:00Z';
   class FixedDate extends RealDate {
@@ -44,11 +45,12 @@ function openPage(state, nowUtc) {
   const sb = {
     console, Intl, Date: FixedDate,
     setInterval: () => 1, clearInterval() {}, setTimeout() {},
-    document: { getElementById: () => fakeElement(), querySelector: () => null, addEventListener() {}, createElement: fakeElement, body: fakeElement() },
+    document: { getElementById: (id) => onPage[id] || (onPage[id] = fakeElement()), querySelector: () => null, addEventListener() {}, createElement: fakeElement, body: fakeElement() },
     PB: {
       legacy: {},
       log: { info: (m, d) => logs.push({ m, d }), warn() {}, error: (m, d) => errors.push({ m, d }) },
-      storage: { get: (k, dflt) => (k === 'far117.state' && state ? JSON.parse(JSON.stringify(state)) : dflt), set() {} },
+      storage: { get: (k, dflt) => (k === 'far117.state' && state ? JSON.parse(JSON.stringify(state)) : dflt), set(k, v) { saved[k] = JSON.parse(JSON.stringify(v)); } },
+      toast() {},
       modules: { register: (m) => { registered = m; } },
       ui: { modal: (o) => modals.push(o), confirm: () => true },
       renderIcons() {},
@@ -56,12 +58,13 @@ function openPage(state, nowUtc) {
     },
   };
   sb.window = sb;
+  sb.toast = () => {};
   vm.createContext(sb);
   vm.runInContext(engineSource, sb);
   vm.runInContext(zonesSource, sb);
   vm.runInContext(pageSource, sb);
   registered.init();
-  const root = fakeElement();
+  const root = onPage['pb-module-root'] = fakeElement();
   registered.render(root);
   const el = (id) => root.querySelector('#' + id);
   const last = (text) => { const l = logs.filter((x) => x.m.includes(text)).pop(); return l && l.d; };
@@ -72,8 +75,28 @@ function openPage(state, nowUtc) {
     openTable() { el('f117-results').querySelector('#f117-view-table').fire('click'); return modals[modals.length - 1]; },
     results: () => el('f117-results').innerHTML,
     lattCard: () => el('f117-latt-results').innerHTML,
+    // Paste Text with this text; the questions for unknown airports are then in ask()
+    paste(t) { onPage['f117-paste-input'] = { value: t }; sb.pbProcessFar117PastedText(); return last('FDP/FT calculated'); },
+    ask: () => { const mo = onPage['pb-apt-tz-mo']; return mo && mo.innerHTML; },
+    answer(t) { const mo = onPage['pb-apt-tz-mo']; mo.querySelector('#pb-apt-tz-input').value = t; mo.querySelector('#pb-apt-tz-ok').onclick(); },
+    askError: () => onPage['pb-apt-tz-mo'].querySelector('#pb-apt-tz-err').textContent,
+    skip() { onPage['pb-apt-tz-mo'].querySelector('#pb-apt-tz-skip').onclick(); },
+    // the legs as the page has them now (switching a leg to deadhead and back saves the state)
+    legs() { sb._f117ToggleDH(0); sb._f117ToggleDH(0); return saved['far117.state'].legs; },
+    saved: () => saved['far117.state'],
+    whole: () => root.innerHTML,
     countdown: () => el('f117-countdown').innerHTML,
   };
+}
+
+// The airport time zones alone, with this Intl (another browser's data).
+function zones(intl) {
+  const sb = { PB: { legacy: {} }, console, Intl: intl || Intl, Date };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(engineSource, sb);
+  vm.runInContext(zonesSource, sb);
+  return { get: sb.APTTZ.get, known: sb.APTTZ.known, momentsOf: sb.APTTZ.momentsOf, offsetAt: sb.APTTZ.offsetAt, airports: sb.PB.legacy.far117.AIRPORT_TZ };
 }
 
 // The engine alone (tables and lookups).
@@ -86,4 +109,4 @@ function engine() {
 
 const text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-module.exports = { openPage, engine, text };
+module.exports = { openPage, engine, zones, text, html };

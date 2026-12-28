@@ -22,7 +22,8 @@ function block(startText) {
   if (a < 0) throw new Error('not in index.html: ' + startText);
   return html.slice(a, html.indexOf('\n})();', a) + 6);
 }
-const zones = html.slice(html.lastIndexOf('\n(function', html.indexOf('window.APTTZ={')) + 1);
+const aptAt = html.indexOf('window.APTTZ={');
+const zones = block('PB.legacy.far117 = (function') + '\n' + block(html.slice(html.lastIndexOf('\n(function', aptAt) + 1, aptAt));
 const schedule = html.slice(html.indexOf('var DELTA_BID_SCHEDULE = {'), html.indexOf('function deriveBidPeriodFromMonth'));
 
 // A small stand-in for IndexedDB: the calls the page uses, kept between load()s through `disk`.
@@ -74,14 +75,14 @@ function fakeIndexedDB(disk, broken) {
 }
 
 function load(opts = {}) {
-  const c = { console, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 30)), clearTimeout, appState: Object.assign({ pairings: [] }, opts.state), PB: { pairings: {} } };
+  const c = { console, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 30)), clearTimeout, appState: Object.assign({ pairings: [] }, opts.state), PB: { legacy: {}, pairings: {} } };
   c.window = c;
   c.indexedDB = fakeIndexedDB(opts.disk || {}, opts.broken);
   vm.createContext(c);
   if (opts.now) {
     vm.runInContext(`{ const R = Date, now = ${JSON.stringify(opts.now)}; Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(now); } }; }`, c);
   }
-  vm.runInContext(zones.slice(0, zones.indexOf('\n})();') + 6), c);
+  vm.runInContext(zones, c);
   vm.runInContext(schedule + ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'bidPeriodRange', 'dateToKey', 'packageDate', 'tripDayRule', 'tripEffective',
     'computeOccurrences', 'packageMeta', 'parsePairings'].map(grab).join('\n') +
     '\nPB.pairings = { localDKey, packageDate, computeOccurrences, packageMeta };', c);

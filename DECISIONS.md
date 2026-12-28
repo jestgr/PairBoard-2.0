@@ -214,3 +214,26 @@
 - **From MISCELLANEOUS on, everything is left out and only counted** (hotels, phone numbers); a legs or totals line would switch reading on again.
   Its inner layout in the test fixture is made up: the brief only names its parts.
 - **BLK + M/U = scheduled block is proven** (4 of 4 legs against the package). The page now says so, and that a leg without M/U wasn't under schedule.
+
+## 2026-12-28 — FAR 117 airport time zones (task/brief-pairboard-far117-timezones) (opus)
+- **One list: airport → IANA name (`AIRPORT_TZ`); offsets always come from the browser (`Intl`).** `APTTZ` is only a way to ask. The old
+  table of offsets is gone.
+- **The list was checked too, against two public airport lists: 19 airports were in a wrong zone, 3 more were in it twice** (Evansville, Lewiston, Hot Springs, Iron Mountain,
+  Dickinson …; Moncton had a zone name that doesn't exist, so it got the phone's time). 14 small fields and DJT (from the rotation
+  check branch) are in neither public list: not checked that way.
+  Codes that mean a US field to the FAA and another place to IATA (SDL, IWA, AIT, GIC) stay the US field.
+- **`RECENT_RULES`: zones that stopped changing clocks in 2025–2026.** Browsers get such news months late: Chromium's own data still has
+  Winnipeg and Havana wrong today. If the browser has the old rule, a zone name with the same time is used from that moment; if it
+  knows better, it is left alone. No offsets in it. Alt: only `Intl`, as the brief says — an hour wrong at YWG, and YVR / YYC on older phones.
+  Look at it again when a country changes its rule (next known: Cuba, Nov 2027, already in).
+- **Every time gets the offset of its own moment**, not the duty date's. Alt: per leg date — still wrong on the night of the change.
+- **The hour that comes twice (1:00–1:59 in November): the first one**, for a report or a RAP. It gives the earlier limit.
+- **Legs have only clock times: each is the first one that fits after the one before; a landing is the one nearest to takeoff + block.**
+- **Zulu times in a saved state are worked out again from the local times**, so old saves lose their wrong offsets.
+- **Unknown airport: the page still calculates, but names the airport, says which time it used, and marks the limit "not certain".**
+  Alt: show no limit — then the pilot has nothing to compare, and the rest of the page (table, block) is still right.
+- **The pilot can answer with an airport that has the same time (counts on every date) or an offset (counts on that duty date only)**;
+  an offset is wrong again after the next clock change. The answer is saved. The app's list goes before an answer.
+- **An empty base city is said too** (the phone's time is used, as before).
+- **30 in 168 has no airport: it uses the phone's clock.** Not changed.
+- **CACHE_VERSION v2.0.26**: 24 and 25 are used on the rotation check branch and in its preview.
