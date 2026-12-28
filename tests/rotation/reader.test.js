@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { load, plain } = require('./rotation_page.js');
-const { BAR, FLOWN } = require('./trips.js');
+const { BAR, FLOWN, FULL_A, FULL_AB, PLANNED } = require('./trips.js');
 
 const c = load();
 const facts = (r) => plain({ number: r.number, start: r.start, base: r.base, equipment: r.equipment, position: r.position, report: r.report, revised: r.revised,
@@ -102,7 +102,7 @@ test('an unsure date is asked, never guessed', () => {
 });
 
 test('screenshot: typical mistakes are repaired, only where nothing else can stand', () => {
-  const ocr = FLOWN.replace('DEC01', 'DECO1').replace('MIA.1432', 'M1A.1432').replace(/SAV 1420/, 'SAV 142O').replace('9001 ', '9OO1 ').replace('10.51/', '1O.51/').replace('0.46TBMU', 'O.46TBMU');
+  const ocr = FLOWN.replace('DEC01', 'DECO1').replace('MIA.1432', 'M1A.1432').replace(/SAV 1420/, 'SAV 142O').replace('9001 ', '9OO1 ').replace('10.51/', '1O.51/').replace('0.38TBMU', 'O.38TBMU');
   for (const text of [ocr, BAR + '\n' + ocr]) {
     const r = c.one(text, { ocr: true });
     assert.deepStrictEqual(facts(r), clean);
@@ -159,7 +159,7 @@ test('a line that is not understood is shown', () => {
 });
 
 test('M/U or TURN alone: the gap to the next leg tells which', () => {
-  const r = c.one(FLOWN.replace('3.02 0.14  1.11', '3.02       1.11').replace(/0\.46TBMU/g, '0.32TBMU'));
+  const r = c.one(FLOWN.replace('3.02 0.14  1.11', '3.02       1.11').replace(/0\.38TBMU/g, '0.24TBMU'));
   assert.deepStrictEqual([r.days[0].legs[0].mu, r.days[0].legs[0].turn, r.complete], [null, 71, true]);
 });
 
@@ -174,4 +174,34 @@ test('screenshot: a flight number of 5 digits, or a last arrival that is not the
   assert.match(bad(c.one(FLOWN.replace('SAV.2107', 'JAX.2107'), { ocr: true })).join(), /arrives at JAX, the layover is in SAV/);
   const twin = FLOWN.replace('SAV.2107', 'FLL.2107').replace('SAV  15.58', 'MIA  15.58').replace('SAV 1420', 'MIA 1420');
   assert.deepStrictEqual(bad(c.one(twin, { ocr: true })), []);                             // Miami and Fort Lauderdale: one layover city
+});
+
+const asOcr = (s) => s.replace('DEC01', 'DECO1').replace('MIA.1432', 'M1A.1432').replace('9001 ', '9OO1 ').replace('0.38TBMU', 'O.38TBMU').replace('34.38EX', '34.38EX ').replace(/ {3,}/g, '  ');
+for (const [name, text, seat] of [['one seat', FULL_A, 'A'], ['POS-AB, NR line', FULL_AB, 'AB']]) {
+  const forms = { pasted: [text], 'pasted, spaces squeezed': [text.replace(/ +/g, ' ')], 'pasted under a menu': [MENU + '\n' + text], 'as OCR text': [asOcr(text), { ocr: true }], 'as OCR text, green bar': [BAR + '\n' + asOcr(text), { ocr: true }] };
+  for (const [form, args] of Object.entries(forms)) {
+    test(`the whole page, ${name}, ${form}: read completely`, () => {
+      const r = c.one(...args);
+      assert.deepStrictEqual(plain([bad(r), r.unknown, r.complete]), [[], [], true]);
+      assert.deepStrictEqual(plain([r.number, r.position, r.start, r.revised, r.tafb, r.totals.trip.EDP, r.totals.trip.SIT]), ['9001', seat, '2026-12-01', true, { cr: 2091, ex: 2078 }, 93, 20]);
+      const res = c.against(args[0], PLANNED, args[1]);
+      assert.strictEqual(res.revised, true);
+      assert.deepStrictEqual(plain(res.totals.filter((t) => /EDP|SIT/.test(t.key)).map((t) => [t.p, t.f, t.diff])), [[20, 20, 0], [93, 93, 0]]);
+      assert.ok(!/SAMPLE|EXAMPLE|99999|555|HOTEL LIST/.test(r.text + JSON.stringify(r.days)), 'no names or phone numbers');
+    });
+  }
+}
+
+test('only a real header starts a rotation', () => {
+  assert.strictEqual(c.read(FULL_A + '\n' + FULL_AB.replace('9001 ', 'A123 ')).rotations.length, 2);
+  assert.strictEqual(c.one(FULL_A.replace('ROT GUAR', 'R0T CUAR'), { ocr: true }).totals.trip.EDP, 93);
+  assert.strictEqual(c.one(FULL_AB.replace('POS-AB', 'P0OS-AB'), { ocr: true }).number, '9001');           // as real OCR gave it
+  assert.strictEqual(c.one(FULL_A.replace(/9001 +POS/, '9001POS'), { ocr: true }).number, '9001');
+  const cut = c.one(FULL_A.split('\n').slice(1).join('\n'));                                 // the PILOT line cut off: the number line starts it
+  assert.deepStrictEqual([cut.number, cut.complete], ['9001', true]);
+});
+
+test('TBMU is without the deadheads, TDMU is theirs', () => {
+  assert.strictEqual(c.one(FULL_A.replace(/0\.38TBMU/g, '0.46TBMU')).complete, false);
+  assert.strictEqual(c.one(FULL_A.replace(/0\.08TDMU/g, '0.00TDMU')).complete, false);
 });

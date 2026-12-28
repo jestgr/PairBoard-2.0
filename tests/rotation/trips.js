@@ -23,9 +23,9 @@ SAV  15.58/HOTEL NAME
                 PWA  FDP/SKD MAX/ACT MAX       6.49/12.30/15.00
    A- LAST ACCLIMATED CITY-JFK  REST CLASS-   13.44/13.44/ 9.00
           0.00MCD  0.00TRP  0.00DPA  0.24ADG
-REGULAR- 10.30TL   7.18TBL  0.46TBMU  1.54TDHD  0.08TDMU
+REGULAR- 10.30TL   7.18TBL  0.38TBMU  1.54TDHD  0.08TDMU
           0.00TDC  0.00DPM  0.00DPA  0.00TRP  0.24ADG
-RESERVE- 10.30TL   7.18TBL  0.46TBMU  1.54TDHD  0.08TDMU
+RESERVE- 10.30TL   7.18TBL  0.38TBMU  1.54TDHD  0.08TDMU
           0.00TDC  0.00DPM  0.00DPA  0.00TRP  0.24ADG
 TAFB  34.51CR / TAFB  34.38EX
   0.00HOL  0.00CARVE  0.20SIT  1.33EDP
@@ -49,6 +49,26 @@ TOTAL  CREDIT  10.30TL  7.18BL  3.12CR  17.40FDP  TAFB  34.38
 TOTAL  PAY  12:23TL  .20SIT  1.33EDP  .00HOL  .00CARVE`;
 
 // The flown trip without M/U: then its scheduled blocks are unknown and nothing contradicts PLANNED.
-const FLOWN_EVEN = FLOWN.replace(/(\d\.\d\d) 0\.\d\d  (?=[ \d])/g, '$1       ').replace(/0\.46TBMU/g, '0.00TBMU').replace(/0\.08TDMU/g, '0.00TDMU').replace(/ROT HAS.*\n/, '');
+const FLOWN_EVEN = FLOWN.replace(/(\d\.\d\d) 0\.\d\d  (?=[ \d])/g, '$1       ').replace(/0\.38TBMU/g, '0.00TBMU').replace(/0\.08TDMU/g, '0.00TDMU').replace(/ROT HAS.*\n/, '');
 
-module.exports = { BAR, FLOWN, FLOWN_EVEN, PLANNED };
+// The whole page as the crew site gives it, down to its end: one seat, and POS-AB with two duty lines and a longer crew list.
+// Where the hotel list stands and how it looks inside is made up; the brief only names its parts.
+const TAIL = (guar, nr, crew) => `${guar}
+                                                  TAFB  34.51CR
+                                                  TAFB  34.38EX
+  0.00HOL  0.00CARVE  0.20SIT  1.33EDP
+${nr}ROT HAS BEEN REVISED - CREW TRACKER/O 555123
+${crew}
+MISCELLANEOUS
+SAV  HOTEL NAME                 912-555-0100
+     1 SAMPLE STREET            9125550101
+     TRANSPORT  SAMPLE CARS     912-555-0102
+END
+>+`;
+const upToTafb = FLOWN.slice(0, FLOWN.indexOf('\nTAFB'));
+const FULL_A = upToTafb + '\n' + TAIL('ROT GUAR  POS A - N/A   POS B - N/A', '', 'A  0999991 SAMPLE, PAT B              RES');
+const FULL_AB = upToTafb.replace('POS-A ', 'POS-AB')
+  .replace(/( +PWA .*)\n.*ACCLIMATED.*/g, (m, duty) => m + '\n' + duty.replace('12.30/15.00', '11.30/14.00') + '\n   B- LAST ACCLIMATED CITY-JFK  REST CLASS-   13.44/13.44/ 9.00') +
+  '\n' + TAIL('ROT GUAR  POS A - N/A   POS B - N/A', 'NR\n', 'A  0999991 SAMPLE, PAT B              RES\nB  0999992 EXAMPLE, KIM               REG');
+
+module.exports = { FULL_A, FULL_AB, BAR, FLOWN, FLOWN_EVEN, PLANNED };

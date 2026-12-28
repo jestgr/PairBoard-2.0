@@ -11563,7 +11563,7 @@ PB.rotationCheck = (function() {
     var CODE = ocr ? '(?=[0-9]{0,2}[A-Z])[A-Z0-9]{3}' : '[A-Z]{3}', T = D + '{4}';
     return {
       dur: new RegExp(DUR, 'g'),
-      number: new RegExp('^(.*?)\\s*P' + (ocr ? '[O0]' : 'O') + 'S[\\s\\-=]+([ABC](?:[,/]?[ABC])*)\\b'),
+      number: new RegExp('^(.*?)\\s*P' + (ocr ? '[O0]{1,2}' : 'O') + 'S[\\s\\-=]+([ABC](?:[,/]?[ABC])*)\\b'),
       header: /\b([A-Z]{3})\W+P[I1L][L1I][O0]T\s+(\S+).*ROTAT/,
       headerLoose: /P[I1L][L1I][O0]T\s.*R[O0]TAT/,
       bar: new RegExp('RPI/([A-Z0-9]{3})/([A-Z0-9]{4})\\W?[|IL!]?\\W?(' + D + '{2})([A-Z0-9]{3})\\b'),
@@ -11576,8 +11576,15 @@ PB.rotationCheck = (function() {
       fdp: new RegExp('FDP.*?(' + DUR + ')\\s*/\\s*(' + DUR + ')\\s*/\\s*(' + DUR + ')'),
       tafb: new RegExp('TAFB\\s+(' + DUR + ')\\s*(CR|EX)', 'g'),
       sums: new RegExp('(' + DUR + ')\\s*(TBMU|TDMU|TDHD|TBL|TDC|TL|BL|DC|DHD|MCD|TRP|DPA|DPM|ADG|HOL|CARVE|SIT|EDP)\\b', 'g'),
-      noise: /^DAY\s+FL|^\W*$|^\d+\s+ROOMS?\b|ORIGINALLY\s+BOOKED|ACCLIMATED|REST\s+CLASS|PAY\s+REP[O0]RT|^[\d.\s]+\/[\d.\s]+\/[\d.\s]+$/
+      // ROT GUAR and NR: meaning not known, accepted as they are
+      noise: /^DAY\s+FL|^R[O0]T\s+GUAR|^NR$|^END$|^\W*$|^\d+\s+ROOMS?\b|ORIGINALLY\s+BOOKED|ACCLIMATED|REST\s+CLASS|PAY\s+REP[O0]RT|^[\d.\s]+\/[\d.\s]+\/[\d.\s]+$/
     };
+  }
+
+  // "9001  POS-A  EFFECTIVE …": a number in front of the only POS. "ROT GUAR  POS A - N/A   POS B - N/A" (after the totals) isn't one.
+  function isNumberLine(l, P) {
+    var m = P.number.exec(l);
+    return !!m && /\d/.test(m[1]) && !/GUAR|N\/A/.test(l) && l.match(/P[O0]{1,2}S[\s\-=]/g).length < 2;
   }
 
   // ── Where the rotations are in the text ────────────────────
@@ -11586,8 +11593,8 @@ PB.rotationCheck = (function() {
   function sections(lines, P) {
     var starts = [];
     lines.forEach(function(l, i) {
-      if (!P.number.test(l) && !P.headerLoose.test(l)) return;
-      if (P.number.test(l) && !P.headerLoose.test(l)) {        // its header is above, already counted
+      if (!isNumberLine(l, P) && !P.headerLoose.test(l)) return;
+      if (!P.headerLoose.test(l)) {        // its header is above, already counted
         for (var b = i - 1, seen = 0; b >= 0 && seen < 3; b--) {
           if (!lines[b]) continue;
           seen++;
@@ -11619,7 +11626,7 @@ PB.rotationCheck = (function() {
     var found = sections(lines, P);
     if (!found.length) return { error: 'No rotation found in this ' + (ocr ? 'screenshot' : 'text') + '.' };
     // several legs, or header and legs, on one line: the line ends are gone and days can't be told apart
-    var joined = lines.some(function(l) { var n = (l.match(P.legStart) || []).length; return n > 1 || (n && (P.number.test(l) || P.headerLoose.test(l))); });
+    var joined = lines.some(function(l) { var n = (l.match(P.legStart) || []).length; return n > 1 || (n && (isNumberLine(l, P) || P.headerLoose.test(l))); });
     if (joined) return { error: 'The line ends are missing, so the legs can\'t be told apart. Copy the rotation again with its line ends, or use a screenshot.' };
     var rotations = found.map(function(s) { return Object.assign(readOne(lines.slice(s.from, s.to), P, ocr, opts.today || new Date()), { checked: !!opts.checked }); });
     var seen = {};
@@ -11631,7 +11638,7 @@ PB.rotationCheck = (function() {
   function readOne(lines, P, ocr, today) {
     var r = { ocr: ocr, number: null, numberRead: '', position: null, base: null, equipment: null, start: null, dateRead: [], report: null, checkIn: null,
       days: [], totals: { trip: {}, regular: {}, reserve: {} }, tafb: {}, revised: false, unknown: [], repairs: [], notes: [], outside: 0 };
-    var day = null, lastFlt = null, nextReport = null, section = null, tafbSeen = false, kept = [], lastKnown = 0, unknown = [];
+    var day = null, lastFlt = null, nextReport = null, section = null, tafbSeen = false, misc = false, kept = [], lastKnown = 0, unknown = [];
     var bar = null, eff = null;
 
     function dig(s) { if (!ocr) return s; var d = toDigits(s); if (d !== s) r.repairs.push(s + ' → ' + d); return d; }
@@ -11655,6 +11662,8 @@ PB.rotationCheck = (function() {
       var known = false, keep = l, m;
 
       if (/HAS\s+BEEN\s+REVISED|REVISED\s*-\s*CREW/.test(l)) { r.revised = true; known = true; keep = l.replace(/(TRACKER).*$/, '$1'); }
+      else if (/^MISCELLANEOUS\b/.test(l)) { misc = true; r.outside++; return; }       // hotels, phone numbers: not the rotation
+      else if (misc && !P.leg.test(l) && !/^(REGULAR|RESERVE)-|^TAFB\s/.test(l)) { r.outside++; return; }
       else if (isCrewLine(l)) { lastKnown = i; return; }
       else if ((m = P.bar.exec(l))) {
         known = true;
@@ -11663,7 +11672,7 @@ PB.rotationCheck = (function() {
       } else {
         if ((m = P.header.exec(l))) { r.base = m[1]; r.equipment = m[2]; }
         if (P.headerLoose.test(l)) known = true;
-        if ((m = P.number.exec(l))) { known = true; r.numberRead = m[1].trim(); r.number = number(m[1]); r.position = m[2].replace(/[^ABC]/g, ''); }
+        if (isNumberLine(l, P) && (m = P.number.exec(l))) { known = true; r.numberRead = m[1].trim(); r.number = number(m[1]); r.position = m[2].replace(/[^ABC]/g, ''); }
         if ((m = P.effective.exec(l))) { known = true; eff = date(m[1], m[2]); r.dateRead.push(m[1] + m[2]); }
         else if ((m = /EFFECTIVE\s+(\S+)/.exec(l))) { known = true; r.dateRead.push(m[1]); }
         if ((m = P.checkIn.exec(l))) { known = true; r.checkIn = dur(m[1]); }
@@ -11689,7 +11698,9 @@ PB.rotationCheck = (function() {
           else r.totals[section][name] = val;
           return '';
         });
-        if (P.noise.test(l)) known = true;
+        // after the totals such a line doesn't show that the rotation still goes on
+        if (!known && P.noise.test(l)) { kept.push({ i: i, text: keep }); if (!tafbSeen) lastKnown = i; return; }
+        misc = false;
       }
       if (known) { lastKnown = i; kept.push({ i: i, text: keep }); }
       else { unknown.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
@@ -11697,7 +11708,7 @@ PB.rotationCheck = (function() {
     // after the totals anything else is the rest of the web page (or a name): outside the rotation
     var last = tafbSeen ? lastKnown : lines.length;
     r.unknown = unknown.filter(function(u) { return u.i <= last; }).map(function(u) { return u.text; });
-    r.outside = unknown.length - r.unknown.length;
+    r.outside += unknown.length - r.unknown.length;
     r.text = kept.map(function(k) { return k.text; }).join('\n');
 
     function leg(m, i) {
@@ -11843,7 +11854,7 @@ PB.rotationCheck = (function() {
     var isDh = function(x) { return x.dh; }, mu = function(x) { return x.mu || 0; }, blk = function(x) { return x.blk; };
     same('Trip block (TBL)', sum(r.days, function(d) { return d.bl; }), t.TBL);
     same('Deadhead (TDHD)', sum(all.filter(isDh), blk), t.TDHD);
-    same('Minutes under (TBMU)', sum(all, mu), t.TBMU);
+    same('Minutes under (TBMU)', sum(all.filter(function(x) { return !x.dh; }), mu), t.TBMU);      // without the deadheads: those are TDMU
     same('Minutes under, deadheads (TDMU)', sum(all.filter(isDh), mu), t.TDMU);
     var first = all[0], last = all[all.length - 1], span = null;
     if (first && r.days[0].report != null && first.depAbs != null && last.arrAbs != null) span = last.arrAbs - (first.depAbs - wrap(first.depT - r.days[0].report));
@@ -12229,7 +12240,7 @@ PB.rotationCheck = (function() {
         '<label>Start date<input class="input" type="date" id="' + id + '-start" value="' + esc(x.start) + '"></label>' +
       '</div>' + days +
       '<details class="rot-details"><summary>Totals and the ' + src + ' itself</summary>' + totals +
-        (r.outside ? '<div class="rot-hint">' + r.outside + ' other lines of the page after the rotation were left out.</div>' : '') +
+        (r.outside ? '<div class="rot-hint">' + r.outside + ' other lines of the page (hotel list, page end) were left out.</div>' : '') +
         (x.image ? '<img src="' + x.image + '" alt="The screenshot" class="rot-image">' : '') +
         '<pre class="u-mono rot-raw">' + esc(r.text) + '</pre>' +
         '<div class="rot-hint">Crew names and employee numbers are cut out of this text.</div>' +
@@ -12291,7 +12302,7 @@ PB.rotationCheck = (function() {
       }) +
       list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
       list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); }) +
-      '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. The scheduled block is known only when the leg has minutes under (M/U).</div>' +
+      '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. Flown block + minutes under (M/U) is the scheduled block. A leg without M/U wasn\'t under schedule: its scheduled block isn\'t in the text.</div>' +
       '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
 
     var days = res.days.map(function(d) {
