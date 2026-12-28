@@ -182,8 +182,9 @@
 ## 2026-12-28 — FAR 117 airport time zones (task/brief-pairboard-far117-timezones) (opus)
 - **One list: airport → IANA name (`AIRPORT_TZ`); offsets always come from the browser (`Intl`).** `APTTZ` is only a way to ask. The old
   table of offsets is gone.
-- **The list was checked too, against two public airport lists: 22 entries were wrong** (Evansville, Lewiston, Hot Springs, Iron Mountain,
-  Dickinson …; Moncton had a zone name that doesn't exist, so it got the phone's time). 14 small fields are in neither public list: not checked.
+- **The list was checked too, against two public airport lists: 19 airports were in a wrong zone, 3 more were in it twice** (Evansville, Lewiston, Hot Springs, Iron Mountain,
+  Dickinson …; Moncton had a zone name that doesn't exist, so it got the phone's time). 14 small fields and DJT (from the rotation
+  check branch) are in neither public list: not checked that way.
   Codes that mean a US field to the FAA and another place to IATA (SDL, IWA, AIT, GIC) stay the US field.
 - **`RECENT_RULES`: zones that stopped changing clocks in 2025–2026.** Browsers get such news months late: Chromium's own data still has
   Winnipeg and Havana wrong today. If the browser has the old rule, a zone name with the same time is used from that moment; if it
