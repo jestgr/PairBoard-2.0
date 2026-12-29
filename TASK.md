@@ -29,9 +29,10 @@ brief's order, each one shippable and revertible alone.
 - [x] DEC package CA and FO, 360 and 430: 282 strips and 1,410 dots each, no error; list opens and sorts in about half the time of v2.0.28
 - [x] Update from v2.0.28 with stars, avoid, left-out date, filter, pre-award, settings, FAR 117 input: all the same, no store changed, no reader file downloaded again
 - [x] PDF: import, reload offline, view, find, replace, reset, delete, storage refused and full
+- [x] Section B: deadlines in the right month, theme stays, letter O in dates (84bbfab, 1c803d3, 5e7f53b); 328 tests
 
 ## Open questions
-1. Deadlines window: which month should it show? Now it is the month the bid period starts in (December package: November; October package: October).
+None.
 
 # TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — done, live in v2.0.28
 

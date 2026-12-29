@@ -279,11 +279,16 @@
 - **Pay and ratio are in the normal text colour when the dots are on**, so green only means "best".
 - **Find similar and Compare are a view, not a filter**: nothing is saved, the bid's filters are untouched, one tap goes back.
 - **Compare gives no mark when a number is missing in one of the trips** (0 = the package doesn't say).
-- **"What it read" isn't saved** and uses the reader as it is. A corrected paste gives the same page as the right text pasted at once. The reader takes the letter O for a zero in dates ("O9SEP"): not changed here (parsing stays), proposed.
+- **"What it read" isn't saved** and uses the reader as it is. A corrected paste gives the same page as the right text pasted at once.
 - **Notes live under base, aircraft, month WITH year, seat** (Android: without the year): number 1234 in December next year starts empty. Reset doesn't delete them: they belong to a package and come back with it; the pilot deletes a note in the note itself.
 - **Short rest is kept in minutes and only colours the strip.** No FAR 117 or filter result uses it.
 - **The PDF has its own database and is saved last**, after the trips; the old one is deleted before the trips are saved. So it can never take their room, and a PDF of another package is never shown (its name must match). Alt: a store in `pairboard_db` — needs a new version, which locks out an open older tab.
 - **Find in the PDF marks the places over the picture** (no text layer). Needed for "Show in bid package".
 - **Deadlines are all-day events without a time zone**: the two reminders follow the clock where the pilot is, like the Android app's. The exact time ("1800E") is in the text. Alt: an event at 18:00 Eastern — reminders at odd hours in other zones. On the day the clocks change the 08:00 reminder can be an hour off.
-- **The .ics has exactly the dates the Deadlines window shows.** That window counts from the month the bid period STARTS in: a December package (from 30 Nov) shows November, an October one (from 1 Oct) October. Not changed here, asked Jeff.
-- **Taking one item back**: later items build on earlier ones in the same places, so git can only revert 1, 8 and 10 by itself. 2, 3 and 9 have their switch; for 4–7 there is a tested commit each on a local branch `takeback/…`.
+- **The .ics has exactly the dates the Deadlines window shows** (one function for both; see the next section for the month).
+- **Taking one item back**: later items build on earlier ones in the same places, so git can only revert 1 and 8 by itself. 2, 3 and 9 have their switch; for 4–7 and 10 there is a tested commit each on a local branch `takeback/…`.
+
+## 2026-12-29 — Fixes before going live (task/brief-pairboard-web-extras, section B) (opus)
+- **Deadlines on the 1st–20th = the calendar month before the bid month's name** (Office Manager's rule), not the month the period starts in. Real packages also start on the 1st (December 2026: 1–31 Dec), so it was wrong for more than MAR, APR, MAY and OCT. The year is the one that puts the bid month nearest the middle of the period. No bid month or no period: no dates, also not the bank deadline, and no button.
+- **Theme: the first script of the page reads the value as PB.storage writes it** (`"dark"` with quotes). Only dark and light count, anything else is "system". Alt: write it without quotes — every phone's saved choice would be lost once.
+- **Letter O as a zero only where a date's digit must be**: in front of a month's name in the FAR 117 report line; in Rotation's start date, green bar, "/02" of a report time, and a day number in front of a leg when it is the day it is or can come next. This replaces "pasted characters are exact" for these places only. The checks between bar, start date and first leg stay, and Rotation shows what it put right.

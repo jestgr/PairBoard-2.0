@@ -54,4 +54,7 @@
 - 2026-12-29 — Short-rest limit in Settings (8:00–24:00, default 12:00); sorts Credit/day, Shortest TAFB, Earliest check-in; the sort button fits on a phone (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/7-short-rest-sorts
 - 2026-12-29 — The bid package PDF stays on the device (`pairboard_pdf`): opens after a reload and offline, text can be found in it, delete it in Settings; only the pages near the screen are drawn (task/brief-pairboard-web-extras) — roll back: git revert 239412e
 - 2026-12-29 — "⋯" menu on every card with the Android app's touch-and-hold actions. Switch in Settings (task/brief-pairboard-web-extras) — roll back: in `index.html` set `cardMenu:        { default: true }` to `false`
-- 2026-12-29 — Bid deadlines: "Add to calendar" makes an .ics file with the key items still ahead, reminders at 18:00 the evening before and 08:00 on the day (task/brief-pairboard-web-extras) — roll back: git revert 2154c27
+- 2026-12-29 — Bid deadlines: "Add to calendar" makes an .ics file with the key items still ahead, reminders at 18:00 the evening before and 08:00 on the day (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/10-calendar
+- 2026-12-29 — Fix: the Deadlines window (and the calendar file) had the wrong month for packages that start on the 1st or 2nd; the 1st–20th are now in the month before the bid month (task/brief-pairboard-web-extras) — roll back: git revert 84bbfab
+- 2026-12-29 — Fix: a light or dark theme picked by hand was lost after a reload (task/brief-pairboard-web-extras) — roll back: git revert 1c803d3
+- 2026-12-29 — A letter O for a zero in a date ("O9SEP") is read, in FAR 117 and Rotation (task/brief-pairboard-web-extras) — roll back: git revert 5e7f53b
