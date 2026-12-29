@@ -58,3 +58,19 @@ test('the other lines of the screen are not taken for flights', () => {
   const noHeaders = OCR.split('\n').filter((l) => !/^&\)/.test(l)).join('\n');
   assert.deepStrictEqual(legs(noHeaders), []);
 });
+
+test('letter O for a zero in the report date, only there: the date and the report time are read', () => {
+  const date = (d) => { const r = read('Rpt- 0600 ' + d + '\nDL9001 : ATL-MCO\nDep- 0700 ' + d); return [r.dateStr, r.schedReport]; };
+  for (const [seen, is] of [['O9SEP', '09SEP'], ['o9Sep', '09SEP'], ['1OOCT', '10OCT'], ['2OOCT', '20OCT'], ['3ONOV', '30NOV'], ['O6OCT', '06OCT'], ['09SEP', '09SEP'], ['6OCT', '6OCT'], ['16OCT', '16OCT']])
+    assert.deepStrictEqual(date(seen), [is, '0600'], seen);
+});
+
+test('an O in a flight number or an airport stays what it was', () => {
+  const t = 'Rpt- 0600 O9SEP\nDL9OO1 : ORD-OAK\nDep- 0700 O9SEP\nArr- 0930 O9SEP\nBlk- 2:30\n';
+  assert.deepStrictEqual(legs(t), legs(t.replace(/O9SEP/g, '09SEP')));
+  assert.deepStrictEqual(legs(t), [['ORD', 'OAK', '0700', '0930', 150]]);
+});
+
+test('letters without a date after the report time are still no date', () => {
+  for (const d of ['OOCT', 'ORD', 'O9XYZ']) assert.ok(!/^\d+[A-Z]{3}$/.test(read('Rpt- 0600 ' + d + '\n').dateStr || ''), d);
+});
