@@ -246,3 +246,28 @@
 - **The Rotation check still takes each day's offset at noon.** Only a leg flown in the night the clocks change, before the change, can be
   an hour off; its block check then fails and the page doesn't say "Read completely" (never a wrong "No changes"). Not in this brief.
 - **Seen on one real trip, not built on** (Office Manager): TAFB CR = the package's TAFB, TAFB EX follows the flown times.
+
+## 2026-12-28 — Rotation view and screenshot reading (task/brief-pairboard-rotation-view) (opus)
+- **`PB.rotationView`: `model()` gives numbers and words, `html()` draws.** Everything comes from the reader and `compare`; a missing value is left out.
+- **The package's `FDP/MAX` is not used**: it stands there twice with different values and nothing in the repo proves which is the scheduled max. No limit on the planned side.
+- **POS-AB with other limits per seat: no line on the bar, both are said in the open day.** Drawing one could be the other pilot's.
+- **Limits from a screenshot over 24 h, or absolute below scheduled, make the reading incomplete.** No sum can prove them; the page says so.
+- **Credit bar: TBL + TBMU + TDHD + TDMU of the REGULAR line, plus the line above it (MCD, TRP, DPA, ADG)** (Office Manager, right to the minute on both real trips; replaces my
+  first version). The line under REGULAR has the same codes for totals of other ways to work out the pay: left out of the box, no guess at their meaning (they are in the text itself). HOL / CARVE / SIT / EDP: "Also
+  in the text", never a part. If it doesn't add up: no bar and "The parts don't add up to the credit". In the DEC package 37 of 282 trips keep a gap no code there explains.
+- **The limit is a clock time: report + scheduled max, added up in UTC, shown at the airport where the duty ends** ("8:02 to limit" was read as a time of day). If the text's FDP leaves out a deadhead at the
+  end, that is where the last flown leg ended, and the airport is named. Zone or report unknown: only the time left.
+- **`L` on report and release, also at 360 px.** There most days already had the times on a second line without it, and at 130 % text they still fit. Alt: "local" once per card, which is longer.
+- **"rerouted" = other airports, legs added or removed, another layover.** Only a flight number or deadhead: "changed". Moved times: no tag.
+- **Planned bars are measured from their own report**, like the drawing. The line at the top uses compare's own words; flown block still gets no difference.
+- **Each time in the reader now has the offset of its own moment** (was: noon of the day). Fixes the block check in the night the clocks change.
+- **Map: equirectangular, cut at the widest empty stretch of longitude**, so the Pacific is in the middle when needed. Outlines are inline in index.html
+  (offline and Android need no extra file). Made by `scripts/build_map.js`. NOT OpenFlights (licence).
+- **Positions checked against Wikidata, all 1013, not only 30**: 995 of 1011 within 5 km. 8 aren't in it by that code, 7 are US fields whose code means another place to IATA,
+  GWO is 17 km off there. PBI and KIV (old codes) use DJT and RMO. No position: ISN NYC PFN REP SXF TXL → named, not drawn.
+- **Trips from the bid package: the view can draw them (tested), but no button in Pairings.** That page has its own detail window; not little work.
+- **Screenshot reading counts as "ready" only when all 4 files are in the cache under the app's own address.** Flags and CDN copies don't count: the reader asks for no others.
+- **PB.version was 2.0.9 while the cache was v2.0.27**, so downloads went into a cache that the next update, or the first start itself, threw away. Now the same number; a test keeps it so.
+- **An app update still removes the 15 MB** (sw.js deletes older caches). The line says so honestly; keeping them is proposed, not built.
+- **Without https (the preview at 192.168…) a browser has no cache**: there the line says "only with a connection".
+
