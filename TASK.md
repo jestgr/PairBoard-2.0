@@ -1,4 +1,35 @@
-# TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — CURRENT
+# TASK: The web app gets what only the Android app has (task/brief-pairboard-web-extras) — CURRENT
+
+Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-web-extras.md. From `main` 78dfba6 (v2.0.28).
+Rules are ported from pairboard-android (task/brief-pairboard-android-obtainium, 4ee53e1), not redesigned. No push, no merge. Port 5103 is left alone.
+
+## Goal
+Crew on iPhone and iPad get the trip strip, ranking dots, similar / compare, notes and the rest that Android has. One commit per item, in the
+brief's order, each one shippable and revertible alone.
+
+## Done when
+- [ ] 1 Screenshot reading survives an update (own cache, moved over, each file once)
+- [ ] 2 Trip strip on the card
+- [ ] 3 Ranking dots at the numbers
+- [ ] 4 Find similar, Compare
+- [ ] 5 FAR 117 "What it read"
+- [ ] 6 Notes per trip and package
+- [ ] 7 Short-rest limit, three extra sorts
+- [ ] 8 Bid package PDF stays after a reload
+- [ ] 9 "⋯" button with the card's actions
+- [ ] 10 Deadlines: "Add to calendar"
+- [ ] Look: real version in the badge, dark main button 4.5:1
+- [ ] Checks: DEC package, speed before / after, update from the live version, contract_check, secrets and names, pictures
+- [ ] CHANGELOG with rollback, DECISIONS, version
+
+## Progress
+- [x] 29 Dec: v2.0.28 is in `main`; Android rules and web code read
+- [x] 0789c80 (not by this run) took the rotation view off this branch; put back after asking Jeff (c24ddfd): same files as `main`
+
+## Open questions
+None that block.
+
+# TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — done, live in v2.0.28
 
 Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-view.md. From `main` b6c56c5 (v2.0.27).
 Drawings: /home/dev/apps/homelab-audit/ideas/rotation-look/ (look and behavior, not code). No push, no merge. Port 5103 is left alone.
