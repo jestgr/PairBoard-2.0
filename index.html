@@ -440,6 +440,26 @@
   color:var(--text-muted); font-weight:600; margin-bottom:6px;
 }
 
+/* How to use PairBoard */
+.help summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; cursor:pointer; list-style:none; }
+.help summary::-webkit-details-marker { display:none; }
+.help:not([open]) summary { border-bottom:0; }
+.help-arrow { display:inline-flex; flex:none; color:var(--text-secondary); }
+.help-arrow svg { width:18px; height:18px; stroke-width:2; }
+.help[open] > summary .help-arrow, .help-fold[aria-expanded="true"] .help-arrow { transform:rotate(90deg); }
+.help-body { padding:0 var(--s-5); }
+.help-block + .help-block { border-top:1px solid var(--border-subtle); }
+.help-head { display:flex; justify-content:space-between; margin:0; font-size:14px; font-weight:600; }
+.help-head button, .help-link { background:none; border:0; padding:0; min-height:44px; font:inherit; color:var(--text-primary); cursor:pointer; }
+.help-go { display:inline-flex; align-items:center; gap:8px; text-decoration:underline; text-underline-offset:3px; }
+.help-icon { display:inline-flex; }
+.help-icon svg { width:18px; height:18px; stroke-width:1.75; }
+.help-fold { display:flex; flex:1; align-items:center; justify-content:flex-end; }
+.help-fold.help-wide { justify-content:space-between; text-align:left; }
+.help-lines { margin:0; padding:0 0 12px 20px; font-size:13px; line-height:1.5; color:var(--text-primary); }
+.help-lines li + li { margin-top:4px; }
+.help-link { text-decoration:underline; text-underline-offset:3px; font-size:13px; }
+
 .settings-section {
   background:var(--bg-surface); border-radius:var(--r-lg);
   overflow:hidden; box-shadow:var(--shadow-sm);
@@ -3298,7 +3318,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 29,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 30,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.29',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -4118,8 +4138,8 @@ PB.theme = (function() {
 /* ============================================================
    NAV RENDERER — reads module registry, builds sidebar
    ============================================================ */
-PB.renderNav = function() {
-  var nav = document.getElementById('pb-nav');
+/* The screens in the menu, in its order */
+PB.menu = function() {
   var order = ['dashboard','pairings','calendar','far117','rotation','reserve','pdf'];
   var mods = PB.modules.list().filter(function(m) { return !m.hidden; });
   mods.sort(function(a, b) {
@@ -4127,6 +4147,11 @@ PB.renderNav = function() {
     if (ai === -1) ai = 99; if (bi === -1) bi = 99;
     return ai - bi;
   });
+  return mods;
+};
+PB.renderNav = function() {
+  var nav = document.getElementById('pb-nav');
+  var mods = PB.menu();
   var activeId = PB.modules.active() && PB.modules.active().id;
   nav.innerHTML = mods.map(function(m) {
     var cur = m.id === activeId ? ' aria-current="page"' : '';
@@ -5079,6 +5104,122 @@ PB.legacy.far117 = (function() {
      MODULES
      ============================================================ -->
 
+<!-- How to use PairBoard: the texts (one list) and the card at the top of Settings -->
+<script>
+/* PB.help: start */
+// The rule (CLAUDE.md): every change a pilot can see updates this in the same commit. As few words as possible.
+// A line: b = the name in bold, t = what it does (12 words together at most), at = [label, anchor] of what it names:
+// the anchor is on one line of the app and the label on that line (tests/help/help.test.js).
+PB.help = {
+  start: [
+    { b: 'Import', t: '↑ Import PDF, pick your seat, choose the bid package.', at: [['Import PDF', 'class="topbar__btn-label"']] },
+    { b: 'Choose', t: 'In Pairings, filter and star the trips you like.' },
+    { b: 'Bid', t: 'Filters › PBS Bid › Text To Copy › Copy Full Bid.', at: [['📋 PBS Bid: The Lines To Enter', "'📋 PBS Bid"], ['Text To Copy', "tab('r', 'raw'"], ['📋 Copy Full Bid', 'onclick="navigator.clipboard.writeText(']] }
+  ],
+  screens: {
+    dashboard: [
+      { b: 'Overview', t: 'trip lengths, pay, check-in times, layovers, busiest days.' },
+      { b: 'By trip length', t: 'tap one to see those trips.', at: [['By trip length — tap to drill down', 'tap to drill down']] },
+      { b: 'Deadlines', t: 'key bid dates; add coming ones to your calendar.', at: [['Deadlines', '<span data-icon="calendar"></span> Deadlines'], ['Add to calendar', 'onclick="window.pbDeadlinesToCalendar()"']] }
+    ],
+    pairings: [
+      { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
+      { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
+      { b: 'Strip', t: 'the trip over time; dark is duty, dots legs.', at: [['Trip strip', "row('Trip strip'"]] },
+      { b: 'Colour dots', t: 'green best, red worst, among same-length trips.', at: [['Ranking dots', "row('Ranking dots'"]] },
+      { b: 'Filters', t: 'build your PBS bid line by line.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">']] }
+    ],
+    calendar: [
+      { b: 'Month', t: 'how many trips start each day, by length.' },
+      { b: '☆ Favs, Filtered', t: 'show just those trips.', at: [['☆ Favs', 'id="pb-cal-fav-btn" '], ['Filtered', 'id="pb-cal-filtered-btn"']] },
+      { b: 'Tap a day', t: 'trips starting or flying then; mark pre-awards.', at: [['Starts this day (', "{ id: 'starts',"], ['Touches this day (', "{ id: 'touches',"]] },
+      { b: 'Pre-Awards', t: 'booked days; Pairings can hide trips that clash.', at: [['📋 Pre-Awards', 'id="pb-cal-pa-btn" '], ['⊘ Pre-Awards', "'⊘ Pre-Awards' +"]] }
+    ],
+    far117: [
+      { b: 'FDP / LATT', t: 'duty limit and latest acceptable takeoff.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
+      { b: '📸 📝', t: 'fill it in from a screenshot or pasted text.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
+      { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
+    ],
+    rotation: [
+      { b: 'Read', t: 'pasted text or screenshot: your trip on a map.', at: [['Read text', "id + '-read\">"], ['Screenshot', 'card__title">Screenshot<']] },
+      { b: 'Tap a day', t: 'legs, FDP and block-in limit.' },
+      { b: 'Find the original', t: 'what changed since the bid package.', at: [['Find the original', "(side === 'flown' ? 'Find the original'"]] }
+    ],
+    reserve: [
+      { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
+      { b: 'Structure', t: 'X-days, on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
+      { b: 'Pay', t: 'reserve pay for your category.', at: [['Pay', 'data-v="pay"']] },
+      { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
+      { b: 'RAW', t: 'your RAW score and group.', at: [['RAW', 'data-v="raw"']] }
+    ],
+    pdf: [
+      { b: 'The PDF', t: 'read it and find text, offline too.', at: [['Find', 'id="pdfv-found"']] }
+    ],
+    res_coverage: [
+      { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
+      { b: 'Trades', t: 'tap days: can you drop or pick up?' }
+    ]
+  },
+  good: [
+    { b: 'Private', t: 'your data stays on this device.' },
+    { b: 'Offline', t: 'works without internet; first get screenshot reading (15 MB).', at: [['Offline Assets &amp; Storage', 'card__title">Offline Assets']] },
+    { b: 'L after a time', t: 'local time there.' },
+    { b: 'Install', t: 'Safari › Share, or Chrome ⋮ › Add to Home Screen.' },
+    { b: 'Not official', t: 'check limits and pay against company sources.' }
+  ]
+};
+/* PB.help: end */
+
+// The card. Closed it is one line. A screen's name goes there; the arrow beside it folds the block. Only "Start here" is open.
+// PB.showHelp(): Settings with the card open (the empty Dashboard's link).
+PB.helpCard = (function() {
+  var wanted = false;
+  var e = PB.escapeHtml;
+  function lines(list, tag) {
+    return '<' + tag + ' class="help-lines">' + list.map(function(l) { return '<li><b>' + e(l.b) + ':</b> ' + e(l.t) + '</li>'; }).join('') + '</' + tag + '>';
+  }
+  function block(key, name, body, open, screen) {
+    var id = 'pb-help-' + key;
+    var arrow = '<span class="help-arrow" aria-hidden="true" data-icon="chevron-right"></span>';
+    var head = screen
+      ? '<button type="button" class="help-go" data-go="' + key + '" aria-label="Go to ' + e(name) + '"><span class="help-icon" aria-hidden="true" data-icon="' + screen.icon + '"></span><span>' + e(name) + '</span></button>' +
+        '<button type="button" class="help-fold" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + e(name) + ' help">' + arrow + '</button>'
+      : '<button type="button" class="help-fold help-wide" aria-expanded="' + open + '" aria-controls="' + id + '"><span>' + e(name) + '</span>' + arrow + '</button>';
+    return '<section class="help-block"><h4 class="help-head">' + head + '</h4><div id="' + id + '"' + (open ? '' : ' hidden') + '>' + body + '</div></section>';
+  }
+  function html() {
+    return '<details class="card help" id="pb-help"><summary class="card__header"><h3 class="card__title">How to use PairBoard</h3>' +
+      '<span class="help-arrow" aria-hidden="true" data-icon="chevron-right"></span></summary><div class="help-body">' +
+      block('start', 'Start here', lines(PB.help.start, 'ol'), true) +
+      PB.menu().filter(function(m) { return PB.help.screens[m.id]; }).map(function(m) {
+        return block(m.id, m.title, lines(PB.help.screens[m.id], 'ul'), false, m);
+      }).join('') +
+      block('good', 'Good to know', lines(PB.help.good, 'ul'), false) +
+      '</div></details>';
+  }
+  function wire(root) {
+    var card = root.querySelector('#pb-help');
+    card.addEventListener('click', function(ev) {
+      var go = ev.target.closest('.help-go'), fold = ev.target.closest('.help-fold');
+      if (go) PB.navigate(go.getAttribute('data-go'));
+      if (fold) {
+        var open = fold.getAttribute('aria-expanded') !== 'true';
+        fold.setAttribute('aria-expanded', open);
+        document.getElementById(fold.getAttribute('aria-controls')).hidden = !open;
+      }
+    });
+    if (wanted) {
+      wanted = false;
+      card.open = true;
+      setTimeout(function() { card.scrollIntoView(); card.querySelector('summary').focus({ preventScroll: true }); }, 0);
+    }
+  }
+  PB.showHelp = function() { wanted = true; PB.navigate('settings'); };
+  return { html: html, wire: wire };
+})();
+</script>
+
 <!-- Settings module -->
 <script>
 (function registerSettings() {
@@ -5131,6 +5272,8 @@ PB.legacy.far117 = (function() {
           '<h2 class="page-title">Settings</h2>',
           '<p class="page-subtitle">Preferences are stored locally on this device. Nothing is sent to any server.</p>',
         '</div>',
+
+        PB.helpCard.html(),
 
         '<div class="card">',
           '<div class="card__header"><h3 class="card__title">General</h3></div>',
@@ -5320,6 +5463,7 @@ PB.legacy.far117 = (function() {
         });
       }
       refreshOfflineSettings();
+      PB.helpCard.wire(root);
 
       /* --- wire controls --- */
       wireSeg('pref-theme', function(v) { PB.theme.apply(v); });
@@ -12413,6 +12557,7 @@ function renderDayPairingsPanel(dk) {
             '<div class="pb-empty__title">No pairing data yet</div>' +
             '<div class="pb-empty__sub">Import a pairing PDF to populate your dashboard.</div>' +
             '<div style="margin-top:14px;"><button class="btn btn--primary" onclick="openImportModal()">Import PDF</button></div>' +
+            '<div style="margin-top:8px;"><button type="button" class="help-link" onclick="PB.showHelp()">New here? How it works</button></div>' +
           '</div></div></div>';
         PB.renderIcons(root);
         return;
