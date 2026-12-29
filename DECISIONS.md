@@ -292,3 +292,9 @@
 - **Deadlines on the 1st–20th = the calendar month before the bid month's name** (Office Manager's rule), not the month the period starts in. Real packages also start on the 1st (December 2026: 1–31 Dec), so it was wrong for more than MAR, APR, MAY and OCT. The year is the one that puts the bid month nearest the middle of the period. No bid month or no period: no dates, also not the bank deadline, and no button.
 - **Theme: the first script of the page reads the value as PB.storage writes it** (`"dark"` with quotes). Only dark and light count, anything else is "system". Alt: write it without quotes — every phone's saved choice would be lost once.
 - **Letter O as a zero only where a date's digit must be**: in front of a month's name in the FAR 117 report line; in Rotation's start date, green bar, "/02" of a report time, and a day number in front of a leg when it is the day it is or can come next. This replaces "pasted characters are exact" for these places only. The checks between bar, start date and first leg stay, and Rotation shows what it put right.
+
+## 2026-12-29 — FAR 117 "Clear" (task/brief-pairboard-web-extras, section C) (opus)
+- **All first values are in one `freshInputs()` per page** (FDP / LATT and 30 / 168). Opening, Clear / Reset and saving all use it, so a new input that is in there is cleared and saved by itself. `tests/far117/clear.test.js` fails for an input that isn't.
+- **The pilot's time zone answers for airports stay**: facts, not inputs. The base city becomes empty, because the page opens with it empty (it doesn't take the base from Settings).
+- **30 / 168 is saved without a date after Reset**, so a reload the next day opens on that day.
+- **The question first uses the browser's window**, because Android answers it there and reads the page straight after. A "no" within 0.2 s, or an error, means the window was blocked: then the app's own window. Alt: always the own window — breaks Android's reset.

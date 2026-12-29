@@ -30,6 +30,7 @@ brief's order, each one shippable and revertible alone.
 - [x] Update from v2.0.28 with stars, avoid, left-out date, filter, pre-award, settings, FAR 117 input: all the same, no store changed, no reader file downloaded again
 - [x] PDF: import, reload offline, view, find, replace, reset, delete, storage refused and full
 - [x] Section B: deadlines in the right month, theme stays, letter O in dates (84bbfab, 1c803d3, 5e7f53b); 328 tests
+- [x] Section C: FAR 117 Clear puts everything back, 30/168 Reset too, own window when the question is blocked; 334 tests
 
 ## Open questions
 None.

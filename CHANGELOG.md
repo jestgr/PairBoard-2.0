@@ -58,3 +58,4 @@
 - 2026-12-29 — Fix: the Deadlines window (and the calendar file) had the wrong month for packages that start on the 1st or 2nd; the 1st–20th are now in the month before the bid month (task/brief-pairboard-web-extras) — roll back: git revert 84bbfab
 - 2026-12-29 — Fix: a light or dark theme picked by hand was lost after a reload (task/brief-pairboard-web-extras) — roll back: git revert 1c803d3
 - 2026-12-29 — A letter O for a zero in a date ("O9SEP") is read, in FAR 117 and Rotation (task/brief-pairboard-web-extras) — roll back: git revert 5e7f53b
+- 2026-12-29 — Fix: ↺ on FAR 117 left the old crew, rest class, base and RAP, so the next duty could get a wrong limit; it now clears everything and is called Clear. 30/168 Reset also puts back "Rest started". Where the browser blocks the question, the app asks in its own window (task/brief-pairboard-web-extras) — roll back: git revert "$(git log -1 --format=%h --grep='^FAR 117: Clear puts')"

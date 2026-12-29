@@ -3898,6 +3898,21 @@ PB.ui = {
   confirm: function(message) {
     return window.confirm(message);
   },
+  /* A yes/no question that is never silent. opts: { text, ok: word on the button, onYes }. The browser's own window; where it
+     is blocked (it answers "no" before anyone can have read it, or fails) a window of the app. With a yes from the browser's
+     window onYes has run when this returns: the Android app counts on it. */
+  ask: function(opts) {
+    var asked = Date.now(), yes = false;
+    try { yes = window.confirm(opts.text); } catch (e) {}
+    if (yes) { opts.onYes(); return; }
+    if (Date.now() - asked > 200) return;
+    var m = PB.ui.modal({ title: opts.ok, width: 360, body:
+      '<p style="margin:0 0 16px;">' + PB.escapeHtml(opts.text) + '</p>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button class="btn btn--ghost" data-ask-no>Cancel</button><button class="btn btn--primary" data-ask-yes>' + PB.escapeHtml(opts.ok) + '</button></div>' });
+    m.el.querySelector('[data-ask-no]').addEventListener('click', m.close);
+    m.el.querySelector('[data-ask-yes]').addEventListener('click', function() { m.close(); opts.onYes(); });
+  },
   prompt: function(message, def) {
     return window.prompt(message, def == null ? '' : def);
   },
@@ -5517,35 +5532,42 @@ PB.legacy.far117 = (function() {
   // in PB.legacy.far117), but the MODULE is fully self-contained:
   // nothing else in the app reads or writes this state.
   // ============================================================
-  var F = {
-    // inputs
-    reportRaw: '',
-    reportMins: null,        // local minutes (at departure airport)
-    depApt: '',              // departure airport IATA (for Z conversion)
-    segments: 1,
-    crewType: '2pilot',
-    restClass: '1',
-    baseCity: '',
-    dutyDate: null,          // 'YYYY-MM-DD'
-    tzMode: 'auto',
-    tzManualZone: '',
+  // Every input with its first value, in this one place: the page opens with these, Clear puts them back and saveState saves
+  // them. A new input goes in here.
+  function freshInputs() {
+    return {
+      reportRaw: '',
+      reportMins: null,        // local minutes (at departure airport)
+      depApt: '',              // departure airport IATA (for Z conversion)
+      segments: 1,
+      crewType: '2pilot',
+      restClass: '1',
+      baseCity: '',
+      dutyDate: null,          // 'YYYY-MM-DD'
+      tzMode: 'auto',
+      tzManualZone: '',
 
-    aptZones: {},            // the pilot's answers for airports the app doesn't know: {XYZ: {like:'ATL'}} or {XYZ: {mins:-300, date:'YYYY-MM-DD'}}
+      // parsed legs from OCR [{depApt,arrApt,depLocal,arrLocal,depZ,arrZ,blockMins}]
+      legs: [],
 
-    // parsed legs from OCR [{depApt,arrApt,depLocal,arrLocal,depZ,arrZ,blockMins}]
-    legs: [],
+      // RAP (§117.21)
+      rapEnabled: false,
+      rapStartRaw: '',         // HHMM local at base (Z for calculations)
 
-    // RAP (§117.21)
-    rapEnabled: false,
-    rapStartRaw: '',         // HHMM local at base (Z for calculations)
+      // LATT inputs
+      latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' }
+    };
+  }
 
-    // LATT inputs
-    latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' },
+  var F = Object.assign(freshInputs(), {
+    // the pilot's answers for airports the app doesn't know: {XYZ: {like:'ATL'}} or {XYZ: {mins:-300, date:'YYYY-MM-DD'}}.
+    // Facts, not inputs: saved too, but Clear leaves them.
+    aptZones: {},
 
     // derived
     result: null,
     _countdownTimer: null
-  };
+  });
 
   // FAR 117 has two pages: FDP / LATT (this module) and the 30 / 168 rest check (window.pb168Module, below; it
   // was built for this but never shown). The page last used is kept in 'far117.tab'.
@@ -5663,7 +5685,7 @@ PB.legacy.far117 = (function() {
             '<button class="btn btn--ghost btn--sm" id="f117-ocr-btn" title="Import duty period from a screenshot">📸 Screenshot</button>',
             '<button class="btn btn--ghost btn--sm" id="f117-paste-btn" title="Paste schedule text directly">📝 Paste Text</button>',
             '<input type="file" id="f117-ocr-file" accept="image/*" style="display:none;">',
-            '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Reset all inputs">↺</button>',
+            '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Clear all inputs">↺ Clear</button>',
           '</div>',
           '<div data-ocr-line style="flex-basis:100%;"></div>',
         '</div>',
@@ -6985,18 +7007,17 @@ PB.legacy.far117 = (function() {
   // Helpers
   // ============================================================
   function resetAll(root) {
-    if (!PB.ui.confirm('Reset all FAR 117 inputs?')) return;
-    _read = null;
-    F.reportRaw = ''; F.reportMins = null;
-    F.depApt    = '';
-    F.dutyDate  = null;
-    F.segments  = 1;
-    F.legs      = [];
-    F.latt      = { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' };
-    F.result    = null;
-    if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
-    saveState();
-    render(root);
+    PB.ui.ask({ text: 'Clear all FAR 117 inputs?', ok: 'Clear', onYes: function() {
+      // a field left with a tap on the button may still have the focus; it would save its old text when the page is drawn again
+      var at = document.activeElement;
+      if (at && at.blur) at.blur();
+      _read = null;
+      window._f117LastOcrText = '';
+      Object.assign(F, freshInputs(), { result: null });
+      if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
+      saveState();
+      render(root);
+    } });
   }
 
   function showError(container, title, err) {
@@ -7387,23 +7408,9 @@ PB.legacy.far117 = (function() {
   }
 
   function saveState() {
-    PB.storage.set('far117.state', {
-      reportRaw: F.reportRaw,
-      reportMins: F.reportMins,
-      depApt: F.depApt,
-      segments: F.segments,
-      crewType: F.crewType,
-      restClass: F.restClass,
-      baseCity: F.baseCity,
-      dutyDate: F.dutyDate,
-      tzMode: F.tzMode,
-      tzManualZone: F.tzManualZone,
-      aptZones: F.aptZones,
-      rapEnabled: F.rapEnabled,
-      rapStartRaw: F.rapStartRaw,
-      legs: F.legs,
-      latt: F.latt
-    });
+    var out = { aptZones: F.aptZones };
+    Object.keys(freshInputs()).forEach(function(k) { out[k] = F[k]; });
+    PB.storage.set('far117.state', out);
   }
 
   function loadState() {
@@ -7440,24 +7447,22 @@ PB.legacy.far117 = (function() {
   // ============================================================
   // Module-local state
   // ============================================================
-  var R = {
-    mode: 'started',     // 'started' = anchor is restStart; 'ended' = anchor is restEnd
-    anchorDate: '',      // YYYY-MM-DD
-    anchorTime: '',      // HH:MM
-    proposedDate: '',
-    proposedTime: '',
-    result: null,
-    _tickTimer: null
-  };
+  // Every input with its first value, in this one place (see FAR 117's). anchorDate: empty = today.
+  function freshInputs() {
+    return {
+      mode: 'started',     // 'started' = anchor is restStart; 'ended' = anchor is restEnd
+      anchorDate: '',      // YYYY-MM-DD
+      anchorTime: '',      // HH:MM
+      proposedDate: '',
+      proposedTime: ''
+    };
+  }
+  var R = Object.assign(freshInputs(), { result: null, _tickTimer: null });
 
   function saveState() {
-    PB.storage.set('rest168.state', {
-      mode: R.mode,
-      anchorDate: R.anchorDate,
-      anchorTime: R.anchorTime,
-      proposedDate: R.proposedDate,
-      proposedTime: R.proposedTime
-    });
+    var out = {};
+    Object.keys(freshInputs()).forEach(function(k) { out[k] = R[k]; });
+    PB.storage.set('rest168.state', out);
   }
   function loadState() {
     var saved = PB.storage.get('rest168.state', null);
@@ -7618,15 +7623,13 @@ PB.legacy.far117 = (function() {
     });
 
     $('r168-reset').addEventListener('click', function() {
-      if (!PB.ui.confirm('Reset 30/168 inputs?')) return;
-      R.anchorDate = todayISO();
-      R.anchorTime = '';
-      R.proposedDate = '';
-      R.proposedTime = '';
-      R.result = null;
-      if (R._tickTimer) { clearInterval(R._tickTimer); R._tickTimer = null; }
-      saveState();
-      render(root);
+      PB.ui.ask({ text: 'Reset 30/168 inputs?', ok: 'Reset', onYes: function() {
+        Object.assign(R, freshInputs(), { result: null });
+        if (R._tickTimer) { clearInterval(R._tickTimer); R._tickTimer = null; }
+        saveState();                       // without a date: after a reload tomorrow it is tomorrow's
+        R.anchorDate = todayISO();
+        render(root);
+      } });
     });
   }
 
