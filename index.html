@@ -2198,6 +2198,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-on > :nth-child(2) > :first-child,
 .tf-on > :first-child > :first-child > :nth-child(3),
 .tf-on > :first-child > :first-child > :nth-child(4) { display:none; }
+.tf-on > :first-child > :first-child > :nth-child(-n+2) { white-space:nowrap; }
 .tf-on > :first-child > :first-child > :first-child { color:var(--tf-amber) !important; }     /* readable text: 4.5:1 */
 .tf-on > :first-child > :last-child > :last-child > :nth-child(-n+2),
 .tf-on > :nth-child(2) > :last-child > :first-child { color:var(--tf-end) !important; }
@@ -2239,6 +2240,21 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
 .tf-hol { top:0; height:2px; background:var(--tf-hol); }
 .tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* Find similar, Compare */
+#pb-list-notes:empty { display:none; }
+.list-note { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 6px 6px 12px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); font-size:13px; line-height:1.35; }
+.list-note + .list-note { margin-top:6px; }
+.list-note .btn, #pb-pairing-modal-actions .btn { height:44px; flex:none; }
+#pb-pairing-modal-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.cmp-cards { display:flex; flex-direction:column; gap:8px; }
+.cmp-cards .pb-trip-card { cursor:default; }
+.cmp { width:100%; margin-top:14px; border-collapse:collapse; font-size:13px; }
+.cmp th, .cmp td { padding:7px 4px; text-align:left; border-bottom:1px solid var(--border-subtle); }
+.cmp thead th, .cmp td { font-family:var(--font-mono); }
+.cmp tbody th { font-weight:400; color:var(--text-secondary); }
+.cmp-best { font-weight:700; color:#17733A; }
+[data-theme="dark"] .cmp-best { color:#30D158; }
+.cmp-note { margin-top:8px; font-size:12px; color:var(--text-tertiary); }
 /* Ranking dots; the pay and the ratio in the normal text colour, so green only means "best" */
 .rk { display:inline-block; width:8px; height:8px; margin-left:3px; border-radius:50%; box-sizing:border-box; vertical-align:middle; position:relative; top:-1px; background:var(--l); border:1px solid var(--le); }
 [data-theme="dark"] .rk { background:var(--d); border-color:var(--de); }
@@ -9500,6 +9516,101 @@ function addRanks(card, p, occ) {
 }
 // ── end of RANKING DOTS ──
 
+// ============================================================
+// FIND SIMILAR and COMPARE — as in the Android app (PairingQuery.similarTo, ComparePanel). Both only change what is
+// shown: no filter, no saved thing. Kept while the app is open.
+// ============================================================
+var _similarTo = null, _compareWith = null;        // pairing numbers
+// Same length, sharing at least half of its layover cities (a turn: other turns), over the whole package: itself first,
+// then most shared cities, then pay. null = no such trip.
+function similarTrips(all, number) {
+  var base = all.filter(function(p) { return p.number === number; })[0];
+  if (!base) return null;
+  var cities = function(p) { return Array.from(new Set(p.layoverStations || [])); }, own = cities(base);
+  return all.filter(function(p) { return p.days === base.days; }).map(function(p, i) {
+    var c = cities(p);
+    return { p: p, i: i, n: c.filter(function(x) { return own.indexOf(x) >= 0; }).length, fits: !c.length };
+  }).filter(function(x) { return own.length ? x.n * 2 >= own.length : x.fits; }).sort(function(a, b) {
+    return (b.p.number === number) - (a.p.number === number) || b.n - a.n || (b.p.payTL || 0) - (a.p.payTL || 0) || a.i - b.i;
+  }).map(function(x) { return x.p; });
+}
+// What the list shows: the filtered trips, or the ones like _similarTo (the search box still counts)
+function listedTrips() {
+  var like = _similarTo ? similarTrips(appState.pairings, _similarTo) : null;
+  if (!like) { _similarTo = null; return appState.filteredPairings; }
+  var box = document.getElementById('pb-search-input');
+  return like.filter(function(p) { return searchKeeps(p, box ? box.value : ''); });
+}
+function searchKeeps(p, text) {
+  var q = String(text || '').trim().toLowerCase();
+  return !q || p.number.toLowerCase().indexOf(q) >= 0 || (p.layoverStations || []).some(function(s) { return s.toLowerCase().indexOf(q) >= 0; });
+}
+function showList() {                              // the pairings page, from its top
+  closePairingDetail();
+  var active = PB.modules.active(), list;
+  if (active && active.id === 'pairings') renderTripList(); else PB.navigate('pairings');
+  if ((list = document.getElementById('pb-trip-list'))) list.scrollTop = 0;
+}
+function findSimilar(number) { _similarTo = number; showList(); }
+function pickCompare(number) {
+  if (!_compareWith || _compareWith === number) {
+    _compareWith = _compareWith === number ? null : number;
+    closePairingDetail();
+    renderTripList();
+    return;
+  }
+  var find = function(n) { return appState.pairings.filter(function(p) { return p.number === n; })[0]; }, a = find(_compareWith), b = find(number);
+  _compareWith = null;
+  closePairingDetail();
+  renderTripList();
+  if (a && b) showCompare(a, b);
+}
+// The five numbers of two trips, the better one marked. A number the package doesn't give is never better or worse.
+function compareRows(a, b) {
+  var text = function(p, m) {
+    var v = m.of(p);
+    return !(v > 0) ? '—' : m.key === 'ratio' ? v + '×' : m.key === 'tafb' && p.tafbRaw ? p.tafbRaw : decToHHMM(v);
+  };
+  return RANKED.map(function(m) {
+    var x = m.of(a), y = m.of(b), both = x > 0 && y > 0 && text(a, m) !== text(b, m);
+    return { what: m.what, a: text(a, m), b: text(b, m), better: !both ? null : (x > y) === m.more ? 'a' : 'b' };
+  });
+}
+function showCompare(a, b) {
+  var cell = function(t, best) { return '<td' + (best ? ' class="cmp-best"' : '') + '>' + (best ? '<span aria-label="better: ">✓</span> ' : '') + escapeHtml(t) + '</td>'; };
+  var modal = PB.ui.modal({ title: 'Compare', width: 560, body: '<div class="cmp-cards"></div><table class="cmp"><thead><tr><th></th><th>#' + escapeHtml(a.number) +
+    '</th><th>#' + escapeHtml(b.number) + '</th></tr></thead><tbody>' + compareRows(a, b).map(function(r) {
+      return '<tr><th scope="row">' + r.what + '</th>' + cell(r.a, r.better === 'a') + cell(r.b, r.better === 'b') + '</tr>';
+    }).join('') + '</tbody></table><p class="cmp-note">✓ = the better of the two for you: more pay and credit, less block and time away.</p>' });
+  [a, b].forEach(function(p) {
+    var card = buildPairingCard(p);
+    card.onclick = null;                           // the trip window would open behind this one
+    modal.el.querySelector('.cmp-cards').appendChild(card);
+  });
+}
+// The lines over the list: what is shown instead of the filtered trips, and the trip picked for comparing
+function renderListNotes() {
+  var el = document.getElementById('pb-list-notes');
+  if (!el) return;
+  var note = function(text, off, what) {
+    return '<div class="list-note"><span>' + text + '</span><button type="button" class="btn btn--secondary" data-off="' + what + '">' + off + '</button></div>';
+  };
+  el.innerHTML = (_similarTo ? note('Trips like <b>#' + escapeHtml(_similarTo) + '</b>: same length, shared layover cities', 'Show all again', 'similar') : '') +
+    (_compareWith ? note('<b>#' + escapeHtml(_compareWith) + '</b> is picked. Open the other trip and tap Compare', 'Cancel', 'compare') : '');
+  [].forEach.call(el.querySelectorAll('[data-off]'), function(b) {
+    b.onclick = function() { if (b.getAttribute('data-off') === 'similar') _similarTo = null; else _compareWith = null; renderTripList(); };
+  });
+}
+function renderTripActions(p) {                    // in the trip window
+  var el = document.getElementById('pb-pairing-modal-actions');
+  if (!el) return;
+  el.innerHTML = '<button type="button" class="btn btn--secondary">Find similar</button><button type="button" class="btn btn--secondary">' +
+    (_compareWith === p.number ? 'Picked for comparing (cancel)' : _compareWith ? 'Compare with #' + escapeHtml(_compareWith) : 'Compare with…') + '</button>';
+  el.children[0].onclick = function() { findSimilar(p.number); };
+  el.children[1].onclick = function() { pickCompare(p.number); };
+}
+// ── end of FIND SIMILAR and COMPARE ──
+
 // ── Standalone card builder — shared by renderTripList and dashboard drill-down ──
 function buildPairingCard(p) {
   var card = document.createElement('div');
@@ -9651,7 +9762,8 @@ function renderTripList() {
   var list = document.getElementById('pb-trip-list');
   if (!list) return;
   var countEl = document.getElementById('pb-trips-count');
-  var count = appState.filteredPairings.length;
+  var trips = listedTrips(), count = trips.length;
+  renderListNotes();
   if (countEl) countEl.textContent = count + ' pairing' + (count !== 1 ? 's' : '');
   list.innerHTML = '';
 
@@ -9660,9 +9772,7 @@ function renderTripList() {
     return;
   }
 
-  for (var i = 0; i < appState.filteredPairings.length; i++) {
-    list.appendChild(buildPairingCard(appState.filteredPairings[i]));
-  }
+  for (var i = 0; i < count; i++) list.appendChild(buildPairingCard(trips[i]));
 }
 
 // ============================================================
@@ -9799,6 +9909,7 @@ function showPairingDetail(p, survivingDays) {
       whyLines.join('') + '</div>';
   }
 
+  renderTripActions(p);
   var bannersEl = document.getElementById('pb-pairing-modal-banners');
   if (bannersEl) bannersEl.innerHTML = headerBannerHtml;
   document.getElementById('pb-pairing-modal-body').innerHTML = (bannersEl ? '' : headerBannerHtml) + highlighted;
@@ -11039,6 +11150,7 @@ PB.modules.register({
                 '<option value="pay-asc">Sort: Lowest Pay</option>' +
               '</select>' +
             '</div>' +
+            '<div id="pb-list-notes" role="status"></div>' +
             '<div class="pb-trip-list" id="pb-trip-list"></div>' +
           '</div>' +
         '</div>' +
@@ -18216,6 +18328,7 @@ PB.rotationView = (function() {
       <button class="pb-pairing-modal-close" id="pb-pairing-modal-close" aria-label="Close">✕</button>
     </div>
     <div class="pb-pairing-modal-body-wrap">
+      <div id="pb-pairing-modal-actions"></div>
       <div id="pb-pairing-modal-calendar" style="margin-bottom:16px;"></div>
       <div id="pb-pairing-modal-banners"></div>
       <pre id="pb-pairing-modal-body" class="pb-pairing-modal-pre"></pre>
