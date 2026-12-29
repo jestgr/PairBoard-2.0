@@ -1,4 +1,25 @@
-# TASK: The web app gets what only the Android app has (task/brief-pairboard-web-extras) — CURRENT
+# TASK: "How to use PairBoard" in Settings, kept true by a test (task/brief-pairboard-help) — CURRENT
+
+Brief (Office Manager, 29 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-help.md. From `main` v2.0.29. New version v2.0.30.
+No push, no merge.
+
+## Goal
+A pilot new to the app finds, in Settings, what each function does, in as few words as possible; it can't silently go stale.
+
+## Done when
+- [ ] Help is the first card in Settings (closed = one line); "New here? How it works" on the empty Dashboard
+- [ ] Start here / one folding block per screen (menu order, icon, name, tap goes there) / Good to know
+- [ ] Every line checked in the app; texts in one list `PB.help`; 12 words a line, 5 lines a screen
+- [ ] 360 px, light, dark, screen reader, offline
+- [ ] Repo `CLAUDE.md` with the rule; test fails on stale help (proved in a copy)
+- [ ] Saved data, settings and Android's contract_check ids unchanged; v2.0.30, CHANGELOG, DECISIONS
+
+## Progress
+
+## Open questions
+None.
+
+# TASK: The web app gets what only the Android app has (task/brief-pairboard-web-extras) — done, in `main` (v2.0.29)
 
 Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-web-extras.md. From `main` 78dfba6 (v2.0.28).
 Rules are ported from pairboard-android (task/brief-pairboard-android-obtainium, 4ee53e1), not redesigned. No push, no merge. Port 5103 is left alone.
