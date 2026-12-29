@@ -2252,6 +2252,9 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
 .tf-hol { top:0; height:2px; background:var(--tf-hol); }
 .tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* Deadlines to the calendar */
+.tl-cal { display:flex; align-items:center; gap:12px; padding:12px 18px 0; font-size:12px; line-height:1.4; color:var(--text-secondary); }
+.tl-cal .btn { height:44px; flex:none; }
 /* The card's menu */
 .card-more { position:relative; background:none; border:0; padding:1px 5px; font-size:14px; line-height:1; font-weight:700; color:var(--text-secondary); cursor:pointer; }
 .card-more::before { content:""; position:absolute; inset:-14px -8px -14px 0; }
@@ -12529,6 +12532,56 @@ function renderDayPairingsPanel(dk) {
     '</div>';
   }
 
+  // ── "Add to calendar": the key (●) items still ahead, as an .ics file made here (the Android app's Deadlines.kt and
+  // Reminders.kt). The dates are the ones in the window. Each is an all-day event without a time zone, so it and its
+  // alarms (18:00 the evening before, 08:00 on the day) follow the clock where the pilot is. The id is the date + the
+  // item: added again, a calendar replaces the event it has. ──
+  function deadlinesAhead() {
+    return MONTHLY_TIMELINE.map(function(e) {
+      var d = resolveAnchorDate(e.anchor), st = statusForDate(d), first = e.events.filter(function(x) { return x.key; })[0];
+      return !st || st.state === 'past' || !first ? null : { date: d, title: first.text,
+        detail: [e.trigger].concat(e.events.filter(function(x) { return x !== first; }).map(function(x) { return x.text; })).join('\n') };
+    }).filter(Boolean);
+  }
+  function icsDay(d) { return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+  function icsLine(name, text) {                   // escaped, and folded at 75 bytes
+    var line = name + ':' + text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[;,]/g, '\\$&'), out = '', n = 0;
+    Array.from(line).forEach(function(c) {
+      var size = unescape(encodeURIComponent(c)).length;
+      if (n + size > 75) { out += '\r\n '; n = 1; }
+      out += c; n += size;
+    });
+    return out;
+  }
+  function deadlinesIcs(list, now) {
+    var stamp = now.toISOString().replace(/[-:]|\.\d+/g, ''), out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PairBoard//Bid deadlines//EN', 'CALSCALE:GREGORIAN'];
+    list.forEach(function(x) {
+      var next = new Date(x.date.getFullYear(), x.date.getMonth(), x.date.getDate() + 1);
+      var alarm = function(when, text) { out.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + when, icsLine('DESCRIPTION', text + x.title), 'END:VALARM'); };
+      out.push('BEGIN:VEVENT', 'UID:' + icsDay(x.date) + '-' + x.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@pairboard', 'DTSTAMP:' + stamp,
+        'DTSTART;VALUE=DATE:' + icsDay(x.date), 'DTEND;VALUE=DATE:' + icsDay(next), icsLine('SUMMARY', x.title), icsLine('DESCRIPTION', x.detail), 'TRANSP:TRANSPARENT');
+      alarm('-PT6H', 'Tomorrow: ');
+      alarm('PT8H', 'Today: ');
+      out.push('END:VEVENT');
+    });
+    return out.concat('END:VCALENDAR', '').join('\r\n');
+  }
+  window.pbDeadlinesToCalendar = function() {
+    var list = deadlinesAhead();
+    if (!list.length) return;
+    var url = URL.createObjectURL(new Blob([deadlinesIcs(list, new Date())], { type: 'text/calendar;charset=utf-8' })), a = document.createElement('a');
+    a.href = url; a.download = 'pairboard-deadlines.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    toast('Open the file “pairboard-deadlines.ics” to add ' + (list.length === 1 ? 'the deadline' : 'the ' + list.length + ' deadlines'), 'success');
+  };
+  function calendarRow() {
+    var n = deadlinesAhead().length;
+    return '<div class="tl-cal">' + (n ? '<button type="button" class="btn btn--secondary" onclick="window.pbDeadlinesToCalendar()">Add to calendar</button>' +
+        '<span>' + (n === 1 ? 'The 1 key date' : 'The ' + n + ' key dates') + ' (●) still ahead, with a reminder at 18:00 the evening before and at 08:00 on the day.</span>'
+      : '<span>No key date (●) is still ahead, so there is nothing to add to a calendar.</span>') + '</div>';
+  }
+
   window.openMonthlyTimeline = function() {
     var s = window._appStateRef || {};
     var bp = s.bidPeriodStart
@@ -12553,6 +12606,7 @@ function renderDayPairingsPanel(dk) {
           '<div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);">' + PB.escapeHtml(bp) + '</div></div>' +
           '<button class="pb-port-modal__close" onclick="document.getElementById(\'pb-tl-modal\').removeAttribute(\'data-open\');">✕</button>' +
         '</div>' +
+        calendarRow() +
         '<div class="pb-port-modal__body">' +
           (pre.length ? section('Prior Bid Periods (CQ Scheduling)', pre) : '') +
           section('Current Bid Period', inP) +
