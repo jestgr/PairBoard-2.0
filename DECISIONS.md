@@ -298,3 +298,11 @@
 - **The pilot's time zone answers for airports stay**: facts, not inputs. The base city becomes empty, because the page opens with it empty (it doesn't take the base from Settings).
 - **30 / 168 is saved without a date after Reset**, so a reload the next day opens on that day.
 - **The question first uses the browser's window**, because Android answers it there and reads the page straight after. A "no" within 0.2 s, or an error, means the window was blocked: then the app's own window. Alt: always the own window — breaks Android's reset.
+
+## 2026-12-29 — "How to use PairBoard" (task/brief-pairboard-help) (sonnet)
+- **The screen's name goes there; the arrow beside it folds the block.** One control can't do both, and a button inside a fold header is bad for screen readers. Alt: the whole row folds, with a separate "Go" link: more words.
+- **A help line names labels as `[label, anchor]`**: the anchor (an id or a bit of code) is on one line of `index.html`, the label must stand on that line. So a rename fails the test even when the same word is used elsewhere. Moving a label to another line fails too; then the anchor is updated. Alt: render every screen in the test — needs a browser.
+- **New controls are only caught in Settings, FAR 117 (with 30/168), Rotation and "⋯"**, as the brief asks. Elsewhere rule 1 in `CLAUDE.md` has to do it.
+- **The open card and blocks are not saved**: no new saved data; it always opens with only "Start here".
+- **`PB.menu()`** holds the menu's order, used by the menu and the help.
+- **Draft corrected:** Calendar numbers are trips *starting* that day (not touching); Install is one line without "Android / iPhone"; Start step 3 gives the real path to the copy button.
