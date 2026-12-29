@@ -92,7 +92,7 @@ test('a trip over the end of the month: DEC 31, then JAN 1', () => {
 });
 
 test('an unsure date is asked, never guessed', () => {
-  const typo = c.one(FLOWN.replace('DEC01', 'DECO1'));                                     // pasted characters are exact: no repair
+  const typo = c.one(FLOWN.replace('DEC01', 'DECX1'));                                     // only a letter O is taken for a digit in pasted text
   assert.deepStrictEqual([typo.start, typo.complete], [null, false]);
   assert.strictEqual(c.one(BAR.replace('01DEC', '07DEC') + '\n' + FLOWN).start, null);     // two sources disagree
   assert.strictEqual(c.one(FLOWN.replace('DEC01', 'DEC11')).start, null);                  // the first leg is on day 1
@@ -220,4 +220,23 @@ test("a crew member's experience line: accepted wherever it stands, never shown"
       }
     }
   }
+});
+
+test('pasted text: a letter O is a zero where a date\'s digit must be', () => {
+  const c = load(), whole = (t) => { const r = plain(c.one(t)); return { start: r.start, number: r.number, complete: r.complete, days: r.days.map((d) => [d.num, d.date, d.report, d.legs.map((x) => [x.flt, x.dh, x.dep, x.depT, x.arr, x.arrT, x.blk])]) }; };
+  const right = whole(FLOWN);
+  assert.strictEqual(right.start, '2026-12-01');
+  for (const [a, b] of [['DEC01 ', 'DECO1 '], ['|01DEC', '|O1DEC'], ['1335/02     ACTUAL REPORT TIME 1335/02', '1335/O2     ACTUAL REPORT TIME 1335/O2'], ['\n  1  1901', '\n O1  1901'], ['\n  2  1904', '\n O2  1904']])
+    assert.deepStrictEqual(whole(FLOWN.replace(a, b)), right, b);
+  assert.deepStrictEqual(whole(FLOWN.replace('DEC01 ', 'DECO1 ').replace('|01DEC', '|O1DEC')), right);
+  assert.ok(c.one(FLOWN.replace('DEC01 ', 'DECO1 ')).repairs.includes('DECO1 → DEC01'));
+});
+
+test('an O elsewhere is left alone: rotation number, flight number, airport; and a day that doesn\'t follow', () => {
+  const c = load();
+  const o = c.one(FLOWN.replace(/JFK/g, 'ORD').replace('  1904  SAV', '  19O4  SAV'));
+  assert.strictEqual(o.days[0].legs[0].dep, 'ORD');
+  assert.strictEqual(o.days[1].legs[0].flt, '19O4');
+  assert.notStrictEqual(c.one(FLOWN.replace('9001     POS-A', '9OO1     POS-A').replace(/^OSS.*/, '')).number, '9001');
+  assert.notStrictEqual((c.one(FLOWN.replace('\n  2  1904', '\n O9  1904')).days[1] || {}).num, 9);
 });

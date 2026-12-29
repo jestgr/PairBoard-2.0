@@ -39,7 +39,8 @@
 <script>
 (function bootTheme() {
   try {
-    var saved = localStorage.getItem('pb.theme') || 'system';
+    // PB.storage writes it as JSON: "dark" with its quotes. Anything else than a theme is 'system'.
+    var saved = { '"dark"': 'dark', '"light"': 'light' }[localStorage.getItem('pb.theme')] || 'system';
     var theme = saved;
     if (saved === 'system') {
       theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -174,6 +175,8 @@
   --text-on-accent: #FFFFFF;
 
   --accent:         #0B2545;
+  --accent-fill:    #0B2545;            /* behind --text-on-accent */
+  --accent-fill-hover: #163461;
   --accent-hover:   #163461;
   --accent-active:  #081a32;
   --accent-subtle:  rgba(11, 37, 69, 0.08);
@@ -233,6 +236,8 @@
     --text-on-accent: #FFFFFF;
 
     --accent:         #4A7FB8;
+    --accent-fill:    #3F72A8;          /* white text on it 5.0:1, on --accent 4.2:1 */
+    --accent-fill-hover: #4377AE;
     --accent-hover:   #5E93CC;
     --accent-active:  #3A6FA8;
     --accent-subtle:  rgba(74, 127, 184, 0.16);
@@ -291,6 +296,8 @@
 
   /* Primary — deep navy with aviation heritage, not obviously Delta */
   --accent:         #0B2545;
+  --accent-fill:    #0B2545;            /* behind --text-on-accent */
+  --accent-fill-hover: #163461;
   --accent-hover:   #163461;
   --accent-active:  #081a32;
   --accent-subtle:  rgba(11, 37, 69, 0.08);
@@ -334,6 +341,8 @@
 
   /* Lighter navy in dark mode for contrast */
   --accent:         #4A7FB8;
+  --accent-fill:    #3F72A8;            /* white text on it 5.0:1, on --accent 4.2:1 */
+  --accent-fill-hover: #4377AE;
   --accent-hover:   #5E93CC;
   --accent-active:  #3A6FA8;
   --accent-subtle:  rgba(74, 127, 184, 0.16);
@@ -448,11 +457,11 @@
 
 /* Buttons — old class aliases */
 .btn-primary {
-  background:var(--accent); color:var(--text-on-accent);
+  background:var(--accent-fill); color:var(--text-on-accent);
   padding:7px 14px; border-radius:var(--r-md); font-size:13px; font-weight:500;
   border:none; cursor:pointer;
 }
-.btn-primary:hover { background:var(--accent-hover); }
+.btn-primary:hover { background:var(--accent-fill-hover); }
 .btn-ghost {
   background:transparent; color:var(--text-primary);
   padding:7px 14px; border-radius:var(--r-md); font-size:13px;
@@ -633,8 +642,15 @@
   color:var(--text-primary); text-align:center;
 }
 .pb-pdf-scroll { flex:1; overflow:auto; padding:12px; background:var(--bg-app); }
+.pb-pdf-toolbar { flex-wrap:wrap; }
+#pdfv-find { display:flex; align-items:center; gap:8px; flex:1 1 260px; }
+#pdfv-find input { flex:1; min-width:0; height:44px; font-size:16px; }
+#pdfv-find .btn { height:44px; }
+#pdfv-found { font-size:12px; color:var(--text-secondary); white-space:nowrap; }
+.pdf-hit { position:absolute; background:#FFD60A; mix-blend-mode:multiply; border-radius:2px; }
+.pb-pdf-scroll { position:relative; }
 .pb-pdf-page-wrap {
-  margin-bottom:8px; display:flex; justify-content:center;
+  margin:0 auto 8px; position:relative;
   background:#fff; border-radius:var(--r-sm); box-shadow:var(--shadow-sm);
 }
 
@@ -755,7 +771,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sidebar__logo {
   width: 28px;
   height: 28px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
   border-radius: var(--r-sm);
   display: grid;
@@ -971,6 +987,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   .topbar .btn--secondary { padding: 0 var(--s-3); }
   .topbar__btn-label { display: none; }
 }
+@media (max-width: 389px) { .topbar { padding: 0 8px; } .topbar .btn--secondary { padding: 0 8px; } .topbar__right > * { margin-right: 0 !important; } .topbar__title { font-size: 15px; } }
 
 .topbar__left {
   display: flex;
@@ -1339,10 +1356,10 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .btn svg { width: 16px; height: 16px; stroke-width: 2; }
 
 .btn--primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
 }
-.btn--primary:hover { background: var(--accent-hover); }
+.btn--primary:hover { background: var(--accent-fill-hover); }
 .btn--primary:active { background: var(--accent-active); }
 
 .btn--secondary {
@@ -1846,7 +1863,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 }
 
 .f117-table tr.active-row td.active-cell {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
   font-weight: var(--weight-bold);
 }
@@ -2164,6 +2181,11 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   outline: none;
   cursor: pointer;
 }
+@media (max-width: 480px) {                       /* all of the sort button on the screen */
+  .pb-trips-toolbar { flex-wrap: wrap; gap: 8px; }
+  .pb-trips-toolbar .pb-fav-filter-btn, .pb-sort-select { height: 44px; white-space: nowrap; }
+  .pb-sort-select { margin-left: 0; flex: 1 1 100%; }
+}
 .pb-trip-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
 .pb-trip-list::-webkit-scrollbar { width: 6px; }
 .pb-trip-list::-webkit-scrollbar-thumb { background: var(--pb-border); border-radius: 3px; }
@@ -2177,6 +2199,126 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   display: block;
 }
 .pb-trip-card:hover { border-color: var(--pb-border-bright); background: var(--pb-bg-hover); }
+
+/* ── Trip face: the trip drawn to time on its card ───────────── */
+.pb-trip-card { --tf-amber:#8F5400; --tf-hol:#7C3AED; --tf-end:#17733A; --tf-duty:#3F3F46; --tf-track:#F1F1F3; --tf-alt:#E4E4E8; --tf-night:rgba(30,41,59,.10); --tf-over:#B3261E; --tf-red:#0B5CAD; --tf-ink:#FFFFFF; }
+[data-theme="dark"] .pb-trip-card { --tf-amber:#F5B030; --tf-hol:#C4B5FD; --tf-end:#30D158; --tf-duty:#D4D4D8; --tf-track:#26262A; --tf-alt:#36363C; --tf-night:rgba(0,0,0,.35); --tf-over:#FF6961; --tf-red:#64A8FF; --tf-ink:#1C1C1E; }
+.pb-trip-card.tf-on { display:flex; flex-direction:column; flex-shrink:0; content-visibility:auto; contain-intrinsic-size:auto 117px; }     /* drawn when it comes near the screen */
+.tf-on > .tf { order:1; }
+.tf-on > :nth-child(2) { order:2; }
+.tf-on > .tf-tip { order:3; }
+/* said by the strip and the dates row; still in the card for the Android app, which reads it */
+.tf-on > :nth-child(2) > :first-child,
+.tf-on > :first-child > :first-child > :nth-child(3),
+.tf-on > :first-child > :first-child > :nth-child(4) { display:none; }
+.tf-on > :first-child > :first-child > :nth-child(-n+2) { white-space:nowrap; }
+.tf-on > :first-child > :first-child > :first-child { color:var(--tf-amber) !important; }     /* readable text: 4.5:1 */
+.tf-on > :first-child > :last-child > :last-child > :nth-child(-n+2),
+.tf-on > :nth-child(2) > :last-child > :first-child { color:var(--tf-end) !important; }
+.tf-on > :nth-child(2) > :last-child { flex:1; display:flex; justify-content:space-between; align-items:center; }
+.tf-on [data-tip]::after { content:none; }          /* cut off at the card's edge; the page's own tip shows it */
+@media (max-width: 389px) {
+  .tf-on > :first-child { gap:4px !important; }
+  .tf-on > :first-child > :first-child > :nth-child(n+2) { margin-left:5px !important; }
+  .tf-on > :first-child > :last-child > :last-child > :last-child { margin-left:4px !important; }
+}
+.tf button { display:block; width:100%; text-align:left; background:none; border:0; padding:0; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf .tf-dates { position:relative; width:auto; max-width:calc(100% - 34px); font-family:var(--font-mono); font-size:11px; line-height:18px; color:var(--pb-text-muted); }
+.tf .tf-dates::before { content:""; position:absolute; inset:-24px -12px -2px 0; }        /* a finger's 44 px */
+.tf-on > :first-child [data-tip], .tf-on > :first-child button { position:relative; z-index:1; }
+.tf-dates > span { margin-right:5px; }
+.tf-date { display:inline-block; padding:0 4px; border-radius:4px; background:var(--pb-bg-deep); color:var(--text-primary); }
+.tf-date.tf-into { background:none; box-shadow:inset 0 0 0 1px var(--tf-amber); color:var(--tf-amber); }
+.tf-date.tf-left { background:none; box-shadow:none; color:var(--pb-text-muted); text-decoration:line-through; }
+.tf-date sup { font-size:8px; line-height:0; color:var(--tf-hol); font-weight:700; }
+.tf .tf-draw { min-height:46px; margin-top:3px; font-family:var(--font-mono); }
+.tf-row { position:relative; }
+.tf-row > span { position:absolute; white-space:pre; }
+.tf-times { font-size:10px; line-height:12px; color:var(--pb-text-muted); }
+.tf-times b { color:var(--text-primary); }
+.tf-cities { font-size:11px; line-height:15px; color:var(--text-primary); }
+.tf-draw .tf-amber { color:var(--tf-amber); }
+.tf-draw .tf-long { color:var(--tf-red); }
+.tf-draw .tf-end { color:var(--tf-end); }
+.tf-hotel { display:inline-block; width:11px; overflow:hidden; vertical-align:bottom; }
+.tf-strip { position:relative; height:18px; border-radius:4px; overflow:hidden; background-color:var(--tf-track);
+  background-image:linear-gradient(90deg, var(--tf-night) 12.5%, transparent 12.5% 50%, var(--tf-night) 50% 62.5%, transparent 62.5%), linear-gradient(90deg, transparent 50%, var(--tf-alt) 50%); }
+.tf-strip i { position:absolute; font-style:normal; }
+.tf-bar { top:2px; height:14px; border-radius:3px; background:var(--tf-duty); color:var(--tf-ink); font-size:9px; font-weight:700; line-height:14px; display:flex; gap:2px; align-items:center; justify-content:center; white-space:nowrap; }
+.tf-bar u { width:4.4px; height:4.4px; border-radius:50%; background:currentColor; flex:none; }
+.tf-bar u.tf-dh { background:none; box-shadow:inset 0 0 0 1px currentColor; }
+.tf-bar.tf-red { background:var(--tf-red); }
+.tf-bar.tf-near { background:var(--tf-amber); }
+.tf-bar.tf-over { background:var(--tf-over); }
+.tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
+.tf-hol { top:0; height:2px; background:var(--tf-hol); }
+.tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* Deadlines to the calendar */
+.tl-cal { display:flex; align-items:center; gap:12px; padding:12px 18px 0; font-size:12px; line-height:1.4; color:var(--text-secondary); }
+.tl-cal .btn { height:44px; flex:none; }
+/* The card's menu */
+.card-more { position:relative; background:none; border:0; padding:1px 5px; font-size:14px; line-height:1; font-weight:700; color:var(--text-secondary); cursor:pointer; }
+.card-more::before { content:""; position:absolute; inset:-14px -8px -14px 0; }
+.tf-on .pb-rating-group .card-more { position:absolute; z-index:2; right:2px; top:33px; width:44px; height:44px; padding:0 0 18px; font-size:18px; }
+.tf-on .pb-rating-group .card-more::before { content:none; }
+.cmp-cards .card-more { display:none; }
+.card-menu { display:flex; flex-direction:column; }
+.cm-item { display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:5px 0; border:0; background:none; color:var(--text-primary); text-align:left; font:inherit; }
+button.cm-item { cursor:pointer; }
+button.cm-item:hover b { text-decoration:underline; }
+.cm-item b { display:block; font-size:14px; font-weight:600; }
+.cm-item small { display:block; font-size:12px; color:var(--text-secondary); overflow-wrap:anywhere; }
+.cm-icon { width:24px; flex:none; text-align:center; font-size:16px; }
+.cm-row { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 6px 36px; }
+.cm-chip { min-height:44px; padding:0 12px; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-subtle); color:var(--text-primary); font-size:13px; cursor:pointer; }
+.cm-chip.cm-out { background:none; color:var(--text-secondary); text-decoration:line-through; }
+.cm-rate { padding-left:0; }
+.cm-rate .cm-chip { flex:1; font-weight:600; }
+.cm-rate .cm-best[aria-pressed="true"] { background:#17733A; border-color:#17733A; color:#FFF; }
+.cm-rate .cm-maybe[aria-pressed="true"] { background:#F5B030; border-color:#F5B030; color:#1C1C1E; }
+.cm-rate .cm-avoid[aria-pressed="true"] { background:#B3261E; border-color:#B3261E; color:#FFF; }
+.cm-said:empty { display:none; }
+.cm-said { padding:8px 10px; margin-bottom:4px; border-radius:6px; background:var(--bg-subtle); font-size:13px; }
+/* Notes */
+.trip-note { font-size:13px; line-height:1.4; font-style:italic; color:var(--text-secondary); overflow-wrap:anywhere; white-space:pre-wrap; }
+.trip-note:empty { display:none; }
+.pb-trip-card > .trip-note { order:4; margin-top:6px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+#pb-pairing-modal-actions .trip-note { flex-basis:100%; margin:2px 0 0; }
+.note-text { width:100%; height:auto; padding:10px; font-size:16px; line-height:1.4; box-sizing:border-box; resize:vertical; }
+.note-where { margin:8px 0 12px; font-size:12px; color:var(--text-secondary); }
+.note-buttons { display:flex; gap:8px; }
+.note-buttons .btn { height:44px; min-width:88px; }
+/* FAR 117: what it read */
+.f117-read p { margin:8px 0; font-size:12px; line-height:1.45; color:var(--text-secondary); }
+.f117-read .f117-read-none { color:#8F5400; font-weight:600; }
+[data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
+.f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
+.f117-read .btn { height:44px; }
+.f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
+/* Find similar, Compare */
+#pb-list-notes:empty { display:none; }
+.list-note { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 6px 6px 12px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); font-size:13px; line-height:1.35; }
+.list-note + .list-note { margin-top:6px; }
+.list-note .btn, #pb-pairing-modal-actions .btn { height:44px; flex:none; }
+#pb-pairing-modal-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.cmp-cards { display:flex; flex-direction:column; gap:8px; }
+.cmp-cards .pb-trip-card { cursor:default; }
+.cmp { width:100%; margin-top:14px; border-collapse:collapse; font-size:13px; }
+.cmp th, .cmp td { padding:7px 4px; text-align:left; border-bottom:1px solid var(--border-subtle); }
+.cmp thead th, .cmp td { font-family:var(--font-mono); }
+.cmp tbody th { font-weight:400; color:var(--text-secondary); }
+.cmp-best { font-weight:700; color:#17733A; }
+[data-theme="dark"] .cmp-best { color:#30D158; }
+.cmp-note { margin-top:8px; font-size:12px; color:var(--text-tertiary); }
+/* Ranking dots; the pay and the ratio in the normal text colour, so green only means "best" */
+.rk { display:inline-block; width:8px; height:8px; margin-left:3px; border-radius:50%; box-sizing:border-box; vertical-align:middle; position:relative; top:-1px; background:var(--l); border:1px solid var(--le); }
+[data-theme="dark"] .rk { background:var(--d); border-color:var(--de); }
+.rk-num { position:relative; }
+.rk-num::before { content:""; position:absolute; inset:-12px -4px -14px; }                 /* a finger's 44 px */
+.pb-trip-card.rk-on > :first-child > :last-child > :last-child > :nth-child(-n+2),
+.pb-trip-card.rk-on > :nth-child(2) > :last-child > :first-child { color:var(--text-primary) !important; }
+.pb-trip-card.rk-on > :nth-child(2) > :last-child > :first-child { background:var(--pb-bg-deep) !important; }
+.tf-tip { margin-top:8px; padding:8px 10px; border-radius:6px; background:var(--pb-bg-deep); color:var(--text-primary); font-size:12px; line-height:17px; white-space:pre-line; overflow-wrap:anywhere; }
 
 .pb-rating-group {
   display: inline-flex;
@@ -2564,8 +2706,8 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 }
 .btn-ghost    { background:none; border:1px solid var(--border-default); color:var(--text-secondary); padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
 .btn-ghost:hover { background:var(--bg-hover); }
-.btn-primary  { background:var(--accent); color:var(--text-on-accent); border:none; padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-weight:var(--weight-semibold); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
-.btn-primary:hover { background:var(--accent-hover); }
+.btn-primary  { background:var(--accent-fill); color:var(--text-on-accent); border:none; padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-weight:var(--weight-semibold); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
+.btn-primary:hover { background:var(--accent-fill-hover); }
 .btn-primary:disabled { opacity:0.4; pointer-events:none; }
 .filter-input { background:var(--bg-app); border:1px solid var(--border-default); border-radius:var(--r-sm); padding:6px 10px; font-size:var(--text-sm); color:var(--text-primary); width:100%; box-sizing:border-box; font-family:var(--font-ui); }
 .filter-input:focus { border-color:var(--amber); outline:none; }
@@ -2818,7 +2960,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
     <div class="sidebar__brand">
       <div class="sidebar__logo" aria-hidden="true">PB</div>
       <div>
-        <div class="sidebar__title">PairBoard <span style="font-size:10px;padding:1px 5px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;margin-left:4px;vertical-align:middle;">v2.1.0</span></div>
+        <div class="sidebar__title">PairBoard <span style="font-size:10px;padding:1px 5px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;margin-left:4px;vertical-align:middle;" data-app-version></span></div>
         <div class="sidebar__subtitle">Tools</div>
       </div>
     </div>
@@ -2849,13 +2991,13 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
           <span data-icon="menu"></span>
         </button>
         <h1 class="topbar__title" id="pb-topbar-title">PairBoard Tools</h1>
-        <span id="pb-topbar-version" style="font-size:10px;padding:2px 6px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;line-height:1.2;flex-shrink:0;">v2.1.0</span>
+        <span id="pb-topbar-version" style="font-size:10px;padding:2px 4px;letter-spacing:-.2px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;line-height:1.2;flex-shrink:0;" data-app-version></span>
       </div>
       <div class="topbar__right">
         <button class="btn btn--sm btn--secondary" onclick="openImportModal()" title="Import pairing PDF" style="margin-right:4px;">
           <span data-icon="upload"></span><span class="topbar__btn-label">Import PDF</span>
         </button>
-        <button class="icon-btn" id="pb-topbar-update-btn" type="button" aria-label="Force app update" title="Force update app build v2.1.0" style="margin-right:4px;" onclick="PB.forceUpdate()">
+        <button class="icon-btn" id="pb-topbar-update-btn" type="button" aria-label="Force app update" title="Force app update" style="margin-right:4px;" onclick="PB.forceUpdate()">
           <span data-icon="refresh"></span>
         </button>
         <button class="icon-btn" id="pb-reset-btn" type="button" aria-label="Reset data" title="Reset data" style="margin-right:4px;" onclick="openResetModal()">
@@ -3156,8 +3298,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 28,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
-  build: '2026.12.28',
+  patch: 29,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.29',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
@@ -3171,13 +3313,10 @@ PB.forceUpdate = function() {
       return Promise.all(regs.map(function(r) { return r.unregister(); }));
     }).then(function() {
       if ('caches' in window) {
-        return caches.keys().then(function(names) {
-          return Promise.all(names.map(function(n) { return caches.delete(n); }));
-        });
+        return PB.offlineAssets.dropCaches();
       }
     }).then(function() {
       try {
-        localStorage.removeItem('pb_offline_bundle_tesseract');
         localStorage.removeItem('pb_offline_bundle_pdfjs');
         localStorage.removeItem('pb_offline_bundle_appshell');
         localStorage.removeItem('pb_offline_deferred_until');
@@ -3195,16 +3334,21 @@ PB.forceUpdate = function() {
   }
 };
 
+// The version badges in the sidebar and the top bar
+[].forEach.call(document.querySelectorAll('[data-app-version]'), function(el) { el.textContent = 'v' + PB.version.toString(); });
+
 /* ============================================================
    PB.offlineAssets — Startup audit, downloader & cache manager
    ============================================================ */
 PB.offlineAssets = (function() {
+  // The screenshot reader's files live in a cache of their own that app updates leave alone; the same name as in sw.js.
+  var OCR_CACHE = 'pb-ocr-v1';
   var BUNDLES = {
     tesseract: {
       id: 'tesseract',
       name: 'Screenshot reading (Tesseract OCR)',
       size: '~15 MB',
-      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline.',
+      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline. Downloaded once: it stays when the app updates.',
       files: [
         './vendor/tesseract/tesseract.min.js',
         './vendor/tesseract/worker.min.js',
@@ -3402,15 +3546,12 @@ PB.offlineAssets = (function() {
 
       if (targetFiles.length === 0) return resolve({ completed: 0, errors: [] });
 
-      var shellCacheName = 'pb-shell-v' + PB.version.toString();
-      var runtimeCacheName = 'pb-runtime-v' + PB.version.toString();
-
       Promise.all([
-        caches.open(shellCacheName),
-        caches.open(runtimeCacheName)
+        caches.open('pb-shell-v' + PB.version.toString()),
+        caches.open(OCR_CACHE)
       ]).then(function(openedCaches) {
         var shellCache = openedCaches[0];
-        var runtimeCache = openedCaches[1];
+        var ocrCache = openedCaches[1];
         var completed = 0;
         var errors = [];
 
@@ -3445,38 +3586,16 @@ PB.offlineAssets = (function() {
             onProgress({ loaded: index, total: targetFiles.length, percent: pct, file: file, done: false });
           }
 
-          var matchPromises = [
-            shellCache.match(fullUrl),
-            shellCache.match(file),
-            runtimeCache.match(fullUrl),
-            caches.match(fullUrl)
-          ];
-          cdnList.forEach(function(cUrl) {
-            matchPromises.push(runtimeCache.match(cUrl));
-            matchPromises.push(caches.match(cUrl));
-          });
-
-          Promise.all(matchPromises).then(function(matches) {
-            var alreadyValidInCache = matches.some(function(m) {
-              return m && (m.ok || m.status === 0 || m.type === 'opaque');
-            });
-            if (alreadyValidInCache) {
+          caches.match(fullUrl).then(function(m) {
+            if (m && (m.ok || m.status === 0 || m.type === 'opaque')) {
               completed++;
               processFile(index + 1);
               return;
             }
 
-            function storeResponse(resp, fromCdnUrl) {
-              var puts = [
-                shellCache.put(fullUrl, resp.clone()).catch(function(){}),
-                shellCache.put(file, resp.clone()).catch(function(){}),
-                runtimeCache.put(fullUrl, resp.clone()).catch(function(){})
-              ];
-              cdnList.forEach(function(cUrl) {
-                puts.push(runtimeCache.put(cUrl, resp.clone()).catch(function(){}));
-                puts.push(shellCache.put(cUrl, resp.clone()).catch(function(){}));
-              });
-              return Promise.all(puts);
+            // Stored once, under the address the app asks for (it was up to 9 copies: two caches and every other address).
+            function storeResponse(resp) {
+              return (BUNDLES.tesseract.files.indexOf(file) >= 0 ? ocrCache : shellCache).put(fullUrl, resp);
             }
 
             // 1. Try local vendor path
@@ -3502,7 +3621,7 @@ PB.offlineAssets = (function() {
                 var cdnUrl = cdnList[cIdx];
                 fetch(cdnUrl, { mode: 'cors' }).then(function(cRes) {
                   if (cRes.ok || cRes.status === 0 || cRes.type === 'opaque') {
-                    return storeResponse(cRes, cdnUrl);
+                    return storeResponse(cRes);
                   } else {
                     throw new Error('CDN HTTP ' + cRes.status);
                   }
@@ -3548,7 +3667,7 @@ PB.offlineAssets = (function() {
         var fullUrl = resolveUrl(f);
         var cdnUrl = bundle.cdnFallbacks ? bundle.cdnFallbacks[f] : null;
         var keysToDelete = [f, fullUrl];
-        if (cdnUrl) keysToDelete.push(cdnUrl);
+        if (cdnUrl) keysToDelete = keysToDelete.concat(cdnUrl);
         openCaches.forEach(function(c) {
           keysToDelete.forEach(function(k) {
             deletes.push(c.delete(k));
@@ -3644,8 +3763,8 @@ PB.offlineAssets = (function() {
   }
 
   // ── Screenshot reading: is it on this phone? ───────────────
-  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: an app update
-  // or a phone short of space removes the files. Only the app's own addresses count, the reader asks for no others.
+  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: a phone
+  // short of space can remove the files (an app update keeps them). Only the app's own addresses count, the reader asks for no others.
   var OCR_BYTES = {
     './vendor/tesseract/tesseract.min.js': 67943,
     './vendor/tesseract/worker.min.js': 100861,
@@ -3668,7 +3787,7 @@ PB.offlineAssets = (function() {
     _getting = ocrMissing().then(function(missing) {
       if (!missing) throw new Error('This browser can\'t keep files.');
       var total = missing.reduce(function(n, f) { return n + OCR_BYTES[f]; }, 0), done = 0;
-      return caches.open('pb-shell-v' + PB.version.toString()).then(function(cache) {
+      return caches.open(OCR_CACHE).then(function(cache) {
         return missing.reduce(function(before, f) {
           return before.then(function() { return fetch(resolveUrl(f)); }).then(function(res) {
             if (!res.ok) throw new Error('The server answered ' + res.status + '.');
@@ -3736,7 +3855,22 @@ PB.offlineAssets = (function() {
     return ocrMissing().then(function(missing) { put(_getting ? 'getting' : !missing ? 'online' : missing.length ? 'missing' : 'ready'); });
   }
 
+  // "Update now" clears the app's caches; the screenshot reader's files stay. Copies an older version left elsewhere move first.
+  function dropCaches() {
+    return caches.open(OCR_CACHE).then(function(ocr) {
+      return BUNDLES.tesseract.files.reduce(function(before, f) {
+        var url = resolveUrl(f);
+        return before.then(function() { return Promise.all([ocr.match(url), caches.match(url)]); }).then(function(r) {
+          return !r[0] && r[1] && r[1].ok ? ocr.put(url, r[1]) : null;
+        }).catch(function() {});                                  // no room: that file is fetched again
+      }, Promise.resolve());
+    }).then(function() { return caches.keys(); }).then(function(names) {
+      return Promise.all(names.filter(function(n) { return n !== OCR_CACHE; }).map(function(n) { return caches.delete(n); }));
+    });
+  }
+
   return {
+    dropCaches: dropCaches,
     ocrMissing: ocrMissing,
     getOcr: getOcr,
     showOcrLines: showOcrLines,
@@ -3763,6 +3897,21 @@ PB.escapeHtml = escapeHtml;
 PB.ui = {
   confirm: function(message) {
     return window.confirm(message);
+  },
+  /* A yes/no question that is never silent. opts: { text, ok: word on the button, onYes }. The browser's own window; where it
+     is blocked (it answers "no" before anyone can have read it, or fails) a window of the app. With a yes from the browser's
+     window onYes has run when this returns: the Android app counts on it. */
+  ask: function(opts) {
+    var asked = Date.now(), yes = false;
+    try { yes = window.confirm(opts.text); } catch (e) {}
+    if (yes) { opts.onYes(); return; }
+    if (Date.now() - asked > 200) return;
+    var m = PB.ui.modal({ title: opts.ok, width: 360, body:
+      '<p style="margin:0 0 16px;">' + PB.escapeHtml(opts.text) + '</p>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button class="btn btn--ghost" data-ask-no>Cancel</button><button class="btn btn--primary" data-ask-yes>' + PB.escapeHtml(opts.ok) + '</button></div>' });
+    m.el.querySelector('[data-ask-no]').addEventListener('click', m.close);
+    m.el.querySelector('[data-ask-yes]').addEventListener('click', function() { m.close(); opts.onYes(); });
   },
   prompt: function(message, def) {
     return window.prompt(message, def == null ? '' : def);
@@ -4959,6 +5108,12 @@ PB.legacy.far117 = (function() {
     commuteExit:     { default: '20:00' },
     commuteEarly:    { default: '02:00' },   /* a release before this belongs to the evening before */
 
+    /* Trip cards */
+    cardStrip:       { default: true },
+    cardDots:        { default: true },
+    cardMenu:        { default: true },
+    shortRest:       { default: 720 },              // minutes, 8:00–24:00 in half hours
+
     /* Diagnostics */
     showDiagBadge:   { default: 'whenIssues', options: ['always', 'whenIssues', 'never'] },
     verboseLogging:  { default: false }
@@ -5045,6 +5200,20 @@ PB.legacy.far117 = (function() {
         '</div>',
 
         '<div class="card">',
+          '<div class="card__header"><h3 class="card__title">Trip cards</h3></div>',
+          '<div class="card__body card__body--flush">',
+            row('Trip strip', toggle('pref-card-strip', s.get('cardStrip', s.schema.cardStrip.default)),
+              'The trip drawn to time: duty days, layovers, start dates. Tap a mark to read what it is.'),
+            row('Ranking dots', toggle('pref-card-dots', s.get('cardDots', s.schema.cardDots.default)),
+              'A dot at each number: green is best for you, red is worst, among trips of the same length. Tap a number for the counts.'),
+            row('Menu button (⋯)', toggle('pref-card-menu', s.get('cardMenu', s.schema.cardMenu.default)),
+              'Best, maybe, avoid, leave out a date, show in the PDF, add to your bid, compare, share, note.'),
+            row('Short rest: under', select('pref-short-rest', PB.pairings.shortRestChoices(), PB.pairings.shortRestText()),
+              'A layover with less rest than this is amber on the strip. Default 12:00.'),
+          '</div>',
+        '</div>',
+
+        '<div class="card">',
           '<div class="card__header"><h3 class="card__title">Diagnostics</h3></div>',
           '<div class="card__body card__body--flush">',
             row('Diagnostic badge', segmented('pref-diag-badge', [
@@ -5071,6 +5240,8 @@ PB.legacy.far117 = (function() {
           '<div class="card__header"><h3 class="card__title">Data</h3></div>',
           '<div class="card__body card__body--flush">',
             row('Storage used', '<span class="u-mono u-muted" id="pb-storage-usage">' + formatBytes(PB.storage.usage()) + '</span>'),
+            row('Bid package PDF', '<span class="u-mono u-muted" id="pb-pdf-size">…</span> <button type="button" class="btn btn--sm btn--danger" id="pb-pdf-delete" style="height:44px;margin-left:8px;" hidden>Delete</button>',
+              'Kept on this device so you can open it without importing again. Your trips stay when you delete it.'),
             rowButton('Clear all preferences', 'btn--danger', 'pb-clear-prefs'),
           '</div>',
         '</div>',
@@ -5184,8 +5355,29 @@ PB.legacy.far117 = (function() {
         });
       });
 
+      wireToggle('pref-card-strip', function(v) { s.set('cardStrip', v); });
+      wireToggle('pref-card-dots', function(v) { s.set('cardDots', v); });
+      wireToggle('pref-card-menu', function(v) { s.set('cardMenu', v); });
+      root.querySelector('#pref-short-rest').addEventListener('change', function(e) { var t = e.target.value.split(':'); s.set('shortRest', t[0] * 60 + +t[1]); });
       wireToggle('pref-latt', function(v) { s.set('defaultLATT', v); });
       wireToggle('pref-verbose', function(v) { s.set('verboseLogging', v); PB.log.setVerbose(v); });
+
+      var pdfSize = root.querySelector('#pb-pdf-size'), pdfDelete = root.querySelector('#pb-pdf-delete');
+      var showPdf = function() {
+        return PB.pdfStore.info().then(function(r) {
+          pdfSize.textContent = !r.ok ? 'can\'t be read' : r.value ? formatBytes(r.value.size) : 'none';
+          pdfDelete.hidden = !(r.ok && r.value);
+        });
+      };
+      showPdf();
+      pdfDelete.addEventListener('click', function() {
+        if (!PB.ui.confirm('Delete the bid package PDF from this device? Your trips stay.')) return;
+        PB.pdfStore.clear().then(function(r) {
+          if (r.ok && window._appStateRef) window._appStateRef.pdfBytes = null;
+          toast(r.ok ? 'The PDF is deleted' : 'The PDF could not be deleted: ' + r.reason, r.ok ? 'success' : 'warn');
+          showPdf();
+        });
+      });
 
       root.querySelector('#pb-clear-prefs').addEventListener('click', function() {
         if (!PB.ui.confirm('Clear all preferences and reset to defaults? This does not delete any bid package data.')) return;
@@ -5204,9 +5396,7 @@ PB.legacy.far117 = (function() {
             return Promise.all(unregs);
           }).then(function() {
             if ('caches' in window) {
-              return caches.keys().then(function(names) {
-                return Promise.all(names.map(function(n) { return caches.delete(n); }));
-              });
+              return PB.offlineAssets.dropCaches();
             }
           }).then(function() {
             window.location.reload(true);
@@ -5342,35 +5532,42 @@ PB.legacy.far117 = (function() {
   // in PB.legacy.far117), but the MODULE is fully self-contained:
   // nothing else in the app reads or writes this state.
   // ============================================================
-  var F = {
-    // inputs
-    reportRaw: '',
-    reportMins: null,        // local minutes (at departure airport)
-    depApt: '',              // departure airport IATA (for Z conversion)
-    segments: 1,
-    crewType: '2pilot',
-    restClass: '1',
-    baseCity: '',
-    dutyDate: null,          // 'YYYY-MM-DD'
-    tzMode: 'auto',
-    tzManualZone: '',
+  // Every input with its first value, in this one place: the page opens with these, Clear puts them back and saveState saves
+  // them. A new input goes in here.
+  function freshInputs() {
+    return {
+      reportRaw: '',
+      reportMins: null,        // local minutes (at departure airport)
+      depApt: '',              // departure airport IATA (for Z conversion)
+      segments: 1,
+      crewType: '2pilot',
+      restClass: '1',
+      baseCity: '',
+      dutyDate: null,          // 'YYYY-MM-DD'
+      tzMode: 'auto',
+      tzManualZone: '',
 
-    aptZones: {},            // the pilot's answers for airports the app doesn't know: {XYZ: {like:'ATL'}} or {XYZ: {mins:-300, date:'YYYY-MM-DD'}}
+      // parsed legs from OCR [{depApt,arrApt,depLocal,arrLocal,depZ,arrZ,blockMins}]
+      legs: [],
 
-    // parsed legs from OCR [{depApt,arrApt,depLocal,arrLocal,depZ,arrZ,blockMins}]
-    legs: [],
+      // RAP (§117.21)
+      rapEnabled: false,
+      rapStartRaw: '',         // HHMM local at base (Z for calculations)
 
-    // RAP (§117.21)
-    rapEnabled: false,
-    rapStartRaw: '',         // HHMM local at base (Z for calculations)
+      // LATT inputs
+      latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' }
+    };
+  }
 
-    // LATT inputs
-    latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' },
+  var F = Object.assign(freshInputs(), {
+    // the pilot's answers for airports the app doesn't know: {XYZ: {like:'ATL'}} or {XYZ: {mins:-300, date:'YYYY-MM-DD'}}.
+    // Facts, not inputs: saved too, but Clear leaves them.
+    aptZones: {},
 
     // derived
     result: null,
     _countdownTimer: null
-  };
+  });
 
   // FAR 117 has two pages: FDP / LATT (this module) and the 30 / 168 rest check (window.pb168Module, below; it
   // was built for this but never shown). The page last used is kept in 'far117.tab'.
@@ -5479,6 +5676,7 @@ PB.legacy.far117 = (function() {
 
     root.innerHTML = [
       tabBar(tab),
+      readCard(),
       '<div class="card">',
         '<div class="card__header" style="flex-wrap:wrap;gap:8px;padding:12px 16px;">',
           '<h3 class="card__title" style="font-size:15px;font-weight:700;">Duty Day Parameters</h3>',
@@ -5487,7 +5685,7 @@ PB.legacy.far117 = (function() {
             '<button class="btn btn--ghost btn--sm" id="f117-ocr-btn" title="Import duty period from a screenshot">📸 Screenshot</button>',
             '<button class="btn btn--ghost btn--sm" id="f117-paste-btn" title="Paste schedule text directly">📝 Paste Text</button>',
             '<input type="file" id="f117-ocr-file" accept="image/*" style="display:none;">',
-            '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Reset all inputs">↺</button>',
+            '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Clear all inputs">↺ Clear</button>',
           '</div>',
           '<div data-ocr-line style="flex-basis:100%;"></div>',
         '</div>',
@@ -5732,11 +5930,13 @@ PB.legacy.far117 = (function() {
 
     var clearLegs = $('f117-clear-legs');
     if (clearLegs) clearLegs.addEventListener('click', function() {
+      _read = null;
       F.legs = [];
       saveState();
       render(root);
     });
 
+    wireReadCard(root);
     if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
     var ocrBtn   = $('f117-ocr-btn');
     var ocrFile  = $('f117-ocr-file');
@@ -5819,14 +6019,10 @@ PB.legacy.far117 = (function() {
       F.segments = parsed.legs.length;
       unknown = unknownAirports(F.legs);
 
-      var totBlk = 0;
-      parsed.legs.forEach(function(l) { if (l.blockMins) totBlk += l.blockMins; });
-      if (totBlk > 0) {
-        var bh = Math.floor(totBlk / 60), bm = totBlk % 60;
-        F.latt.blockRaw = bh + ':' + String(bm).padStart(2, '0');
-      }
+      fillLattBlock(parsed);
     }
 
+    _read = { text: txt, paste: true, parsed: parsed };
     saveState();
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
@@ -5835,6 +6031,43 @@ PB.legacy.far117 = (function() {
     toast('Imported ' + (parsed.legs ? parsed.legs.length : 0) + ' legs from rotation text', 'success');
     if (unknown.length) promptUnknownAirports(unknown, node);
   };
+
+  // Pasted text also fills the block time for the latest takeoff
+  function fillLattBlock(parsed) {
+    var totBlk = 0;
+    parsed.legs.forEach(function(l) { if (l.blockMins) totBlk += l.blockMins; });
+    if (totBlk > 0) F.latt.blockRaw = Math.floor(totBlk / 60) + ':' + String(totBlk % 60).padStart(2, '0');
+  }
+
+  // "What it read": the text behind the inputs after a screenshot or a paste, to correct and read again. Not saved.
+  var _read = null;                                // { text, paste, parsed, draft: as the pilot changed it }
+  function readCard() {
+    if (!_read) return '';
+    var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
+    var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
+      n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text;
+    return '<div class="card f117-read" id="f117-read-card">' +
+      '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
+        '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
+      '<div class="card__body" style="padding:12px 16px;">' +
+        '<div class="u-mono" style="font-size:12px;">' + escapeHtml(facts) + '</div>' +
+        '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
+          'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
+        '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
+        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed ? '' : ' disabled') + '>Read again</button>' +
+          '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
+      '</div></div>';
+  }
+  function wireReadCard(root) {
+    if (!_read) return;
+    var box = root.querySelector('#f117-read-text'), again = root.querySelector('#f117-read-again'), undo = root.querySelector('#f117-read-undo');
+    var show = function() { again.disabled = undo.disabled = box.value === _read.text; if (!box.value.trim()) again.disabled = true; };
+    box.addEventListener('input', function() { _read.draft = box.value; show(); });
+    undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
+    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
+    root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
+  }
 
   // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD' (this year), or null.
   function dutyDateFrom(parsed) {
@@ -5924,10 +6157,11 @@ PB.legacy.far117 = (function() {
     }
 
     // Report and date
-    var rptM = text.match(/Rpt\s*[-–:]*\s*([0-9IliOoSZ]{4})\s+(\d{1,2}[A-Za-z]{3})/i);
+    var rptM = text.match(/Rpt\s*[-–:]*\s*([0-9IliOoSZ]{4})\s+((?:[0O][1-9]|[12][0-9O]|3[0O1]|[1-9])(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)|\d{1,2}[A-Za-z]{3})/i);
     if (rptM) {
       result.schedReport = cleanDigits(rptM[1]);
-      result.dateStr = rptM[2].toUpperCase();
+      // "O9SEP", "1OOCT": in front of the month only a digit can stand, so a letter O there is a zero
+      result.dateStr = rptM[2].toUpperCase().replace(/^[0-9O]+(?=[A-Z]{3}$)/, function(d) { return d.replace(/O/g, '0'); });
     }
     var aprM = text.match(/Apr\s+Rpt\s*[-–:]*\s*([0-9IliOoSZ]{4})/i);
     if (aprM) result.actualReport = cleanDigits(aprM[1]);
@@ -6068,6 +6302,67 @@ PB.legacy.far117 = (function() {
     });
   }
 
+  // The text of a screenshot (or a corrected text, read again) → the page's inputs. What was there before is cleared first.
+  function useReadText(text, root, paste) {
+    window._f117LastOcrText = text;   // store for Raw OCR display
+
+    // Clear previous inputs before populating from new screenshot
+    F.reportRaw  = '';
+    F.reportMins = null;
+    F.depApt     = '';
+    F.dutyDate   = null;
+    F.segments   = 1;
+    F.legs       = [];
+    var parsed = parseEzioText(text);
+    var applied = [];
+
+    // Report time
+    var reportSrc = parsed.actualReport || parsed.schedReport;
+    if (reportSrc) {
+      F.reportRaw = reportSrc;
+      var rm = PB.legacy.far117.parseFlexMins(reportSrc, false);
+      if (rm != null) F.reportMins = rm;
+      applied.push('report ' + reportSrc);
+    }
+
+    // Date
+    var ocrDate = dutyDateFrom(parsed);
+    if (ocrDate) {
+      F.dutyDate = ocrDate;
+      applied.push('date ' + F.dutyDate);
+    }
+
+    // Legs — compute Z times if airport known
+    if (parsed.legs.length) {
+      F.legs = legsFrom(parsed);
+
+      // Set departure airport from first leg
+      if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
+        F.depApt = F.legs[0].depApt;
+      }
+      F.segments = F.legs.length;
+      applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
+
+      // Check for unknown airports
+      var unknown = unknownAirports(F.legs);
+      if (unknown.length) promptUnknownAirports(unknown, root);
+    }
+
+    if (paste) { F.latt.blockRaw = ''; fillLattBlock(parsed); }
+    _read = { text: text, paste: paste, parsed: parsed };
+
+    // NOTE: F.baseCity is intentionally NOT set from OCR.
+    // Base city comes from settings, manual input, or device only.
+
+    saveState();
+    var node = document.getElementById('pb-module-root') || root;
+    render(node);
+    if (F.reportMins != null) doCalc(node, { silent: true });
+    if (paste && F.latt.blockRaw) doLATT(node, { silent: true });
+    setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
+    setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
+  }
+
   function handleFar117OCR(root, file) {
     setOcrStatus(root, 'Preparing image…');
     preprocessOcrImage(file).then(function(processedFile) {
@@ -6094,60 +6389,7 @@ PB.legacy.far117 = (function() {
       return null;
     }).then(function(r) {
       if (!r || !r.data) return;
-      var text = (r.data.text || '').trim();
-      window._f117LastOcrText = text;   // store for Raw OCR display
-
-      // Clear previous inputs before populating from new screenshot
-      F.reportRaw  = '';
-      F.reportMins = null;
-      F.depApt     = '';
-      F.dutyDate   = null;
-      F.segments   = 1;
-      F.legs       = [];
-      var parsed = parseEzioText(text);
-      var applied = [];
-
-      // Report time
-      var reportSrc = parsed.actualReport || parsed.schedReport;
-      if (reportSrc) {
-        F.reportRaw = reportSrc;
-        var rm = PB.legacy.far117.parseFlexMins(reportSrc, false);
-        if (rm != null) F.reportMins = rm;
-        applied.push('report ' + reportSrc);
-      }
-
-      // Date
-      var ocrDate = dutyDateFrom(parsed);
-      if (ocrDate) {
-        F.dutyDate = ocrDate;
-        applied.push('date ' + F.dutyDate);
-      }
-
-      // Legs — compute Z times if airport known
-      if (parsed.legs.length) {
-        F.legs = legsFrom(parsed);
-
-        // Set departure airport from first leg
-        if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
-          F.depApt = F.legs[0].depApt;
-        }
-        F.segments = F.legs.length;
-        applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
-
-        // Check for unknown airports
-        var unknown = unknownAirports(F.legs);
-        if (unknown.length) promptUnknownAirports(unknown, root);
-      }
-
-      // NOTE: F.baseCity is intentionally NOT set from OCR.
-      // Base city comes from settings, manual input, or device only.
-
-      saveState();
-      var node = document.getElementById('pb-module-root') || root;
-      render(node);
-      if (F.reportMins != null) doCalc(node, { silent: true });
-      setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
-      setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
+      useReadText((r.data.text || '').trim(), root);
     }).catch(function(e) {
       setOcrStatus(root, 'OCR failed: ' + (e.message || String(e)), false);
     });
@@ -6765,17 +7007,17 @@ PB.legacy.far117 = (function() {
   // Helpers
   // ============================================================
   function resetAll(root) {
-    if (!PB.ui.confirm('Reset all FAR 117 inputs?')) return;
-    F.reportRaw = ''; F.reportMins = null;
-    F.depApt    = '';
-    F.dutyDate  = null;
-    F.segments  = 1;
-    F.legs      = [];
-    F.latt      = { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' };
-    F.result    = null;
-    if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
-    saveState();
-    render(root);
+    PB.ui.ask({ text: 'Clear all FAR 117 inputs?', ok: 'Clear', onYes: function() {
+      // a field left with a tap on the button may still have the focus; it would save its old text when the page is drawn again
+      var at = document.activeElement;
+      if (at && at.blur) at.blur();
+      _read = null;
+      window._f117LastOcrText = '';
+      Object.assign(F, freshInputs(), { result: null });
+      if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
+      saveState();
+      render(root);
+    } });
   }
 
   function showError(container, title, err) {
@@ -7166,23 +7408,9 @@ PB.legacy.far117 = (function() {
   }
 
   function saveState() {
-    PB.storage.set('far117.state', {
-      reportRaw: F.reportRaw,
-      reportMins: F.reportMins,
-      depApt: F.depApt,
-      segments: F.segments,
-      crewType: F.crewType,
-      restClass: F.restClass,
-      baseCity: F.baseCity,
-      dutyDate: F.dutyDate,
-      tzMode: F.tzMode,
-      tzManualZone: F.tzManualZone,
-      aptZones: F.aptZones,
-      rapEnabled: F.rapEnabled,
-      rapStartRaw: F.rapStartRaw,
-      legs: F.legs,
-      latt: F.latt
-    });
+    var out = { aptZones: F.aptZones };
+    Object.keys(freshInputs()).forEach(function(k) { out[k] = F[k]; });
+    PB.storage.set('far117.state', out);
   }
 
   function loadState() {
@@ -7219,24 +7447,22 @@ PB.legacy.far117 = (function() {
   // ============================================================
   // Module-local state
   // ============================================================
-  var R = {
-    mode: 'started',     // 'started' = anchor is restStart; 'ended' = anchor is restEnd
-    anchorDate: '',      // YYYY-MM-DD
-    anchorTime: '',      // HH:MM
-    proposedDate: '',
-    proposedTime: '',
-    result: null,
-    _tickTimer: null
-  };
+  // Every input with its first value, in this one place (see FAR 117's). anchorDate: empty = today.
+  function freshInputs() {
+    return {
+      mode: 'started',     // 'started' = anchor is restStart; 'ended' = anchor is restEnd
+      anchorDate: '',      // YYYY-MM-DD
+      anchorTime: '',      // HH:MM
+      proposedDate: '',
+      proposedTime: ''
+    };
+  }
+  var R = Object.assign(freshInputs(), { result: null, _tickTimer: null });
 
   function saveState() {
-    PB.storage.set('rest168.state', {
-      mode: R.mode,
-      anchorDate: R.anchorDate,
-      anchorTime: R.anchorTime,
-      proposedDate: R.proposedDate,
-      proposedTime: R.proposedTime
-    });
+    var out = {};
+    Object.keys(freshInputs()).forEach(function(k) { out[k] = R[k]; });
+    PB.storage.set('rest168.state', out);
   }
   function loadState() {
     var saved = PB.storage.get('rest168.state', null);
@@ -7397,15 +7623,13 @@ PB.legacy.far117 = (function() {
     });
 
     $('r168-reset').addEventListener('click', function() {
-      if (!PB.ui.confirm('Reset 30/168 inputs?')) return;
-      R.anchorDate = todayISO();
-      R.anchorTime = '';
-      R.proposedDate = '';
-      R.proposedTime = '';
-      R.result = null;
-      if (R._tickTimer) { clearInterval(R._tickTimer); R._tickTimer = null; }
-      saveState();
-      render(root);
+      PB.ui.ask({ text: 'Reset 30/168 inputs?', ok: 'Reset', onYes: function() {
+        Object.assign(R, freshInputs(), { result: null });
+        if (R._tickTimer) { clearInterval(R._tickTimer); R._tickTimer = null; }
+        saveState();                       // without a date: after a reload tomorrow it is tomorrow's
+        R.anchorDate = todayISO();
+        render(root);
+      } });
     });
   }
 
@@ -7958,6 +8182,15 @@ function ensureBidPeriod() {
   }
 }
 
+// The Android app's three extra ways to sort. What isn't known comes last.
+function extraSort(kind, a, b) {                   // null: not one of them
+  var known = function(v) { return v == null || v === 0 ? 1e6 : v; };
+  if (kind === 'credit-day')  return creditPerDay(b) - creditPerDay(a);
+  if (kind === 'tafb-asc')    return known(a.tafbHours) - known(b.tafbHours);
+  if (kind === 'checkin-asc') { var x = pairingCheckInMins(a), y = pairingCheckInMins(b); return (x == null ? 1e6 : x) - (y == null ? 1e6 : y); }
+  return null;
+}
+function creditPerDay(p) { return p.days > 0 ? (p.creditHours || 0) / p.days : 0; }
 function pairingCheckInMins(p) {
   if (!p.checkIn) return null;
   var s = String(p.checkIn).replace(':', '.').replace(/[^\d.]/g, '');
@@ -8946,6 +9179,8 @@ function applyFilters() {
   result.sort(function(a, b) {
     var scoreDiff = (b._awardScore||0) - (a._awardScore||0);
     if (scoreDiff !== 0) return scoreDiff;
+    var extra = extraSort(sort, a, b);
+    if (extra !== null) return extra || a.number.localeCompare(b.number);
     if (sort === 'number')      return a.number.localeCompare(b.number);
     if (sort === 'credit-desc') return (b.creditHours||0) - (a.creditHours||0);
     if (sort === 'credit-asc')  return (a.creditHours||0) - (b.creditHours||0);
@@ -8977,6 +9212,724 @@ function dayStartTime(depTime4) {
   return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
 }
 
+// A day's own alerts on the card: short / long turns, FDP over 10 hours
+function dayAlertTip(tripDay) {
+  if (!tripDay) return '';
+  var alerts = [];
+  tripDay.legs.forEach(function(leg) {
+    if (leg.turn) {
+      var t = parseFloat(leg.turn);
+      if (t < 1.0) alerts.push('Turn ' + leg.turn + ' (short)');
+      if (t > 2.0) alerts.push('Turn ' + leg.turn + ' (long)');
+    }
+    if (leg.fdpMax) {
+      var fdpActual = parseFloat(leg.fdpMax.split('/')[0]);
+      if (!isNaN(fdpActual) && fdpActual > 10.0)
+        alerts.push('FDP ' + leg.fdpMax.split('/')[0] + ' (>10)');
+    }
+  });
+  return alerts.join(' | ');
+}
+
+// ============================================================
+// TRIP FACE — the trip drawn to time on its card (the Android app's TripFace.kt / FaceCard.kt, same rules).
+// Times are hours from 00:00 on the first day: day 1 starts at the printed check-in, each later day at the end of the
+// one before + its printed rest; legs follow their printed times, a leg ends at departure + block. The labels show the
+// printed times. Nothing is parsed here. A trip with a day without legs or times has no face: its card stays as it was.
+// ============================================================
+var SHORT_REST_MIN = 12 * 60;                      // rests under this are shown as short: the default …
+var SHORT_REST_LOW = 8 * 60, SHORT_REST_HIGH = 24 * 60, SHORT_REST_STEP = 30;
+function shortRestLimit() {                        // … and the pilot's own (Settings), as TripFaces.clampShortRest
+  var v = Number(PB.settings.get('shortRest', SHORT_REST_MIN)) || SHORT_REST_MIN;
+  return Math.floor(Math.min(SHORT_REST_HIGH, Math.max(SHORT_REST_LOW, v)) / SHORT_REST_STEP) * SHORT_REST_STEP;
+}
+
+function faceClock(t) {                            // "0715" → 435
+  var m = /^(\d\d)(\d\d)$/.exec(String(t == null ? '' : t).trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+}
+function faceMins(t) {                             // "8.55", "13:20", ".45" → minutes
+  var m = /^(\d*)[.:](\d\d)$/.exec(String(t == null ? '' : t).trim());
+  return m && +m[2] < 60 ? +(m[1] || 0) * 60 + +m[2] : null;
+}
+function faceHM(min) { return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
+function faceTime(min) {                           // minutes → "07:15" on a 24-hour clock
+  if (min == null) return '—';
+  var m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+// The first time ≥ after (minutes on the trip's own clock) that reads clock on a 24-hour clock
+function faceNextAt(after, clock) {
+  var t = Math.floor(after / 1440) * 1440 + ((clock % 1440) + 1440) % 1440;
+  return t < after ? t + 1440 : t;
+}
+
+// The day's block against its FAR 117 max (kept as minRest by the parser), FAR and PWA duty against theirs
+function faceWarn(d) {
+  var found = [], over = false;
+  function check(label, value, max) {
+    var v = faceMins(value), m = faceMins(max);
+    if (v == null || !m || m - v > 30) return;
+    if (v > m) over = true;
+    found.push(label + ' ' + faceHM(v) + ' / ' + faceHM(m) + (v > m ? ' — over the max' : ' — within 30 min of the max'));
+  }
+  check('Block', d.dayBlock, d.minRest);
+  var lim = d.legs.filter(function(l) { return l.blkMax || l.fdpMax; }).pop();
+  [['FAR duty', lim && lim.blkMax], ['PWA duty', lim && lim.fdpMax]].forEach(function(x) {
+    var two = String(x[1] || '').split('/');
+    if (two.length === 2) check(x[0], two[0], two[1]);
+  });
+  return { warn: !found.length ? null : over ? 'over' : 'near', text: found.join('\n') };
+}
+
+// The duty periods on the time line (hours), or null
+function faceDuties(p) {
+  var days = p.tripDays || [], out = [], prevEnd = 0;
+  if (!days.length) return null;
+  for (var i = 0; i < days.length; i++) {
+    var d = days[i], dep0 = d.legs && d.legs.length ? faceClock(d.legs[0].depTime) : null;
+    if (dep0 == null) return null;
+    var rest = i ? faceMins(days[i - 1].restTime) : null, report;
+    if (!i) { report = faceMins(String(p.checkIn || '').replace(/^(\d+)$/, '$1.00')); if (report == null) report = dep0 - 60; if (report < 0) report += 1440; }
+    else report = rest != null ? prevEnd + rest : faceNextAt(prevEnd, dep0 - 60);
+    // a time zone change can print the first departure a little before the computed report: allow 3 h (between legs 4 h)
+    var t = Math.max(faceNextAt(report - 180, dep0), report), end = t, legs = [];
+    for (var j = 0; j < d.legs.length; j++) {
+      var l = d.legs[j];
+      if (j) {
+        var dep = faceClock(l.depTime);
+        if (dep == null) return null;
+        t = Math.max(faceNextAt(end - 240, dep), end);
+      }
+      var block = faceMins(l.block), arr = faceClock(l.arrTime);
+      end = block != null ? t + block : arr != null ? faceNextAt(t, arr) : t;
+      legs.push(l.isDH ? 'dh' : l.isRedeye ? 'redeye' : 'flown');
+    }
+    end += 30;
+    var w = faceWarn(d);
+    out.push({ letter: d.letter, start: report / 60, end: end / 60, startText: faceTime(i ? dep0 - 60 : report), legs: legs,
+      warn: w.warn, warnText: w.text, block: d.dayBlock ? String(d.dayBlock).replace('.', ':') : '', alert: dayAlertTip(d) });
+    prevEnd = end;
+  }
+  return out;
+}
+
+// The departure dates with their marks: left out by the pilot, running into the next bid period, holidays on a trip day
+function faceDates(p, occ, left, periodEnd) {
+  return occ.map(function(key) {
+    var after = 0, holidays = [];
+    for (var k = 0; k < p.days; k++) {
+      var d = occurrenceDate(key, k), name = getUSHoliday(d.getFullYear(), d.getMonth(), d.getDate());
+      if (periodEnd && d > periodEnd) after++;
+      if (name) holidays.push({ day: k, date: dateToKey(d), name: name, start: key });
+    }
+    return { date: key, excluded: !!(left && left.has(key)), after: after, holidays: holidays };
+  });
+}
+
+// Everything the card draws. occ: the trip's departure dates; left: Set of the dates left out; periodEnd: Date.
+function tripFace(p, occ, left, periodEnd, shortRest) {
+  var duties = faceDuties(p);
+  if (!duties) return null;
+  var last = duties[duties.length - 1], days = Math.max(p.days || 1, Math.ceil(last.end / 24)), td = p.tripDays;
+  var dates = faceDates(p, occ, left, periodEnd), into = dates.filter(function(d) { return d.after; });
+  var carry = into.filter(function(d) { return !d.excluded; }).pop() || into.pop() || null;
+  // where the bid period ends on the strip, for the latest start that runs past it; what of the trip is before it
+  var line = carry ? Math.round((periodEnd - occurrenceDate(carry.date, 0)) / 864e5) * 24 + 24 : null, part = null;
+  if (line != null) part = {
+    credit: td.reduce(function(sum, d, i) { return sum + (duties[i].start < line ? faceMins(d.tl) || 0 : 0); }, 0),
+    tafb: Math.max(0, Math.round((line - duties[0].start) * 60))
+  };
+  var lastLeg = td[td.length - 1].legs.slice(-1)[0], arr = faceClock(lastLeg.arrTime), holidays = {};
+  dates.forEach(function(d) {
+    if (!d.excluded) d.holidays.forEach(function(h) { (holidays[h.day] = holidays[h.day] || []).push(h); });
+  });
+  return {
+    days: days, span: days * 24, from: td[0].legs[0].depCity, to: lastLeg.arrCity, release: faceTime(arr == null ? null : arr + 30), duties: duties,
+    layovers: td.slice(0, -1).map(function(d) {
+      var rest = faceMins(d.restTime), arrCity = d.legs[d.legs.length - 1].arrCity, limit = shortRest || SHORT_REST_MIN;
+      return { city: d.layoverCity || arrCity || '?', rest: rest, short: rest != null && rest < limit, limit: limit,
+        mismatch: !!d.arrLayoverMismatch, arrCity: arrCity, hotel: d.hotel || '' };
+    }),
+    dates: dates, carry: carry, line: line != null && line > duties[0].start && line < last.end ? line : null,
+    part: part, periodEnd: periodEnd, holidays: holidays
+  };
+}
+
+// ── words ──
+var FACE_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function faceMonth(key, days) { return FACE_MONTHS[occurrenceDate(key, days || 0).getMonth()]; }
+function faceDate(key) { return faceMonth(key) + ' ' + +key.slice(8); }
+function faceDutyTip(f, i) {
+  var d = f.duties[i], dh = d.legs.filter(function(l) { return l === 'dh'; }).length;
+  return 'Day ' + d.letter + ' · report ' + d.startText + ' · ' + d.legs.length + ' leg' + (d.legs.length === 1 ? '' : 's') +
+    (dh ? ' (' + dh + ' deadhead)' : '') + (d.legs.indexOf('redeye') >= 0 ? ' · red-eye' : '') + (d.block ? ' · block ' + d.block : '') +
+    [d.warnText, d.alert].filter(Boolean).map(function(t) { return '\n⚠ ' + t.replace(/\n/g, '\n⚠ '); }).join('');
+}
+function faceLayoverTip(f, i) {
+  var l = f.layovers[i];
+  return 'Layover ' + l.city + (l.rest != null ? ' · rest ' + faceHM(l.rest) : '') + (l.short ? ' (short: under ' + faceHM(l.limit) + ')' : '') +
+    (l.hotel ? '\nHotel: ' + l.hotel.toLowerCase().replace(/(^|\s)\S/g, function(c) { return c.toUpperCase(); }) : '') +
+    (l.mismatch ? '\n⌂ The last flight lands at ' + (l.arrCity || '?') + ', the hotel is in ' + l.city : '');
+}
+function faceHolidayTip(hits) {
+  var by = {};
+  hits.forEach(function(h) { (by[h.name] = by[h.name] || []).push(h); });
+  return Object.keys(by).map(function(n) {
+    return 'Holiday: ' + n + ' (' + faceDate(by[n][0].date) + ') — on day ' + (by[n][0].day + 1) + ' when you start ' +
+      by[n].map(function(h) { return faceDate(h.start); }).join(', ');
+  }).join('\n');
+}
+function faceDateTip(d) {
+  return faceDate(d.date) + ' start' + (d.excluded ? ' — left out by you (open the trip to bring it back)' :
+      d.after ? ' — the last ' + (d.after === 1 ? 'day falls' : d.after + ' days fall') + ' after the bid period ends' : '') +
+    d.holidays.map(function(h) { return '\nHoliday: ' + h.name + ' (' + faceDate(h.date) + '), day ' + (h.day + 1) + ' of the trip'; }).join('');
+}
+function faceDatesTip(f, rule) {
+  if (f.dates.length <= 3) return f.dates.map(faceDateTip).join('\n');
+  return (/EXCPT/.test(rule) ? rule + '\n' : '') + 'Starts: ' + f.dates.map(function(d) {
+    return faceDate(d.date) + (d.after ? ' (into next period)' : '') + (d.excluded ? ' (left out)' : '') +
+      d.holidays.map(function(h) { return ' (' + h.name + ', day ' + (h.day + 1) + ')'; }).join('');
+  }).join(' · ');
+}
+function faceNextMonth(f) { return faceMonth(f.carry.date, f.days - 1); }
+function faceCarryTip(f) {
+  var mo = FACE_MONTHS[f.periodEnd.getMonth()];
+  return 'The bid period ends here (for the ' + faceDate(f.carry.date) + ' start): what\'s right of the dashed line flies in ' + faceNextMonth(f) + '.\n' +
+    'In ' + mo + ': credit ' + faceHM(f.part.credit) + ', time away ' + faceHM(f.part.tafb) + '.';
+}
+// What is at this hour of the strip; slop = hours a finger may be off, least = a bar's least width in hours
+function faceTipAt(f, h, slop, least) {
+  var hol = f.holidays[Math.floor(h / 24)], out = '';
+  for (var i = 0; i < f.duties.length && !out; i++) {
+    var d = f.duties[i];
+    if (h >= d.start - slop && h <= Math.max(d.end, d.start + least) + slop) out = faceDutyTip(f, i);
+  }
+  for (var g = 0; g < f.layovers.length && !out; g++) if (h > f.duties[g].end && h < f.duties[g + 1].start) out = faceLayoverTip(f, g);
+  if (f.line != null && Math.abs(h - f.line) <= slop) out = (out ? out + '\n' : '') + faceCarryTip(f);
+  if (hol) out = (out ? out + '\n' : '') + faceHolidayTip(hol);
+  return out || 'Report at ' + f.from + ' ' + f.duties[0].startText + ' · release at ' + f.to + ' ' + f.release;
+}
+// All of it, for a screen reader and the keyboard
+function faceAllTips(f) {
+  var out = ['Report at ' + f.from + ' ' + f.duties[0].startText];
+  f.duties.forEach(function(d, i) { out.push(faceDutyTip(f, i)); if (f.layovers[i]) out.push(faceLayoverTip(f, i)); });
+  out.push('Release at ' + f.to + ' ' + f.release);
+  if (f.line != null) out.push(faceCarryTip(f));
+  Object.keys(f.holidays).forEach(function(k) { if (k < f.days) out.push(faceHolidayTip(f.holidays[k])); });
+  return out.join('\n');
+}
+
+// ── drawing ──
+// Labels along the strip. One that would touch another moves to the next row, or is left out when none has room; keep =
+// always shown. items: { at (px), align 'start' | 'center' | 'end', w (px), keep, html }. → [{ x, row, html }], rows used
+function facePlace(items, width, rows) {
+  var GAP = 4, taken = [], out = [], used = 1;
+  for (var r = 0; r < rows; r++) taken.push([]);
+  items.map(function(it, i) { return i; }).sort(function(a, b) {
+    return (items[b].keep ? 1 : 0) - (items[a].keep ? 1 : 0) || items[a].at - items[b].at;
+  }).forEach(function(i) {
+    var it = items[i], x = it.align === 'start' ? it.at : it.align === 'center' ? it.at - it.w / 2 : it.at - it.w;
+    x = Math.min(Math.max(0, x), Math.max(0, width - it.w));
+    for (var row = 0; row < rows; row++) {
+      if (taken[row].every(function(t) { return t[0] > x + it.w + GAP || x - GAP > t[1]; })) break;
+    }
+    if (row === rows) { if (!it.keep) return; row = 0; }
+    taken[row].push([x, x + it.w]);
+    used = Math.max(used, row + 1);
+    out.push({ x: x, row: row, html: it.html });
+  });
+  return { labels: out, rows: used };
+}
+var FACE_BAR = 12, FACE_DOT = 4.4, FACE_DOT_GAP = 2;       // px
+// The strip for this width. cw: the width of one letter of the code font at 1 px size
+function faceHtml(f, width, cw) {
+  var px = function(h) { return h / f.span * width; }, n = function(x) { return Math.round(x * 10) / 10; };
+  var text = function(t, size) { return t.length * cw * size; };
+  var row = function(items, rows, h, cls) {
+    var r = facePlace(items, width, rows);
+    return '<div class="tf-row ' + cls + '" style="height:' + r.rows * h + 'px">' + r.labels.map(function(l) {
+      return '<span style="left:' + n(l.x) + 'px;top:' + l.row * h + 'px">' + l.html + '</span>';
+    }).join('') + '</div>';
+  };
+  var last = f.duties[f.duties.length - 1];
+  var times = f.duties.map(function(d, i) {
+    return { at: px(d.start), align: 'start', keep: !i, w: text(d.startText, 10), html: i ? d.startText : '<b>' + d.startText + '</b>' };
+  });
+  times.push({ at: px(last.end), align: 'end', keep: true, w: text(f.release, 10), html: '<b>' + f.release + '</b>' });
+  if (f.line != null) {
+    var mo = faceNextMonth(f).toUpperCase();
+    times.push({ at: px(f.line), align: 'center', w: text(mo, 10), html: '<b class="tf-amber">' + mo + '</b>' });
+  }
+  var bars = f.duties.map(function(d) {
+    var mark = d.warn === 'over' ? '!!' : d.warn === 'near' ? '!' : '', legs = d.legs.length, w = Math.max(px(d.end) - px(d.start), FACE_BAR);
+    var dots = legs * FACE_DOT + (legs - 1) * FACE_DOT_GAP + text(mark, 9) + (mark ? 2 : 0) <= w - 4;
+    if (!dots) w = Math.max(w, text(legs + mark, 9) + 2);
+    return '<i class="tf-bar' + (d.warn ? ' tf-' + d.warn : d.legs.indexOf('redeye') >= 0 ? ' tf-red' : '') + (d.alert ? ' tf-alert' : '') +
+      '" style="left:' + n(Math.min(px(d.start), width - w)) + 'px;width:' + n(w) + 'px">' +
+      (dots ? d.legs.map(function(l) { return l === 'dh' ? '<u class="tf-dh"></u>' : '<u></u>'; }).join('') : legs) + mark + '</i>';
+  }).join('');
+  var hol = Object.keys(f.holidays).filter(function(k) { return k < f.days; }).map(function(k) {
+    return '<i class="tf-hol" style="left:' + n(px(k * 24)) + 'px;width:' + n(px(24)) + 'px"></i>';
+  }).join('');
+  var end = function(city, h, align) { return { at: px(h), align: align, keep: true, w: text(city, 11), html: '<b class="tf-end">' + escapeHtml(city) + '</b>' }; };
+  var cities = [end(f.from, f.duties[0].start, 'end')].concat(f.layovers.map(function(l, i) {
+    var rest = l.rest == null ? '' : l.short ? faceHM(l.rest) : l.rest >= 1440 ? Math.floor(l.rest / 60) + 'h' : '';
+    return { at: px((f.duties[i].end + f.duties[i + 1].start) / 2), align: 'center', w: text(l.city + (rest ? ' ' + rest : ''), 11) + (l.mismatch ? 11 : 0),
+      html: (l.mismatch ? '<span class="tf-amber tf-hotel">⌂</span>' : '') + '<b' + (l.mismatch ? ' class="tf-amber"' : '') + '>' + escapeHtml(l.city) + '</b>' +
+        (rest ? ' <span class="' + (l.short ? 'tf-amber' : 'tf-long') + '">' + rest + '</span>' : '') };
+  }), [end(f.to, last.end, 'start')]);
+  return row(times, 1, 13, 'tf-times') +
+    '<div class="tf-strip" style="background-size:' + n(px(48)) + 'px 100%">' + hol + bars +
+      (f.line != null ? '<i class="tf-line" style="left:' + n(px(f.line)) + 'px"></i>' : '') + '</div>' +
+    row(cities, 2, 15, 'tf-cities');
+}
+// The dates row: weekday (when it's one), month, up to 3 dates (marked ones first), "+n"; the month again where it changes
+function faceDatesHtml(f, rule, printed) {
+  var shown = f.dates;
+  if (shown.length > 3) {
+    var marked = shown.filter(function(d) { return d.after || d.excluded || d.holidays.length; });
+    shown = marked.concat(shown.filter(function(d) { return marked.indexOf(d) < 0; })).slice(0, 2).sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+  }
+  var dow = !f.dates.length || rule.indexOf(' ') < 0 ? rule.charAt(0) + rule.slice(1).toLowerCase() : '';
+  if (!shown.length) return '<span>' + escapeHtml((dow + ' ' + printed).trim()) + '</span>';
+  return '<span>' + escapeHtml((dow + ' ' + faceMonth(shown[0].date)).trim()) + '</span>' + shown.map(function(d, i) {
+    var day = i && faceMonth(shown[i - 1].date) !== faceMonth(d.date) ? faceDate(d.date) : +d.date.slice(8);
+    return '<span class="tf-date' + (d.excluded ? ' tf-left' : d.after ? ' tf-into' : '') + '">' + day + (d.after ? '›' : '') +
+      (d.holidays.length ? '<sup>H</sup>' : '') + '</span>';
+  }).join('') + (shown.length < f.dates.length ? '<span class="tf-date">+' + (f.dates.length - shown.length) + '</span>' : '');
+}
+
+// ── on the card ──
+function cardShows(what) { return PB.settings.get(what, PB.settings.schema[what].default) !== false; }
+var _faceCw = 0, _faceWatch = null;
+function faceLetter() {                            // measured once: the code font differs per phone
+  if (_faceCw) return _faceCw;
+  var s = document.createElement('span');
+  s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:700 100px var(--font-mono)';
+  s.textContent = '0000000000';
+  document.body.appendChild(s);
+  _faceCw = s.getBoundingClientRect().width / 1000 || 0.6;
+  s.remove();
+  return _faceCw;
+}
+// Draws a card's strip as soon as it has a width, and again when that changes (turning the phone, a window)
+function faceObserve(el) {
+  if (typeof ResizeObserver !== 'function') { requestAnimationFrame(function() { faceDraw(el, el.clientWidth || 300); }); return; }
+  _faceWatch = _faceWatch || new ResizeObserver(function(list) {
+    list.forEach(function(x) {
+      if (x.contentRect.width) faceDraw(x.target, x.contentRect.width);
+      else if (!x.target.isConnected) _faceWatch.unobserve(x.target);
+    });
+  });
+  _faceWatch.observe(el);
+}
+function faceDraw(el, width) {
+  if (el._width === width) return;
+  el._width = width;
+  el.innerHTML = faceHtml(el._face, width, faceLetter());
+  el.setAttribute('aria-label', 'The trip over time. ' + faceAllTips(el._face));
+}
+function cardTip(card, text) {                     // the explanation under the card; the same tap again closes it
+  var tip = card.querySelector('.tf-tip');
+  if (tip && tip.textContent === text) { tip.remove(); return; }
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.className = 'tf-tip';
+    tip.setAttribute('role', 'status');
+    tip.onclick = function(e) { e.stopPropagation(); tip.remove(); };
+    card.appendChild(tip);
+  }
+  tip.textContent = text;
+}
+function addFace(card, p, occ) {
+  var range = bidPeriodRange();
+  var f = tripFace(p, occ, appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), range && range.end, shortRestLimit());
+  if (!f) return;
+  var rule = tripDayRule(p).text, printed = [p.effectiveStart, p.effectiveOnly ? '' : p.effectiveEnd].filter(Boolean).join('–');
+  var box = document.createElement('div');
+  box.className = 'tf';
+  box.innerHTML = '<button type="button" class="tf-dates">' + faceDatesHtml(f, rule, printed) + '</button>' +
+    '<button type="button" class="tf-draw" aria-label="The trip over time"></button>';
+  card.classList.add('tf-on');
+  card.appendChild(box);
+  var draw = box.lastChild;
+  box.firstChild.onclick = function(e) { e.stopPropagation(); cardTip(card, f.dates.length ? faceDatesTip(f, rule) : rule + ' ' + printed); };
+  draw.onclick = function(e) {
+    e.stopPropagation();
+    var r = draw.getBoundingClientRect(), perPx = f.span / r.width;
+    cardTip(card, e.detail ? faceTipAt(f, (e.clientX - r.left) * perPx, 8 * perPx, FACE_BAR * perPx) : faceAllTips(f));   // keyboard: all of it
+  };
+  draw._face = f;
+  faceObserve(draw);
+}
+// ── end of TRIP FACE ──
+
+// ============================================================
+// RANKING DOTS — a dot at each of the card's five numbers: how it compares with the package's other trips of the same
+// length, green (best for the pilot) over yellow to red (the Android app's TripFaces.Ranks / DotColor.kt, same rules).
+// Rank = worse / (worse + better), equal trips left out; best 100, worst 0, all others 1–99. No dot when nothing
+// differs or the package gives no value (0). The counts are said in words: on a tap, and for a screen reader.
+// ============================================================
+var RANKED = [                                     // where the number is on the card: row, box, span
+  { key: 'pay',    what: 'Pay',                 more: true,  at: [0, 1, 1, 0], of: function(p) { return p.payTL; } },
+  { key: 'credit', what: 'Credit',              more: true,  at: [0, 1, 1, 2], of: function(p) { return p.creditHours; } },
+  { key: 'ratio',  what: 'Pay per duty hour',   more: true,  at: [1, 1, 0],    of: function(p) { return computeEfficiencyMetrics(p).payDutyRatio; } },
+  { key: 'block',  what: 'Block',               more: false, at: [1, 1, 1],    of: function(p) { return p.blockHours; } },
+  { key: 'tafb',   what: 'Time away from base', more: false, at: [1, 1, 2],    of: function(p) { return p.tafbHours; } }
+];
+// Every value once per package, sorted, by length and number
+var _rankOf = null, _rankLists = {};
+function rankList(all, days, m) {
+  if (_rankOf !== all) { _rankOf = all; _rankLists = {}; }
+  var k = days + m.key;
+  return _rankLists[k] = _rankLists[k] || all.filter(function(p) { return p.days === days; }).map(m.of)
+    .filter(function(v) { return v > 0; }).sort(function(a, b) { return a - b; });
+}
+function countBelow(list, v, orSame) {             // how many are under v (or not over it)
+  var lo = 0, hi = list.length;
+  while (lo < hi) { var mid = (lo + hi) >> 1; if (list[mid] < v || (orSame && list[mid] === v)) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+// → { worse, better, same, pct (null = no dot) }, or null when the trip has no such value
+function rankOf(p, all, m) {
+  var v = m.of(p);
+  if (!(v > 0)) return null;
+  var list = rankList(all, p.days, m), below = countBelow(list, v), upTo = countBelow(list, v, true);
+  var worse = m.more ? below : list.length - upTo, better = m.more ? list.length - upTo : below;
+  return { worse: worse, better: better, same: upTo - below - 1,
+    pct: !(worse + better) ? null : !better ? 100 : !worse ? 0 : Math.min(99, Math.max(1, Math.round(100 * worse / (worse + better)))) };
+}
+// "Credit 6.01: more than 18 of the other 26 one-day trips (2 the same)"
+function rankText(what, value, r, more, days) {
+  if (!r) return what + ' ' + value;
+  var len = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'][days - 1] || String(days);
+  var n = r.worse + r.better + r.same, trips = len + '-day trip' + (n === 1 ? '' : 's'), start = what + ' ' + value + ': ';
+  if (!n) return start + 'no other ' + len + '-day trip to compare with';
+  if (r.same === n) return start + 'the same as ' + (n === 1 ? 'the other ' : 'all ' + n + ' other ') + trips;
+  return start + (more ? 'more' : 'less') + ' than ' + r.worse + ' of the ' + (n === 1 ? '1 other' : 'other ' + n) + ' ' + trips +
+    (r.same ? ' (' + r.same + ' the same)' : '');
+}
+
+// Red – yellow – green, blended by hue, saturation and brightness: no muddy brown in between
+var RANK_COLORS = { light: ['#DC2626', '#FACC15', '#16A34A'], dark: ['#FF453A', '#FFD60A', '#30D158'] };
+function rankColor(pct, theme) {
+  function hsv(hex) {
+    var c = [1, 3, 5].map(function(i) { return parseInt(hex.substr(i, 2), 16) / 255; }), max = Math.max.apply(null, c), d = max - Math.min.apply(null, c);
+    var h = !d ? 0 : max === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : max === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+    return [h * 60, max ? d / max : 0, max];
+  }
+  var set = RANK_COLORS[theme], low = pct <= 50, t = low ? pct / 50 : (pct - 50) / 50;
+  if (t === 0 || t === 1) return set[(low ? 0 : 1) + t];
+  var a = hsv(set[low ? 0 : 1]), b = hsv(set[low ? 1 : 2]), m = a.map(function(x, i) { return x + (b[i] - x) * t; });
+  return '#' + [5, 3, 1].map(function(n) {
+    var k = (n + m[0] / 60) % 6;
+    return Math.round((m[2] - m[2] * m[1] * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0');
+  }).join('').toUpperCase();
+}
+function rankEdge(hex) {                           // a thin darker edge, so yellow shows on white
+  return '#' + [1, 3, 5].map(function(i) { return Math.round(parseInt(hex.substr(i, 2), 16) * 0.72).toString(16).padStart(2, '0'); }).join('').toUpperCase();
+}
+var _rankDots = {};                                // the dot's colours for a rank, both themes (the stylesheet picks one)
+function rankStyle(pct) {
+  if (!_rankDots[pct]) {
+    var l = rankColor(pct, 'light'), d = rankColor(pct, 'dark');
+    _rankDots[pct] = '--l:' + l + ';--le:' + rankEdge(l) + ';--d:' + d + ';--de:' + rankEdge(d);
+  }
+  return _rankDots[pct];
+}
+function addRanks(card, p, occ) {
+  RANKED.forEach(function(m) {
+    var el = m.at.reduce(function(e, i) { return e.children[i]; }, card), r = rankOf(p, appState.pairings, m);
+    var value = (el.textContent.match(/\d+(\.\d+)?/) || ['—'])[0] + (m.key === 'ratio' ? '×' : ''), text = rankText(m.what, value, r, m.more, p.days);
+    el.classList.add('rk-num');
+    if (r && r.pct != null) {
+      var dot = document.createElement('i');
+      dot.className = 'rk';
+      dot.setAttribute('role', 'img');
+      dot.setAttribute('aria-label', text.slice(text.indexOf(':') + 2));
+      dot.style.cssText = rankStyle(r.pct);
+      el.appendChild(dot);
+    }
+    el.onclick = function(e) {
+      e.stopPropagation();
+      var part = null, range = bidPeriodRange();
+      if (m.key === 'credit' || m.key === 'tafb') part = (tripFace(p, occ, appState.excludedOccurrences.get(p.number), range && range.end) || {}).part;
+      cardTip(card, text + (part ? '\n' + faceHM(m.key === 'credit' ? part.credit : part.tafb) + ' of it is in ' + FACE_MONTHS[range.end.getMonth()] +
+        ', the rest after the bid period ends' : '') + (m.key === 'ratio' && el.title ? '\n' + el.title : ''));
+    };
+  });
+  card.classList.add('rk-on');
+}
+// ── end of RANKING DOTS ──
+
+// ============================================================
+// FIND SIMILAR and COMPARE — as in the Android app (PairingQuery.similarTo, ComparePanel). Both only change what is
+// shown: no filter, no saved thing. Kept while the app is open.
+// ============================================================
+var _similarTo = null, _compareWith = null;        // pairing numbers
+// Same length, sharing at least half of its layover cities (a turn: other turns), over the whole package: itself first,
+// then most shared cities, then pay. null = no such trip.
+function similarTrips(all, number) {
+  var base = all.filter(function(p) { return p.number === number; })[0];
+  if (!base) return null;
+  var cities = function(p) { return Array.from(new Set(p.layoverStations || [])); }, own = cities(base);
+  return all.filter(function(p) { return p.days === base.days; }).map(function(p, i) {
+    var c = cities(p);
+    return { p: p, i: i, n: c.filter(function(x) { return own.indexOf(x) >= 0; }).length, fits: !c.length };
+  }).filter(function(x) { return own.length ? x.n * 2 >= own.length : x.fits; }).sort(function(a, b) {
+    return (b.p.number === number) - (a.p.number === number) || b.n - a.n || (b.p.payTL || 0) - (a.p.payTL || 0) || a.i - b.i;
+  }).map(function(x) { return x.p; });
+}
+// What the list shows: the filtered trips, or the ones like _similarTo (the search box still counts)
+function listedTrips() {
+  var like = _similarTo ? similarTrips(appState.pairings, _similarTo) : null;
+  if (!like) { _similarTo = null; return appState.filteredPairings; }
+  var box = document.getElementById('pb-search-input');
+  return like.filter(function(p) { return searchKeeps(p, box ? box.value : ''); });
+}
+function searchKeeps(p, text) {
+  var q = String(text || '').trim().toLowerCase();
+  return !q || p.number.toLowerCase().indexOf(q) >= 0 || (p.layoverStations || []).some(function(s) { return s.toLowerCase().indexOf(q) >= 0; });
+}
+function showList() {                              // the pairings page, from its top
+  closePairingDetail();
+  var active = PB.modules.active(), list;
+  if (active && active.id === 'pairings') renderTripList(); else PB.navigate('pairings');
+  if ((list = document.getElementById('pb-trip-list'))) list.scrollTop = 0;
+}
+function findSimilar(number) { _similarTo = number; showList(); }
+function pickCompare(number) {
+  if (!_compareWith || _compareWith === number) {
+    _compareWith = _compareWith === number ? null : number;
+    closePairingDetail();
+    renderTripList();
+    return;
+  }
+  var find = function(n) { return appState.pairings.filter(function(p) { return p.number === n; })[0]; }, a = find(_compareWith), b = find(number);
+  _compareWith = null;
+  closePairingDetail();
+  renderTripList();
+  if (a && b) showCompare(a, b);
+}
+// The five numbers of two trips, the better one marked. A number the package doesn't give is never better or worse.
+function compareRows(a, b) {
+  var text = function(p, m) {
+    var v = m.of(p);
+    return !(v > 0) ? '—' : m.key === 'ratio' ? v + '×' : m.key === 'tafb' && p.tafbRaw ? p.tafbRaw : decToHHMM(v);
+  };
+  return RANKED.map(function(m) {
+    var x = m.of(a), y = m.of(b), both = x > 0 && y > 0 && text(a, m) !== text(b, m);
+    return { what: m.what, a: text(a, m), b: text(b, m), better: !both ? null : (x > y) === m.more ? 'a' : 'b' };
+  });
+}
+function showCompare(a, b) {
+  var cell = function(t, best) { return '<td' + (best ? ' class="cmp-best"' : '') + '>' + (best ? '<span aria-label="better: ">✓</span> ' : '') + escapeHtml(t) + '</td>'; };
+  var modal = PB.ui.modal({ title: 'Compare', width: 560, body: '<div class="cmp-cards"></div><table class="cmp"><thead><tr><th></th><th>#' + escapeHtml(a.number) +
+    '</th><th>#' + escapeHtml(b.number) + '</th></tr></thead><tbody>' + compareRows(a, b).map(function(r) {
+      return '<tr><th scope="row">' + r.what + '</th>' + cell(r.a, r.better === 'a') + cell(r.b, r.better === 'b') + '</tr>';
+    }).join('') + '</tbody></table><p class="cmp-note">✓ = the better of the two for you: more pay and credit, less block and time away.</p>' });
+  [a, b].forEach(function(p) {
+    var card = buildPairingCard(p);
+    card.onclick = null;                           // the trip window would open behind this one
+    modal.el.querySelector('.cmp-cards').appendChild(card);
+  });
+}
+// The lines over the list: what is shown instead of the filtered trips, and the trip picked for comparing
+function renderListNotes() {
+  var el = document.getElementById('pb-list-notes');
+  if (!el) return;
+  var note = function(text, off, what) {
+    return '<div class="list-note"><span>' + text + '</span><button type="button" class="btn btn--secondary" data-off="' + what + '">' + off + '</button></div>';
+  };
+  el.innerHTML = (_similarTo ? note('Trips like <b>#' + escapeHtml(_similarTo) + '</b>: same length, shared layover cities', 'Show all again', 'similar') : '') +
+    (_compareWith ? note('<b>#' + escapeHtml(_compareWith) + '</b> is picked. Now tap Compare on the other trip', 'Cancel', 'compare') : '');
+  [].forEach.call(el.querySelectorAll('[data-off]'), function(b) {
+    b.onclick = function() { if (b.getAttribute('data-off') === 'similar') _similarTo = null; else _compareWith = null; renderTripList(); };
+  });
+}
+function renderTripActions(p) {                    // in the trip window
+  var el = document.getElementById('pb-pairing-modal-actions');
+  if (!el) return;
+  el.innerHTML = '<button type="button" class="btn btn--secondary">Find similar</button><button type="button" class="btn btn--secondary">' +
+    (_compareWith === p.number ? 'Picked for comparing (cancel)' : _compareWith ? 'Compare with #' + escapeHtml(_compareWith) : 'Compare with…') + '</button>' +
+    '<button type="button" class="btn btn--secondary">✎ ' + (tripNote(p.number) ? 'Edit the note' : 'Add a note') + '</button><p class="trip-note"></p>';
+  el.children[0].onclick = function() { findSimilar(p.number); };
+  el.children[1].onclick = function() { pickCompare(p.number); };
+  el.children[2].onclick = function() { editNote(p); };
+  el.children[3].textContent = tripNote(p.number);
+}
+// ── end of FIND SIMILAR and COMPARE ──
+
+// ============================================================
+// NOTES — the pilot's own note on a trip (the Android app's NoteStore.kt). On this device only (localStorage), under the
+// package it belongs to: base, aircraft, month with its year, seat. The same number in the next package starts empty; the
+// same package imported again has its notes back. Always put on the page as text, never as HTML.
+// ============================================================
+function noteScope() {
+  var r = bidPeriodRange(), mid = r && new Date((r.start.getTime() + r.end.getTime()) / 2);   // the period's own month, as for kept trips
+  return [appState.baseCityCode || '', appState.aircraftCode || '', mid ? mid.getFullYear() + '-' + String(mid.getMonth() + 1).padStart(2, '0') : appState.bidMonth || '',
+    appState.seat || ''].join('|');
+}
+var _notes = null;                                 // { scope, all: number → text }
+function tripNotes(fresh) {
+  var scope = noteScope();
+  if (fresh || !_notes || _notes.scope !== scope) {
+    var all = PB.storage.get('notes.' + scope, null);
+    _notes = { scope: scope, all: all && typeof all === 'object' && !Array.isArray(all) ? all : {} };
+  }
+  return _notes.all;
+}
+function tripNote(number) {
+  var all = tripNotes(), t = Object.prototype.hasOwnProperty.call(all, number) ? all[number] : '';
+  return typeof t === 'string' ? t : '';
+}
+function setTripNote(number, text) {               // false = the device didn't keep it
+  var all = Object.assign({}, tripNotes(true));    // fresh: another tab may have added one
+  text = String(text || '').trim();
+  if (text) all[number] = text; else delete all[number];
+  if (!Object.keys(all).length) PB.storage.remove('notes.' + _notes.scope);
+  else if (!PB.storage.set('notes.' + _notes.scope, all)) return false;
+  _notes.all = all;
+  return true;
+}
+function addNote(card, p) {
+  var text = tripNote(p.number);
+  if (!text) return;
+  var el = document.createElement('div');
+  el.className = 'trip-note';
+  el.textContent = '✎ ' + text;
+  card.appendChild(el);
+}
+function editNote(p) {
+  var old = tripNote(p.number);
+  closePairingDetail();
+  var modal = PB.ui.modal({ title: 'Note on #' + p.number, width: 480, body:
+    '<textarea class="input note-text" rows="4" maxlength="2000" aria-label="Your note" placeholder="e.g. good layover hotel, avoid in Jan…"></textarea>' +
+    '<p class="note-where">Your notes stay on this device, with this bid package.</p>' +
+    '<div class="note-buttons"><button type="button" class="btn btn--primary">Save</button>' + (old ? '<button type="button" class="btn btn--ghost">Delete</button>' : '') + '</div>' });
+  var box = modal.el.querySelector('textarea'), buttons = modal.el.querySelectorAll('.note-buttons button');
+  var save = function(text) {
+    if (!setTripNote(p.number, text)) { toast('The note could not be saved: the storage of this device is full or blocked', 'warn'); return; }
+    modal.close();
+    renderTripList();
+  };
+  box.value = old;
+  buttons[0].onclick = function() { save(box.value); };
+  if (buttons[1]) buttons[1].onclick = function() { save(''); };
+  box.focus();
+}
+// ── end of NOTES ──
+
+// ============================================================
+// THE CARD'S MENU ("⋯") — what the Android app has under touch-and-hold (CardMenu.kt), behind a button: a long press or a
+// swipe would clash with the iPhone's own gestures. Every action goes through the function the rest of the app uses.
+// ============================================================
+// The trip as plain text, to share or copy (the Android app's TripText.kt)
+function tripText(p, occ) {
+  var f = tripFace(p, occ, appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), null);
+  var num = function(v) { return v > 0 ? decToHHMM(v) : '—'; };
+  var dates = f ? f.dates.filter(function(d) { return !d.excluded; }).map(function(d) { return faceDate(d.date); }).join(', ') : '';
+  var out = '#' + p.number + ' · ' + p.days + '-day · ' + (dates || [p.effectiveStart, p.effectiveOnly ? '' : p.effectiveEnd].filter(Boolean).join('–')) + '\n';
+  if (f) out += [f.from + ' ' + f.duties[0].startText].concat(f.layovers.map(function(l, i) {
+    return l.city + (l.rest != null ? ' (rest ' + faceHM(l.rest) + ')' : '') + (f.duties[i + 1] ? ' → ' + f.duties[i + 1].startText : '');
+  }), f.to + ' ' + f.release).join(' · ') + '\n';
+  return out + 'Pay ' + num(p.payTL) + ' · Credit ' + num(p.creditHours) + ' · ' + num(p.blockHours) + ' blk · TAFB ' + (p.tafbRaw || '—');
+}
+// Best / Maybe through the star's own steps: none → best → maybe → none
+function starAs(number, tier) {
+  for (var i = (tier - getFavoriteTier(number) + 3) % 3; i > 0; i--) cycleFavorite(number);
+}
+// A "Specific Pairing Numbers" line at the end of the bid's filters; false = it is there already
+function addToBid(number, mode) {
+  var list = appState.occurrenceFilters = appState.occurrenceFilters || [];
+  if (list.some(function(f) {
+    return f.type === 'pairing-number' && f.mode === mode && !(f.and && f.and.length) && f.params && (f.params.numbers || []).length === 1 && f.params.numbers[0] === number;
+  })) return false;
+  list.push({ type: 'pairing-number', mode: mode, params: { numbers: [number] } });
+  applyFilters();
+  return true;
+}
+function copyText(text) {                          // → a promise of true or false
+  var old = function() {                           // a page without https (the preview) has no clipboard
+    var box = document.createElement('textarea'), ok = false;
+    box.value = text; box.style.cssText = 'position:fixed;opacity:0;font-size:16px;';
+    document.body.appendChild(box); box.select();
+    try { ok = document.execCommand('copy'); } catch (e) { /* said by the caller */ }
+    box.remove();
+    return ok;
+  };
+  return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(function() { return true; }, old) : Promise.resolve(old());
+}
+function openCardMenu(p) {
+  var occ = computeOccurrences(p), said = '';
+  var modal = PB.ui.modal({ title: '#' + p.number + ' · ' + p.days + '-day', width: 480, body: '<div class="card-menu"></div>' }), box = modal.el.querySelector('.card-menu');
+  var item = function(act, icon, title, sub) {
+    return '<button type="button" class="cm-item" data-act="' + act + '"><span class="cm-icon" aria-hidden="true">' + icon + '</span><span><b>' + escapeHtml(title) + '</b><small>' + escapeHtml(sub) + '</small></span></button>';
+  };
+  var group = function(icon, title, sub, inner) {
+    return '<div class="cm-item"><span class="cm-icon" aria-hidden="true">' + icon + '</span><span><b>' + title + '</b><small>' + sub + '</small></span></div><div class="cm-row">' + inner + '</div>';
+  };
+  var chip = function(act, label, on, more) { return '<button type="button" class="cm-chip' + (more || '') + '" data-act="' + act + '"' + (on == null ? '' : ' aria-pressed="' + !!on + '"') + '>' + label + '</button>'; };
+  function draw() {
+    var tier = getFavoriteTier(p.number), left = appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), note = tripNote(p.number);
+    box.innerHTML = '<div class="cm-row cm-rate">' + chip('best', '★ Best', tier === 1, ' cm-best') + chip('maybe', '★ Maybe', tier === 2, ' cm-maybe') + chip('avoid', '⊘ Avoid', isAvoided(p.number), ' cm-avoid') + '</div>' +
+      '<p class="cm-said" role="status">' + escapeHtml(said) + '</p>' +
+      item('open', '▦', 'Show every date on the calendar', 'The trip with its calendar') +
+      (occ.length ? group('✕', 'Leave out a date', 'Tap a date; tap again to bring it back', occ.map(function(d) {
+        var out = !!(left && left.has(d));
+        return '<button type="button" class="cm-chip' + (out ? ' cm-out' : '') + '" data-date="' + d + '" aria-pressed="' + out + '" aria-label="' + faceDate(d) + (out ? ', left out' : '') + '">' + faceDate(d) + '</button>';
+      }).join('')) : '') +
+      item('pdf', '▤', 'Show in bid package', 'Jumps to #' + p.number + ' in the PDF') +
+      group('＋', 'Add to my PBS bid', 'A “Specific Pairing Numbers” line in your filters', chip('award', 'Prefer (award)') + chip('refuse', 'Avoid')) +
+      item('compare', '⇄', _compareWith === p.number ? 'Picked for comparing' : _compareWith ? 'Compare with #' + _compareWith : 'Compare with…',
+        _compareWith === p.number ? 'Tap to cancel' : _compareWith ? 'Side by side; the better number is marked' : 'Pick this one, then the other trip') +
+      item('similar', '≈', 'Find similar trips', 'Same length, sharing layover cities; best pay first') +
+      (navigator.share ? item('share', '↗', 'Share', 'The trip as text, to Messages, mail…') : '') +
+      item('copy', '⧉', 'Copy', 'The trip as text, to paste anywhere') +
+      item('note', '✎', note ? 'Edit the note' : 'Add a note', note || 'Your own note, shown on the card');
+  }
+  var say = function(text) { said = text; draw(); };
+  var leave = function(then) { return function() { modal.close(); then(); }; };
+  var acts = {
+    best: function() { starAs(p.number, getFavoriteTier(p.number) === 1 ? 0 : 1); say(''); },
+    maybe: function() { starAs(p.number, getFavoriteTier(p.number) === 2 ? 0 : 2); say(''); },
+    avoid: function() { toggleAvoid(p.number); say(''); },
+    open: leave(function() { showPairingDetail(p, appState.survivingMap && appState.survivingMap.get(p.number)); }),
+    pdf: leave(function() { PB.pdfFind = ['#' + p.number, p.number]; PB.navigate('pdf'); }),
+    award: function() { say(addToBid(p.number, 'award') ? 'Added to your PBS bid: prefer #' + p.number + '.' : 'That line is in your PBS bid already.'); },
+    refuse: function() { say(addToBid(p.number, 'avoid') ? 'Added to your PBS bid: avoid #' + p.number + '.' : 'That line is in your PBS bid already.'); },
+    compare: leave(function() { pickCompare(p.number); }),
+    similar: leave(function() { findSimilar(p.number); }),
+    share: function() { navigator.share({ text: tripText(p, occ) }).catch(function(e) { if (!e || e.name !== 'AbortError') say('It could not be shared. Try Copy.'); }); },
+    copy: function() { copyText(tripText(p, occ)).then(function(ok) { say(ok ? 'Copied.' : 'It could not be copied.'); }); },
+    note: leave(function() { editNote(p); })
+  };
+  box.onclick = function(e) {
+    var b = e.target.closest('button'), date = b && b.getAttribute('data-date');
+    if (!b) return;
+    if (date) {
+      var set = appState.excludedOccurrences.get(p.number);
+      if (set && set.has(date)) window.pbRestoreOccurrence(p.number, date); else window.pbExcludeOccurrence(p.number, date);
+      say('');
+    } else acts[b.getAttribute('data-act')]();
+    var again = document.activeElement === document.body && (date ? box.querySelector('[data-date="' + date + '"]') : box.querySelector('[data-act="' + b.getAttribute('data-act') + '"]'));
+    if (again) again.focus({ preventScroll: true });       // redrawn: keep the place for a keyboard and a screen reader
+  };
+  draw();
+}
+function addMenu(card, p) {
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'card-more';
+  b.textContent = '⋯';
+  b.setAttribute('aria-label', 'More for #' + p.number);
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.onclick = function(e) { e.stopPropagation(); openCardMenu(p); };
+  card.querySelector('.pb-rating-group').appendChild(b);
+}
+// ── end of THE CARD'S MENU ──
+
 // ── Standalone card builder — shared by renderTripList and dashboard drill-down ──
 function buildPairingCard(p) {
   var card = document.createElement('div');
@@ -8995,23 +9948,6 @@ function buildPairingCard(p) {
   var dot = '<span style="color:var(--pb-text-muted);margin:0 5px;">·</span>';
   var sep = '<span style="color:var(--pb-text-muted);">/</span>';
 
-  function dayAlertTip(tripDay) {
-    if (!tripDay) return '';
-    var alerts = [];
-    tripDay.legs.forEach(function(leg) {
-      if (leg.turn) {
-        var t = parseFloat(leg.turn);
-        if (t < 1.0) alerts.push('Turn ' + leg.turn + ' (short)');
-        if (t > 2.0) alerts.push('Turn ' + leg.turn + ' (long)');
-      }
-      if (leg.fdpMax) {
-        var fdpActual = parseFloat(leg.fdpMax.split('/')[0]);
-        if (!isNaN(fdpActual) && fdpActual > 10.0)
-          alerts.push('FDP ' + leg.fdpMax.split('/')[0] + ' (>10)');
-      }
-    });
-    return alerts.join(' | ');
-  }
   function legCountSpan(tripDay, legCount) {
     var tip = dayAlertTip(tripDay);
     var alertColor = tip ? 'color:var(--pb-amber);' : 'color:var(--pb-text-muted);';
@@ -9136,6 +10072,10 @@ function buildPairingCard(p) {
   var avoidBtn = card.querySelector('.pb-avoid-btn');
   if (avoidBtn) avoidBtn.onclick = function(e) { toggleAvoid(p.number, e); };
 
+  if (cardShows('cardStrip')) addFace(card, p, allOccs);
+  if (cardShows('cardDots')) addRanks(card, p, allOccs);
+  if (cardShows('cardMenu')) addMenu(card, p);
+  addNote(card, p);
   return card;
 }
 
@@ -9143,7 +10083,8 @@ function renderTripList() {
   var list = document.getElementById('pb-trip-list');
   if (!list) return;
   var countEl = document.getElementById('pb-trips-count');
-  var count = appState.filteredPairings.length;
+  var trips = listedTrips(), count = trips.length;
+  renderListNotes();
   if (countEl) countEl.textContent = count + ' pairing' + (count !== 1 ? 's' : '');
   list.innerHTML = '';
 
@@ -9152,9 +10093,7 @@ function renderTripList() {
     return;
   }
 
-  for (var i = 0; i < appState.filteredPairings.length; i++) {
-    list.appendChild(buildPairingCard(appState.filteredPairings[i]));
-  }
+  for (var i = 0; i < count; i++) list.appendChild(buildPairingCard(trips[i]));
 }
 
 // ============================================================
@@ -9291,6 +10230,7 @@ function showPairingDetail(p, survivingDays) {
       whyLines.join('') + '</div>';
   }
 
+  renderTripActions(p);
   var bannersEl = document.getElementById('pb-pairing-modal-banners');
   if (bannersEl) bannersEl.innerHTML = headerBannerHtml;
   document.getElementById('pb-pairing-modal-body').innerHTML = (bannersEl ? '' : headerBannerHtml) + highlighted;
@@ -10409,6 +11349,12 @@ PB.pairings.loadAllData        = loadAllData;
 PB.pairings.applyFilters       = applyFilters;
 PB.pairings.showPairingDetail  = showPairingDetail;
 PB.pairings.closePairingDetail = closePairingDetail;
+PB.pairings.shortRestText = function() { return faceHM(shortRestLimit()); };
+PB.pairings.shortRestChoices = function() {
+  var out = [];
+  for (var m = SHORT_REST_LOW; m <= SHORT_REST_HIGH; m += SHORT_REST_STEP) out.push(faceHM(m));
+  return out;
+};
 PB.pairings.renderCalendar     = renderCalendar;
 PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
@@ -10529,8 +11475,12 @@ PB.modules.register({
                 '<option value="days-asc">Sort: Fewest Days</option>' +
                 '<option value="pay-desc">Sort: Highest Pay</option>' +
                 '<option value="pay-asc">Sort: Lowest Pay</option>' +
+                '<option value="credit-day">Sort: Credit/day</option>' +
+                '<option value="tafb-asc">Sort: Shortest TAFB</option>' +
+                '<option value="checkin-asc">Sort: Earliest check-in</option>' +
               '</select>' +
             '</div>' +
+            '<div id="pb-list-notes" role="status"></div>' +
             '<div class="pb-trip-list" id="pb-trip-list"></div>' +
           '</div>' +
         '</div>' +
@@ -11538,23 +12488,24 @@ function renderDayPairingsPanel(dk) {
     { anchor: 31, trigger: 'On or before the last day of the bid period', events: [ { text: 'Deadline for submitting bank transactions', key: false } ] }
   ];
 
+  // The real date of a row. The 1st to the 20th are the bidding FOR the loaded package: the calendar month before its bid
+  // month (JAN: December of the year before), whatever day its period starts on. 31 = the last day of the bid period.
+  // Without a bid month or a period (it has the year): null, no guess.
   function resolveAnchorDate(anchor) {
     var s = window._appStateRef || {};
-    if (anchor === null) return null;
-    var raw = s.bidPeriodStart;
-    if (!raw) return null;
-    var m = String(raw).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(raw);
-    if (isNaN(d)) return null;
-    if (anchor === 31) {
-      if (s.bidPeriodEnd) {
-        var em = String(s.bidPeriodEnd).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-        var e = em ? new Date(+em[1], +em[2] - 1, +em[3]) : new Date(s.bidPeriodEnd);
-        if (!isNaN(e)) return e;
-      }
-      return new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    }
-    return new Date(d.getFullYear(), d.getMonth(), anchor);
+    var month = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].indexOf(String(s.bidMonth || '').toUpperCase().slice(0, 3));
+    var day = function(raw) {
+      var m = String(raw || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(raw || NaN);
+      return isNaN(d) ? null : d;
+    };
+    var start = day(s.bidPeriodStart), end = day(s.bidPeriodEnd);
+    if (anchor === null || month < 0 || !start || !end) return null;
+    if (anchor === 31) return end;
+    // the year that puts the bid month nearest the middle of its period
+    var mid = (start.getTime() + end.getTime()) / 2, y = new Date(mid).getFullYear();
+    var off = function(yr) { return Math.abs(new Date(yr, month, 15) - mid); };
+    var year = [y - 1, y, y + 1].sort(function(p, q) { return off(p) - off(q); })[0];
+    return new Date(year, month - 1, anchor);
   }
 
   function statusForDate(date) {
@@ -11587,6 +12538,56 @@ function renderDayPairingsPanel(dk) {
     '</div>';
   }
 
+  // ── "Add to calendar": the key (●) items still ahead, as an .ics file made here (the Android app's Deadlines.kt and
+  // Reminders.kt). The dates are the ones in the window. Each is an all-day event without a time zone, so it and its
+  // alarms (18:00 the evening before, 08:00 on the day) follow the clock where the pilot is. The id is the date + the
+  // item: added again, a calendar replaces the event it has. ──
+  function deadlinesAhead() {
+    return MONTHLY_TIMELINE.map(function(e) {
+      var d = resolveAnchorDate(e.anchor), st = statusForDate(d), first = e.events.filter(function(x) { return x.key; })[0];
+      return !st || st.state === 'past' || !first ? null : { date: d, title: first.text,
+        detail: [e.trigger].concat(e.events.filter(function(x) { return x !== first; }).map(function(x) { return x.text; })).join('\n') };
+    }).filter(Boolean);
+  }
+  function icsDay(d) { return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+  function icsLine(name, text) {                   // escaped, and folded at 75 bytes
+    var line = name + ':' + text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[;,]/g, '\\$&'), out = '', n = 0;
+    Array.from(line).forEach(function(c) {
+      var size = unescape(encodeURIComponent(c)).length;
+      if (n + size > 75) { out += '\r\n '; n = 1; }
+      out += c; n += size;
+    });
+    return out;
+  }
+  function deadlinesIcs(list, now) {
+    var stamp = now.toISOString().replace(/[-:]|\.\d+/g, ''), out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PairBoard//Bid deadlines//EN', 'CALSCALE:GREGORIAN'];
+    list.forEach(function(x) {
+      var next = new Date(x.date.getFullYear(), x.date.getMonth(), x.date.getDate() + 1);
+      var alarm = function(when, text) { out.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + when, icsLine('DESCRIPTION', text + x.title), 'END:VALARM'); };
+      out.push('BEGIN:VEVENT', 'UID:' + icsDay(x.date) + '-' + x.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@pairboard', 'DTSTAMP:' + stamp,
+        'DTSTART;VALUE=DATE:' + icsDay(x.date), 'DTEND;VALUE=DATE:' + icsDay(next), icsLine('SUMMARY', x.title), icsLine('DESCRIPTION', x.detail), 'TRANSP:TRANSPARENT');
+      alarm('-PT6H', 'Tomorrow: ');
+      alarm('PT8H', 'Today: ');
+      out.push('END:VEVENT');
+    });
+    return out.concat('END:VCALENDAR', '').join('\r\n');
+  }
+  window.pbDeadlinesToCalendar = function() {
+    var list = deadlinesAhead();
+    if (!list.length) return;
+    var url = URL.createObjectURL(new Blob([deadlinesIcs(list, new Date())], { type: 'text/calendar;charset=utf-8' })), a = document.createElement('a');
+    a.href = url; a.download = 'pairboard-deadlines.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    toast('Open the file “pairboard-deadlines.ics” to add ' + (list.length === 1 ? 'the deadline' : 'the ' + list.length + ' deadlines'), 'success');
+  };
+  function calendarRow() {
+    var n = deadlinesAhead().length;
+    return '<div class="tl-cal">' + (n ? '<button type="button" class="btn btn--secondary" onclick="window.pbDeadlinesToCalendar()">Add to calendar</button>' +
+        '<span>' + (n === 1 ? 'The 1 key date' : 'The ' + n + ' key dates') + ' (●) still ahead, with a reminder at 18:00 the evening before and at 08:00 on the day.</span>'
+      : '<span>No key date (●) is still ahead, so there is nothing to add to a calendar.</span>') + '</div>';
+  }
+
   window.openMonthlyTimeline = function() {
     var s = window._appStateRef || {};
     var bp = s.bidPeriodStart
@@ -11611,6 +12612,7 @@ function renderDayPairingsPanel(dk) {
           '<div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);">' + PB.escapeHtml(bp) + '</div></div>' +
           '<button class="pb-port-modal__close" onclick="document.getElementById(\'pb-tl-modal\').removeAttribute(\'data-open\');">✕</button>' +
         '</div>' +
+        calendarRow() +
         '<div class="pb-port-modal__body">' +
           (pre.length ? section('Prior Bid Periods (CQ Scheduling)', pre) : '') +
           section('Current Bid Period', inP) +
@@ -11748,6 +12750,53 @@ PB.keptPackages = (function() {
 })();
 
 // ============================================================
+// THE BID PACKAGE'S PDF — kept on the device, so it can still be opened after a reload. One file, in a database of its
+// own ('pairboard_pdf'): the app's data and the kept trips are not touched, and losing this one only costs the viewer.
+// Every answer is { ok: true, value } or { ok: false, reason }, at the latest after WAIT_MS: an import never waits on it.
+// ============================================================
+PB.pdfStore = (function() {
+  var WAIT_MS = 8000;
+  function run(mode, work) {                       // work(store) → a function that gives the value once it's all done
+    return new Promise(function(resolve) {
+      var done = function(r) { clearTimeout(timer); resolve(r); };
+      var fail = function(e) { done({ ok: false, reason: e && e.name === 'QuotaExceededError' ? 'the storage is full' : String((e && (e.message || e.name)) || 'not allowed') }); };
+      var timer = setTimeout(function() { fail(new Error('no answer')); }, WAIT_MS), req;
+      try { req = indexedDB.open('pairboard_pdf', 1); } catch (e) { fail(e); return; }
+      req.onupgradeneeded = function(e) { e.target.result.createObjectStore('file', { keyPath: 'key' }); };   // 'info' and 'bytes'
+      req.onerror = function(e) { fail(e.target.error); };
+      req.onsuccess = function(e) {
+        var db = e.target.result, value, tx;
+        try {
+          tx = db.transaction(['file'], mode);
+          tx.oncomplete = function() { db.close(); done({ ok: true, value: value() }); };
+          tx.onabort = tx.onerror = function() { db.close(); fail(tx.error); };
+          value = work(tx.objectStore('file'));
+        } catch (err) { fail(err); if (tx) tx.abort(); else db.close(); }      // nothing half written
+      };
+    });
+  }
+  function read(key) {
+    return run('readonly', function(store) { var q = store.get(key); return function() { return q.result || null; }; });
+  }
+  return {
+    keep: function(name, bytes) {                  // takes the place of the one before
+      return run('readwrite', function(store) {
+        store.put({ key: 'info', name: name, size: bytes.length });
+        store.put({ key: 'bytes', name: name, bytes: bytes });
+        return function() { return true; };
+      });
+    },
+    info: function() { return read('info'); },     // { name, size } or null
+    // The bytes of the loaded package's file; null when there is none, or it belongs to another package
+    load: function(name) {
+      return read('bytes').then(function(r) { return r.ok ? { ok: true, value: r.value && r.value.name === name ? r.value.bytes : null } : r; });
+    },
+    clear: function() { return run('readwrite', function(store) { store.clear(); return function() { return true; }; }); }
+  };
+})();
+
+
+// ============================================================
 // ROTATION CHECK — reads a rotation as the crew site shows it (pasted text or OCR), checks its own reading, finds the
 // original in the bid packages and compares the two. No screen code here (that is the Rotation module below).
 // Times and totals are whole minutes everywhere: the text's "15.45" is 15 h 45 min, never a decimal number.
@@ -11807,6 +12856,7 @@ PB.rotationCheck = (function() {
 
   // Digits and letters that OCR mixes up, repaired only where nothing else can stand, and only for screenshots.
   function toDigits(s) { return s.replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2'); }
+  function toDay(s, ocr) { return ocr ? toDigits(s) : s.replace(/O/g, '0'); }      // of a date; the letter O for a zero also comes in pasted text
   function toAirport(s) {
     if (/^[A-Z]{3}$/.test(s)) return s;
     var base = s.replace(/0/g, 'O').replace(/5/g, 'S').replace(/8/g, 'B').replace(/2/g, 'Z').replace(/6/g, 'G');
@@ -11820,17 +12870,17 @@ PB.rotationCheck = (function() {
   }
 
   function patterns(ocr) {
-    var D = ocr ? '[0-9OQIL|SBZ]' : '[0-9]', DUR = ocr ? '[0-9OQIL|]{0,3}[.,:]' + D + '{2}' : '[0-9]{0,3}\\.[0-9]{2}';
+    var D = ocr ? '[0-9OQIL|SBZ]' : '[0-9]', DD = ocr ? D : '[0-9O]', DUR = ocr ? '[0-9OQIL|]{0,3}[.,:]' + D + '{2}' : '[0-9]{0,3}\\.[0-9]{2}';
     var CODE = ocr ? '(?=[0-9]{0,2}[A-Z])[A-Z0-9]{3}' : '[A-Z]{3}', T = D + '{4}';
     return {
       dur: new RegExp(DUR, 'g'),
       number: new RegExp('^(.*?)\\s*P' + (ocr ? '[O0]{1,2}' : 'O') + 'S[\\s\\-=]+([ABC](?:[,/]?[ABC])*)\\b'),
       header: /\b([A-Z]{3})\W+P[I1L][L1I][O0]T\s+(\S+).*ROTAT/,
       headerLoose: /P[I1L][L1I][O0]T\s.*R[O0]TAT/,
-      bar: new RegExp('RPI/([A-Z0-9]{3})/([A-Z0-9]{4})\\W?[|IL!]?\\W?(' + D + '{2})([A-Z0-9]{3})\\b'),
-      effective: new RegExp('EFF[A-Z]*\\s+([A-Z' + (ocr ? '0-9' : '') + ']{3})\\s*\\.?\\s*(' + D + '{1,2})(?![A-Z0-9])'),
+      bar: new RegExp('RPI/([A-Z0-9]{3})/([A-Z0-9]{4})\\W?[|IL!]?\\W?(' + DD + '{2})([A-Z0-9]{3})\\b'),
+      effective: new RegExp('EFF[A-Z]*\\s+([A-Z' + (ocr ? '0-9' : '') + ']{3})\\s*\\.?\\s*(' + DD + '{1,2})(?![A-Z0-9])'),
       checkIn: new RegExp('CHECK\\s*-?\\s*IN\\s+AT\\s+(' + DUR + ')'),
-      report: new RegExp('ACTUAL\\s+REP[O0]RT\\s+TIME\\s+(' + T + ')(?:\\s*/\\s*(' + D + '{1,2}))?'),
+      report: new RegExp('ACTUAL\\s+REP[O0]RT\\s+TIME\\s+(' + T + ')(?:\\s*/\\s*(' + DD + '{1,2}))?'),
       leg: new RegExp('^(.*?)(\\*?)\\s*(?<![A-Z])(' + CODE + ')[\\s.]*(' + T + ')\\s*(\\*?)\\s*(' + CODE + ')[\\s.]*(' + T + ')(?![0-9])\\s*(\\*?)(.*)$'),
       legStart: new RegExp('(?<![A-Z0-9])' + CODE + '[\\s.]*' + T + '\\s*\\*?\\s*' + CODE + '[\\s.]*' + T, 'g'),
       layover: new RegExp('^(' + CODE + ')\\s+(' + DUR + ')\\s*/(.*)$'),
@@ -11906,7 +12956,7 @@ PB.rotationCheck = (function() {
     function dur(s) { return mins(dig(s).replace(/[,:]/, '.')); }
     function code(s) { if (!ocr) return s; var a = toAirport(s); if (a !== s) r.repairs.push(s + ' → ' + a); return a; }
     function date(mon, dd) {
-      var m = ocr ? toMonth(mon) : (MONTHS.indexOf(mon) >= 0 ? mon : null), d = ocr ? toDigits(dd) : dd;
+      var m = ocr ? toMonth(mon) : (MONTHS.indexOf(mon) >= 0 ? mon : null), d = toDay(dd, ocr);
       if (!m || +d < 1 || +d > 31) return null;
       if (m + d !== mon + dd) r.repairs.push(mon + dd + ' → ' + m + d);
       return { month: m, day: +d };
@@ -11940,7 +12990,7 @@ PB.rotationCheck = (function() {
         if ((m = P.report.exec(l))) {
           known = true;
           var at = clock(dig(m[1]));
-          if (!day && !m[2]) r.report = at; else nextReport = { at: at, num: m[2] ? +dig(m[2]) : null };
+          if (!day && !m[2]) r.report = at; else nextReport = { at: at, num: m[2] ? +toDay(m[2], ocr) : null };
         }
         if ((m = P.leg.exec(l))) { known = true; leg(m, i); }
         else if ((m = P.layover.exec(l))) {
@@ -11984,6 +13034,8 @@ PB.rotationCheck = (function() {
       var pre = m[1].replace(/\*/g, ' ').trim(), num = null, flt = null, dh = false, t;
       var expect = day ? null : (eff || (bar && bar.date) || {}).day;
       if (ocr) pre = pre.replace(/^[IL|](?=\s|$)/, '1');
+      // "O2  1904": a zero, only when that is the day it is or one that can come next
+      if ((t = /^(O\d|[1-3]O)(?=\s+\S)/.exec(pre)) && (+toDay(t[1]) === expect || (day && (+toDay(t[1]) === day.num || isNextNum(day.num, +toDay(t[1])))))) pre = toDay(t[1]) + pre.slice(2);
       if ((t = /^(\d{1,2})\s+(\S.*)$/.exec(pre)) || (t = /^(\d{1,2})(D\s*\d+|[A-Z]{2}\s*\d+)$/.exec(pre))) { num = +t[1]; pre = t[2]; }
       else if (ocr && (t = /^([1-9]\d?)(\d{4})$/.exec(pre)) && (+t[1] === expect || (day && isNextNum(day.num, +t[1])))) { num = +t[1]; pre = t[2]; }
       else if (/^\d{1,2}$/.test(pre) && (+pre === expect || (day && isNextNum(day.num, +pre)))) { num = +pre; pre = ''; }   // its flight number is missing
@@ -14506,7 +15558,8 @@ PB.rotationView = (function() {
 // Uses pdf.js (already loaded by import module).
 // ============================================================
 (function() {
-  var pdfDoc = null, pageNum = 1, scale = 1.1, scrollContainer = null, wraps = [];
+  var pdfDoc = null, pageNum = 1, scale = 1.1, scrollContainer = null, wraps = [], near = null;
+  var texts = {}, hit = null;                      // page → its text pieces; what was found last: { q, page }
 
   PB.modules.register({
     id: 'pdf',
@@ -14540,12 +15593,15 @@ PB.rotationView = (function() {
             '<button class="btn btn--ghost btn--sm" id="pdfv-zoom-out">−</button>' +
             '<span id="pdfv-zoom" class="u-mono" style="font-size:12px;min-width:44px;text-align:center;">110%</span>' +
             '<button class="btn btn--ghost btn--sm" id="pdfv-zoom-in">+</button>' +
+            '<form id="pdfv-find"><input type="search" class="input" id="pdfv-text" placeholder="Find in the PDF" aria-label="Find in the PDF" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+              '<button type="submit" class="btn btn--secondary">Find</button><span id="pdfv-found" role="status"></span></form>' +
           '</div>' +
           '<div class="pb-pdf-scroll" id="pdfv-scroll"><div style="text-align:center;padding:40px;color:var(--text-muted);">Loading…</div></div>' +
         '</div>';
 
       scrollContainer = root.querySelector('#pdfv-scroll');
       openPDF(root, s);
+      root.querySelector('#pdfv-find').onsubmit = function(e) { e.preventDefault(); find(root.querySelector('#pdfv-text').value); };
 
       root.querySelector('#pdfv-prev').onclick = function() { goTo(pageNum - 1); };
       root.querySelector('#pdfv-next').onclick = function() { goTo(pageNum + 1); };
@@ -14555,7 +15611,8 @@ PB.rotationView = (function() {
     },
     destroy: function() {
       if (pdfDoc && pdfDoc.destroy) try { pdfDoc.destroy(); } catch(e) {}
-      pdfDoc = null; wraps = []; scrollContainer = null;
+      if (near) near.disconnect();
+      pdfDoc = null; wraps = []; scrollContainer = null; near = null; texts = {}; hit = null;
     }
   });
 
@@ -14569,53 +15626,143 @@ PB.rotationView = (function() {
   }
 
   function openPDF(root, s) {
+    var here = scrollContainer;
     waitForPdfjs().then(function() {
-      // s.pdfBytes is the Uint8Array from processPDF
-      if (!s.pdfBytes) throw new Error('No PDF bytes in state');
-      return pdfjsLib.getDocument({ data: s.pdfBytes.slice(0) }).promise;
+      // s.pdfBytes is the Uint8Array from processPDF; after a reload it comes from the device
+      return s.pdfBytes ? { ok: true, value: s.pdfBytes } : PB.pdfStore.load(s.pdfName);
+    }).then(function(r) {
+      if (here !== scrollContainer) return null;   // another page was opened meanwhile
+      if (!r.ok || !r.value) {
+        here.innerHTML = '<div class="pb-empty"><div class="pb-empty__title">The PDF isn\'t on this device</div>' +
+          '<div class="pb-empty__sub">Your trips are. Import the same PDF again to see it here.</div>' +
+          '<div style="margin-top:14px;"><button class="btn btn--primary" onclick="openImportModal()">Import PDF</button></div></div>';
+        return null;
+      }
+      return pdfjsLib.getDocument({ data: r.value.slice(0) }).promise;
     }).then(function(doc) {
+      if (!doc) return;
+      if (here !== scrollContainer) { doc.destroy(); return; }
       pdfDoc = doc;
       root.querySelector('#pdfv-total').textContent = '/ ' + doc.numPages;
       root.querySelector('#pdfv-page').max = doc.numPages;
-      return buildScroll(doc);
+      return buildScroll(doc).then(function() {
+        var ask = PB.pdfFind;                      // from a card's menu: '#1234', and just the number when that isn't printed
+        PB.pdfFind = null;
+        if (!ask || here !== scrollContainer) return;
+        root.querySelector('#pdfv-text').value = ask[0];
+        return find(ask[0]).then(function(page) { if (!page && here === scrollContainer) return find(ask[1]); });
+      });
     }).catch(function(e) {
-      scrollContainer.innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger);">Failed to open PDF: ' + PB.escapeHtml(e.message || String(e)) + '</div>';
+      here.innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger);">Failed to open PDF: ' + PB.escapeHtml(e.message || String(e)) + '</div>';
     });
   }
 
+  // All pages have their place; only the ones near the screen are drawn (a phone has no room for all of them)
   function buildScroll(doc) {
-    scrollContainer.innerHTML = '';
-    wraps = [];
-    var promises = [];
-    for (var i = 1; i <= doc.numPages; i++) {
-      var w = document.createElement('div');
-      w.className = 'pb-pdf-page-wrap';
-      w.setAttribute('data-page', i);
-      scrollContainer.appendChild(w);
-      wraps.push(w);
-      promises.push(renderPage(i, w));
-    }
-    scrollContainer.onscroll = function() {
-      var st = scrollContainer.scrollTop;
-      for (var i = 0; i < wraps.length; i++) {
-        if (wraps[i].offsetTop + wraps[i].offsetHeight > st + 100) {
-          pageNum = i + 1;
-          document.getElementById('pdfv-page').value = pageNum;
-          break;
-        }
+    return doc.getPage(1).then(function(first) {
+      if (doc !== pdfDoc) return;
+      var vp = first.getViewport({ scale: scale }), at = pageNum;
+      if (near) near.disconnect();
+      near = new IntersectionObserver(function(list) {
+        list.forEach(function(x) {
+          if (x.isIntersecting) renderPage(+x.target.getAttribute('data-page'), x.target);
+          else { x.target._drawn = null; x.target.innerHTML = ''; }
+        });
+      }, { root: scrollContainer, rootMargin: '800px' });
+      scrollContainer.innerHTML = '';
+      wraps = [];
+      for (var i = 1; i <= doc.numPages; i++) {
+        var w = document.createElement('div');
+        w.className = 'pb-pdf-page-wrap';
+        w.setAttribute('data-page', i);
+        w.style.width = vp.width + 'px'; w.style.height = vp.height + 'px';
+        scrollContainer.appendChild(w);
+        wraps.push(w);
+        near.observe(w);
       }
-    };
-    return Promise.all(promises);
+      scrollContainer.onscroll = function() {
+        var st = scrollContainer.scrollTop;
+        for (var i = 0; i < wraps.length; i++) {
+          if (wraps[i].offsetTop + wraps[i].offsetHeight > st + 100) {
+            pageNum = i + 1;
+            document.getElementById('pdfv-page').value = pageNum;
+            break;
+          }
+        }
+      };
+      goTo(at);
+    });
   }
 
   function renderPage(n, wrap) {
-    return pdfDoc.getPage(n).then(function(page) {
-      var vp = page.getViewport({ scale: scale });
+    var doc = pdfDoc, mine = wrap._drawn = {};
+    return doc.getPage(n).then(function(page) {
+      if (wrap._drawn !== mine) return;
+      var vp = page.getViewport({ scale: scale }), sharp = Math.min(2, window.devicePixelRatio || 1);
       var canvas = document.createElement('canvas');
-      canvas.width = vp.width; canvas.height = vp.height;
+      canvas.width = vp.width * sharp; canvas.height = vp.height * sharp;
       canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
+      wrap.style.width = vp.width + 'px'; wrap.style.height = vp.height + 'px';
       wrap.innerHTML = ''; wrap.appendChild(canvas);
-      return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      markHits(n, wrap, vp);
+      return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: [sharp, 0, 0, sharp, 0, 0] }).promise;
+    }).catch(function(e) { if (doc === pdfDoc) PB.log.warn('PDF page not drawn', { page: n, error: String(e) }); });
+  }
+
+  // ── Find: the next page with the text, from the page shown on; the places are marked ──
+  function pageText(n) {
+    return texts[n] ? Promise.resolve(texts[n]) : pdfDoc.getPage(n).then(function(p) { return p.getTextContent(); }).then(function(t) {
+      return texts[n] = t.items.filter(function(i) { return i.str; });
+    });
+  }
+  function hasText(items, q) { return items.map(function(i) { return i.str; }).join(' ').replace(/\s+/g, ' ').toUpperCase().indexOf(q) >= 0; }
+  function find(text) {
+    var q = String(text || '').trim().replace(/\s+/g, ' ').toUpperCase(), doc = pdfDoc, out = document.getElementById('pdfv-found');
+    if (!doc || !out) return Promise.resolve(0);
+    if (!q) { hit = null; out.textContent = ''; markAll(); return Promise.resolve(0); }
+    var start = hit && hit.q === q && hit.page === pageNum ? pageNum + 1 : pageNum, last = doc.numPages;
+    out.textContent = 'Searching…';
+    function look(k) {                             // k pages looked at; after the last page on from the first
+      if (doc !== pdfDoc) return 0;
+      if (k === last) { hit = null; markAll(); out.textContent = 'Not found'; return 0; }
+      var n = (start - 1 + k) % last + 1;
+      return pageText(n).then(function(items) {
+        if (!hasText(items, q)) return look(k + 1);
+        if (doc !== pdfDoc) return 0;
+        hit = { q: q, page: n };
+        out.textContent = 'Page ' + n;
+        goTo(n);
+        return Promise.resolve(markAll()).then(function() { return n; });
+      });
+    }
+    return Promise.resolve(look(0));
+  }
+  function markAll() {
+    return Promise.all(wraps.map(function(w, i) {
+      [].forEach.call(w.querySelectorAll('.pdf-hit'), function(m) { m.remove(); });
+      return w.firstChild && pdfDoc.getPage(i + 1).then(function(p) { return markHits(i + 1, w, p.getViewport({ scale: scale })); });
+    }));
+  }
+  function markHits(n, wrap, vp) {
+    if (!hit) return null;
+    var q = hit.q, toFirst = hit.page === n && !hit.shown;
+    return pageText(n).then(function(items) {
+      if (!hit || hit.q !== q || wrap.querySelector('.pdf-hit')) return;
+      items.forEach(function(it) {
+        var at = it.str.toUpperCase().indexOf(q);
+        if (at < 0 || !it.width) return;
+        var x = it.transform[4] + it.width * at / it.str.length, h = it.height || 10;
+        var r = vp.convertToViewportRectangle([x, it.transform[5] - h * 0.25, x + it.width * q.length / it.str.length, it.transform[5] + h]);
+        var m = document.createElement('div');
+        m.className = 'pdf-hit';
+        m.style.cssText = 'left:' + Math.min(r[0], r[2]) + 'px;top:' + Math.min(r[1], r[3]) + 'px;width:' + Math.abs(r[2] - r[0]) + 'px;height:' + Math.abs(r[3] - r[1]) + 'px';
+        wrap.appendChild(m);
+        if (toFirst) {
+          toFirst = false; hit.shown = true;
+          scrollContainer.scrollTop = wrap.offsetTop + m.offsetTop - 80;
+          scrollContainer.scrollLeft = Math.max(0, wrap.offsetLeft + m.offsetLeft - 40);
+        }
+      });
     });
   }
 
@@ -15564,7 +16711,7 @@ PB.rotationView = (function() {
         '</div>' +
         '<div class="pb-port-modal__body" style="padding:14px 18px;max-height:60vh;overflow-y:auto;">' +
           '<div style="margin-bottom:12px;">' +
-            '<button class="btn btn--primary btn--sm" style="width:100%;justify-content:center;background:var(--accent);color:#fff;font-weight:700;padding:8px 12px;" onclick="window.pbGeneratePBSReport()">' +
+            '<button class="btn btn--primary btn--sm" style="width:100%;justify-content:center;background:var(--accent-fill);color:#fff;font-weight:700;padding:8px 12px;" onclick="window.pbGeneratePBSReport()">' +
               '📋 PBS Bid: The Lines To Enter' +
             '</button>' +
           '</div>' +
@@ -16391,7 +17538,7 @@ PB.rotationView = (function() {
           var isSel = window._poSelectedDates.has(d.dateKey);
           var rank = isSel ? Array.from(window._poSelectedDates).indexOf(d.dateKey) + 1 : 0;
           var activeStyle = isSel
-            ? 'background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700;box-shadow:0 2px 6px rgba(37,99,235,0.3);'
+            ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;box-shadow:0 2px 6px rgba(37,99,235,0.3);'
             : 'background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-subtle);';
 
           gridHtml +=
@@ -16422,7 +17569,7 @@ PB.rotationView = (function() {
           var isSel = window._poSelectedDows.has(d.val);
           var rank = isSel ? Array.from(window._poSelectedDows).indexOf(d.val) + 1 : 0;
           var style = isSel
-            ? 'background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700;'
+            ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;'
             : 'background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-subtle);';
           return '<button type="button" class="pb-chip" style="flex:1;padding:10px 0;justify-content:center;font-weight:700;font-size:13px;border-radius:6px;cursor:pointer;' + style + '" onclick="window.pbTogglePODow(' + d.val + ')">' + d.label + (rank ? ' <span style="font-size:10px;opacity:0.8;">#' + rank + '</span>' : '') + '</button>';
         }).join('');
@@ -17708,6 +18855,7 @@ PB.rotationView = (function() {
       <button class="pb-pairing-modal-close" id="pb-pairing-modal-close" aria-label="Close">✕</button>
     </div>
     <div class="pb-pairing-modal-body-wrap">
+      <div id="pb-pairing-modal-actions"></div>
       <div id="pb-pairing-modal-calendar" style="margin-bottom:16px;"></div>
       <div id="pb-pairing-modal-banners"></div>
       <pre id="pb-pairing-modal-body" class="pb-pairing-modal-pre"></pre>
@@ -19395,6 +20543,9 @@ async function processPDF(file) {
     const kept = await keepOldPackage();
     if (!kept.ok) log('The previous package could not be kept for the Rotation check (' + kept.reason + ')', 'var(--text-muted)');
 
+    // The old package's PDF goes first: its room is free for the new one
+    const pdfRoom = await PB.pdfStore.clear();
+
     // Save pairings
     const savePairings = async () => {
       await dbClear(STORE_PAIRINGS);
@@ -19427,6 +20578,10 @@ async function processPDF(file) {
     await dbPut(STORE_META, { key: 'resRule',        value: appState.resRule        || '' });
     await dbPut(STORE_META, { key: 'extraXDay',      value: appState.extraXDay ? 'true' : 'false' });
 
+    // Last, so it can never take the room of the trips
+    const pdfKept = pdfRoom.ok ? await PB.pdfStore.keep(file.name, appState.pdfBytes) : pdfRoom;
+    if (!pdfKept.ok) log('The PDF itself could not be kept (' + pdfKept.reason + ')', 'var(--amber)');
+
     appState.pairings = parsed.pairings;
     appState.filteredPairings = [...appState.pairings];
     appState.pdfName = file.name;
@@ -19447,6 +20602,7 @@ async function processPDF(file) {
       metaSummary
         ? `${appState.seat} · ${metaSummary}`
         : 'Go to Raw Data to inspect the PDF text and refine the parser together';
+    if (!pdfKept.ok) document.getElementById('parse-done-sub').textContent += '. The PDF itself could not be kept on this device: you can view it until you close the app.';
 
     document.getElementById('modal-next-btn').textContent = 'Finish →';
     document.getElementById('modal-next-btn').disabled = false;
@@ -19552,7 +20708,9 @@ function _postImportSync() {
     }
 
     try {
+      var pdfGone = sel.pairings ? await PB.pdfStore.clear() : null;
       if (sel.pairings) {
+        if (window._appStateRef) { window._appStateRef.pdfBytes = null; window._appStateRef.pdfName = null; }
         if (dbOk) {
           await _dbClear(db, 'pairings').catch(function(){});
           await Promise.all(PAIRING_META_KEYS.map(function(k) { return _dbDelete(db, 'meta', k).catch(function(){}); }));
@@ -19595,6 +20753,7 @@ function _postImportSync() {
         }
       }
 
+      if (pdfGone && !pdfGone.ok) throw new Error('the bid package PDF could not be deleted');
       if (keptGone && !keptGone.ok) throw new Error('the kept trips could not be deleted');
       var cleared = [sel.pairings && 'Pairings', keptGone && 'Kept trips', sel.favorites && 'Favorites', sel.far117 && 'FAR 117']
         .filter(Boolean).join(', ');

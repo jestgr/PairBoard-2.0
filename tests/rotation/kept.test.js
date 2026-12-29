@@ -102,7 +102,7 @@ test('keeping fails: the import gets an answer and goes on', async () => {
 
 test('pairboard_db stays at version 1 everywhere', () => {
   const opens = html.match(/indexedDB\.open\([^)]*\)/g);
-  assert.deepStrictEqual(opens.sort(), ['indexedDB.open(DB, 1)', 'indexedDB.open(DB_NAME, DB_VERSION)', 'indexedDB.open(IMPORT_DB_NAME, IMPORT_DB_VERSION)', "indexedDB.open('pairboard_db', 1)"].sort());
+  assert.deepStrictEqual(opens.sort(), ['indexedDB.open(DB, 1)', 'indexedDB.open(DB_NAME, DB_VERSION)', 'indexedDB.open(IMPORT_DB_NAME, IMPORT_DB_VERSION)', "indexedDB.open('pairboard_db', 1)", "indexedDB.open('pairboard_pdf', 1)"].sort());
   assert.match(html, /var DB_VERSION +=? *= 1;/);
   assert.match(html, /const IMPORT_DB_VERSION = 1;/);
 });

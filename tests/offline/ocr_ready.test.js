@@ -29,30 +29,30 @@ function load({ disk = {}, noCaches, full, net = 'up', flags = {} } = {}) {
     Response: class { constructor(b) { this.b = b; } },
     fetch: async (u) => { fetched.push(u); if (net === 'down') throw new TypeError('Failed to fetch'); if (net === '404') return { ok: false, status: 404 }; return { ok: true, headers: { get: () => null }, blob: async () => ({ size: 10 }) }; } };
   c.window = c; c.location = { href: BASE, protocol: 'https:' };
-  if (!noCaches) c.caches = { open: async (n) => open(n), keys: async () => Object.keys(disk), match: async (u) => { for (const n of Object.keys(disk)) { const r = await open(n).match(u); if (r) return r; } } };
+  if (!noCaches) c.caches = { open: async (n) => open(n), keys: async () => Object.keys(disk), delete: async (n) => delete disk[n], match: async (u) => { for (const n of Object.keys(disk)) { const r = await open(n).match(u); if (r) return r; } } };
   vm.createContext(c); vm.runInContext(code, c);
   return { c, line, root, disk, fetched, modal, ids, flags, A: c.PB.offlineAssets, say: () => line.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() };
 }
-const all = (n = 'pb-shell-v2.0.28') => ({ [n]: Object.fromEntries(FILES.map((f) => [url(f), 1])) });
+const all = (n = 'pb-shell-v2.0.29') => ({ [n]: Object.fromEntries(FILES.map((f) => [url(f), 1])) });
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 test('ready only when all four files are there', async () => {
   const p = load({ disk: all() });
   await p.A.showOcrLines(p.root);
   assert.strictEqual(p.say(), 'Screenshot reading: ready');
-  const half = all(); delete half['pb-shell-v2.0.28'][url('eng.traineddata.gz')];
+  const half = all(); delete half['pb-shell-v2.0.29'][url('eng.traineddata.gz')];
   const q = load({ disk: half });
   await q.A.showOcrLines(q.root);
   assert.match(q.say(), /not on this phone yet Get it now \(15 MB\)/);
 });
 
 test('a remembered flag doesn\'t count, nor does a copy from another address', async () => {
-  const p = load({ flags: { pb_offline_bundle_tesseract: 'true' }, disk: { 'pb-runtime-v2.0.28': { 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js': 1 } } });
+  const p = load({ flags: { pb_offline_bundle_tesseract: 'true' }, disk: { 'pb-runtime-v2.0.29': { 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js': 1 } } });
   await p.A.showOcrLines(p.root);
   assert.match(p.say(), /not on this phone yet/);
 });
 
-test('after an app update that dropped the files, or when the phone cleared them, it says so', async () => {
+test('files an older version stored count too; when the phone cleared them, it says so', async () => {
   const p = load({ disk: all('pb-shell-v2.0.27') });
   await p.A.showOcrLines(p.root);
   assert.match(p.say(), /ready/);
@@ -61,8 +61,8 @@ test('after an app update that dropped the files, or when the phone cleared them
   assert.match(p.say(), /not on this phone yet/);
 });
 
-test('nothing is downloaded without a tap; the tap gets what is missing, into the cache the update keeps', async () => {
-  const some = all(); delete some['pb-shell-v2.0.28'][url('worker.min.js')];
+test('nothing is downloaded without a tap; the tap gets what is missing, into the cache an update leaves alone', async () => {
+  const some = all(); delete some['pb-shell-v2.0.29'][url('worker.min.js')];
   const p = load({ disk: some });
   await p.A.showOcrLines(p.root); await settle();
   assert.deepStrictEqual(p.fetched, []);
@@ -71,7 +71,7 @@ test('nothing is downloaded without a tap; the tap gets what is missing, into th
   await settle();
   assert.deepStrictEqual(p.fetched, [url('worker.min.js')]);
   assert.strictEqual(p.say(), 'Screenshot reading: ready');
-  assert.deepStrictEqual(Object.keys(p.disk), ['pb-shell-v2.0.28']);
+  assert.deepStrictEqual(Object.keys(p.disk['pb-ocr-v1']), [url('worker.min.js')]);
 });
 
 for (const [name, opts, words] of [['no connection', { net: 'down' }, /didn't arrive.*No connection/], ['the server says no', { net: '404' }, /didn't arrive.*404/], ['the phone is full', { full: true }, /didn't arrive.*isn't enough room/]]) {
@@ -103,6 +103,21 @@ test('the start question: says what doesn\'t work without it; after "Later" the 
   assert.strictEqual(p.modal.shown, null, 'not asked again for a day');
   await p.A.showOcrLines(p.root);
   assert.match(p.say(), /not on this phone yet/);
+});
+
+test('the start question stores each file once', async () => {
+  const p = load();
+  await p.A.downloadBundles(['tesseract', 'pdfjs']);
+  const stored = Object.entries(p.disk).flatMap(([n, c]) => Object.keys(c).map((u) => n.replace(/v[\d.]+$/, '') + ' ' + u.split('/').pop()));
+  assert.deepStrictEqual(stored.sort(), FILES.map((f) => 'pb-ocr- ' + f).concat('pb-shell- pdf.min.js', 'pb-shell- pdf.worker.min.js').sort());
+});
+
+test('"update now" keeps the screenshot reader, also what an older version stored', async () => {
+  const p = load({ disk: all('pb-shell-v2.0.27') });
+  await p.A.dropCaches();
+  assert.deepStrictEqual(Object.keys(p.disk), ['pb-ocr-v1']);
+  assert.strictEqual(Object.keys(p.disk['pb-ocr-v1']).length, 4);
+  assert.deepStrictEqual(p.fetched, []);
 });
 
 test('the line stands at all screenshot buttons, sizes and versions are right', () => {

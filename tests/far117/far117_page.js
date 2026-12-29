@@ -19,22 +19,28 @@ function block(startText) {
 const engineSource = block('PB.legacy.far117 = (function');
 const zonesSource = block(html.slice(html.lastIndexOf('\n(function', html.indexOf('window.APTTZ={')) + 1, html.indexOf('window.APTTZ={')));
 const pageSource = block('(function registerFar117() {');
+const restSource = block('(function register168() {');
 
 function fakeElement() {
-  const kids = {}, listeners = {};
+  let kids = {}, inner = '';
+  const listeners = {};
   return {
-    innerHTML: '', value: '', style: {}, checked: false,
+    // new content: the elements that were in it are gone, as in a browser
+    get innerHTML() { return inner; }, set innerHTML(v) { inner = v; kids = {}; },
+    value: '', style: {}, checked: false,
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
     fire(type) { (listeners[type] || []).forEach((fn) => fn({ target: this })); },
+    // a press on one of the choices of a segmented control
+    choose(v) { (listeners.click || []).forEach((fn) => fn({ target: { closest: () => ({ setAttribute() {}, getAttribute: () => v }) } })); },
     querySelector(sel) { return kids[sel] || (kids[sel] = fakeElement()); },
     querySelectorAll: () => [],
     getAttribute: () => null, setAttribute() {}, removeAttribute() {}, appendChild() {},
   };
 }
 
-// Opens the page with this saved state. nowUtc: the clock, for the countdown.
-function openPage(state, nowUtc) {
+// Opens the page with this saved state. nowUtc: the clock, for the countdown. store: other saved values (the tab, 30 / 168).
+function openPage(state, nowUtc, store) {
   const logs = [], errors = [], modals = [], saved = {}, onPage = {};
   const RealDate = Date;
   const now = nowUtc || '2026-12-24T18:00:00Z';
@@ -49,10 +55,10 @@ function openPage(state, nowUtc) {
     PB: {
       legacy: {},
       log: { info: (m, d) => logs.push({ m, d }), warn() {}, error: (m, d) => errors.push({ m, d }) },
-      storage: { get: (k, dflt) => (k === 'far117.state' && state ? JSON.parse(JSON.stringify(state)) : dflt), set(k, v) { saved[k] = JSON.parse(JSON.stringify(v)); } },
+      storage: { get: (k, dflt) => (k === 'far117.state' && state ? JSON.parse(JSON.stringify(state)) : store && k in store ? JSON.parse(JSON.stringify(store[k])) : dflt), set(k, v) { saved[k] = JSON.parse(JSON.stringify(v)); } },
       toast() {},
       modules: { register: (m) => { registered = m; } },
-      ui: { modal: (o) => modals.push(o), confirm: () => true },
+      ui: { modal: (o) => modals.push(o), confirm: () => true, ask: (o) => o.onYes() },
       renderIcons() {},
       escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     },
@@ -63,13 +69,14 @@ function openPage(state, nowUtc) {
   vm.runInContext(engineSource, sb);
   vm.runInContext(zonesSource, sb);
   vm.runInContext(pageSource, sb);
+  vm.runInContext(restSource, sb);
   registered.init();
   const root = onPage['pb-module-root'] = fakeElement();
   registered.render(root);
   const el = (id) => root.querySelector('#' + id);
   const last = (text) => { const l = logs.filter((x) => x.m.includes(text)).pop(); return l && l.d; };
   return {
-    el, errors, modals,
+    el, errors, modals, stored: saved, window: sb,
     calc() { el('f117-calc').fire('click'); return last('FDP/FT calculated'); },
     latt() { el('f117-latt-calc').fire('click'); return last('LATT calculated'); },
     openTable() { el('f117-results').querySelector('#f117-view-table').fire('click'); return modals[modals.length - 1]; },
@@ -109,4 +116,4 @@ function engine() {
 
 const text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-module.exports = { openPage, engine, zones, text, html };
+module.exports = { openPage, engine, zones, text, html, pageSource, restSource };
