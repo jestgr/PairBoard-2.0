@@ -7,14 +7,17 @@ No push, no merge.
 A pilot new to the app finds, in Settings, what each function does, in as few words as possible; it can't silently go stale.
 
 ## Done when
-- [ ] Help is the first card in Settings (closed = one line); "New here? How it works" on the empty Dashboard
-- [ ] Start here / one folding block per screen (menu order, icon, name, tap goes there) / Good to know
-- [ ] Every line checked in the app; texts in one list `PB.help`; 12 words a line, 5 lines a screen
-- [ ] 360 px, light, dark, screen reader, offline
-- [ ] Repo `CLAUDE.md` with the rule; test fails on stale help (proved in a copy)
-- [ ] Saved data, settings and Android's contract_check ids unchanged; v2.0.30, CHANGELOG, DECISIONS
+- [x] Help is the first card in Settings (closed = one line); "New here? How it works" on the empty Dashboard
+- [x] Start here / one folding block per screen (menu order, icon, name, tap goes there) / Good to know
+- [x] Every line checked in the app; texts in one list `PB.help`; 12 words a line, 5 lines a screen
+- [x] 360 px, light, dark, screen reader, offline
+- [x] Repo `CLAUDE.md` with the rule; test fails on stale help (proved in a copy)
+- [x] Saved data, settings and Android's contract_check ids unchanged; v2.0.30, CHANGELOG, DECISIONS
 
 ## Progress
+- [x] 29 Dec: every draft line tried in a browser with the DEC package; test, `PB.help`, card, Dashboard link, `CLAUDE.md`, v2.0.30
+- [x] 341 tests, npm run check 39; test proved on a copy (renamed Clear, added screen); 360 / 430 / 820, light and dark; offline
+- [x] Android `contract_check.js` fails on one Rotation pattern, the same on `main` without this change
 
 ## Open questions
 None.
