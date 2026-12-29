@@ -271,3 +271,19 @@
 - **An app update still removes the 15 MB** (sw.js deletes older caches). The line says so honestly; keeping them is proposed, not built.
 - **Without https (the preview at 192.168…) a browser has no cache**: there the line says "only with a connection".
 
+## 2026-12-29 — What Android had and the web didn't (task/brief-pairboard-web-extras) (opus)
+- **The card's first two rows keep their exact shape; new things come after them or inside them without text.** The Android app reads the card by position (3 parts in the pay box, 3 in the totals). Dots are text-less elements inside the numbers, the strip and note are later children, "⋯" sits in the star's group. Alt: a new card layout — breaks the Android app.
+- **Strip, dots and "⋯" each have a switch, on for everyone.** All off = the card's HTML and every computed style equal v2.0.28 (282 cards compared).
+- **Cards with a strip are drawn when they come near the screen (`content-visibility`)**, the strip when it gets a width. Without it the list opened about 60% slower than before; with it, faster. Browsers without it (iOS before 18) draw everything.
+- **Ranks are worked out from one sorted list per length and number, kept until the package changes.** Alt: count per card — 282 × 282 comparisons, five times.
+- **Pay and ratio are in the normal text colour when the dots are on**, so green only means "best".
+- **Find similar and Compare are a view, not a filter**: nothing is saved, the bid's filters are untouched, one tap goes back.
+- **Compare gives no mark when a number is missing in one of the trips** (0 = the package doesn't say).
+- **"What it read" isn't saved** and uses the reader as it is. A corrected paste gives the same page as the right text pasted at once. The reader takes the letter O for a zero in dates ("O9SEP"): not changed here (parsing stays), proposed.
+- **Notes live under base, aircraft, month WITH year, seat** (Android: without the year): number 1234 in December next year starts empty. Reset doesn't delete them: they belong to a package and come back with it; the pilot deletes a note in the note itself.
+- **Short rest is kept in minutes and only colours the strip.** No FAR 117 or filter result uses it.
+- **The PDF has its own database and is saved last**, after the trips; the old one is deleted before the trips are saved. So it can never take their room, and a PDF of another package is never shown (its name must match). Alt: a store in `pairboard_db` — needs a new version, which locks out an open older tab.
+- **Find in the PDF marks the places over the picture** (no text layer). Needed for "Show in bid package".
+- **Deadlines are all-day events without a time zone**: the two reminders follow the clock where the pilot is, like the Android app's. The exact time ("1800E") is in the text. Alt: an event at 18:00 Eastern — reminders at odd hours in other zones. On the day the clocks change the 08:00 reminder can be an hour off.
+- **The .ics has exactly the dates the Deadlines window shows.** That window counts from the month the bid period STARTS in: a December package (from 30 Nov) shows November, an October one (from 1 Oct) October. Not changed here, asked Jeff.
+- **Taking one item back**: later items build on earlier ones in the same places, so git can only revert 1, 8 and 10 by itself. 2, 3 and 9 have their switch; for 4–7 there is a tested commit each on a local branch `takeback/…`.

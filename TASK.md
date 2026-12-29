@@ -8,26 +8,30 @@ Crew on iPhone and iPad get the trip strip, ranking dots, similar / compare, not
 brief's order, each one shippable and revertible alone.
 
 ## Done when
-- [ ] 1 Screenshot reading survives an update (own cache, moved over, each file once)
-- [ ] 2 Trip strip on the card
-- [ ] 3 Ranking dots at the numbers
-- [ ] 4 Find similar, Compare
-- [ ] 5 FAR 117 "What it read"
-- [ ] 6 Notes per trip and package
-- [ ] 7 Short-rest limit, three extra sorts
-- [ ] 8 Bid package PDF stays after a reload
-- [ ] 9 "⋯" button with the card's actions
-- [ ] 10 Deadlines: "Add to calendar"
-- [ ] Look: real version in the badge, dark main button 4.5:1
-- [ ] Checks: DEC package, speed before / after, update from the live version, contract_check, secrets and names, pictures
-- [ ] CHANGELOG with rollback, DECISIONS, version
+- [x] 1 Screenshot reading survives an update (own cache, moved over, each file once)
+- [x] 2 Trip strip on the card
+- [x] 3 Ranking dots at the numbers
+- [x] 4 Find similar, Compare
+- [x] 5 FAR 117 "What it read"
+- [x] 6 Notes per trip and package
+- [x] 7 Short-rest limit, three extra sorts
+- [x] 8 Bid package PDF stays after a reload
+- [x] 9 "⋯" button with the card's actions
+- [x] 10 Deadlines: "Add to calendar"
+- [x] Look: real version in the badge, dark main button 4.5:1
+- [x] Checks: DEC package, speed before / after, update from the live version, contract_check, secrets and names, pictures
+- [x] CHANGELOG with rollback, DECISIONS, version
 
 ## Progress
 - [x] 29 Dec: v2.0.28 is in `main`; Android rules and web code read
 - [x] 0789c80 (not by this run) took the rotation view off this branch; put back after asking Jeff (c24ddfd): same files as `main`
+- [x] Items 1–10 and the look, one commit each; 320 tests, npm run check 38
+- [x] DEC package CA and FO, 360 and 430: 282 strips and 1,410 dots each, no error; list opens and sorts in about half the time of v2.0.28
+- [x] Update from v2.0.28 with stars, avoid, left-out date, filter, pre-award, settings, FAR 117 input: all the same, no store changed, no reader file downloaded again
+- [x] PDF: import, reload offline, view, find, replace, reset, delete, storage refused and full
 
 ## Open questions
-None that block.
+1. Deadlines window: which month should it show? Now it is the month the bid period starts in (December package: November; October package: October).
 
 # TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — done, live in v2.0.28
 
