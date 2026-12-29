@@ -21,7 +21,7 @@ function between(from, to) {
   if (a < 0 || b < 0) throw new Error('not in index.html: ' + from);
   return html.slice(a, b);
 }
-const code = ['dayAlertTip', 'occurrenceDate', 'dateToKey', 'localDKey', 'getUSHoliday', 'escapeHtml', 'decToHHMM', 'computeEfficiencyMetrics'].map(grab).join('\n') +
+const code = ['dayAlertTip', 'occurrenceDate', 'dateToKey', 'localDKey', 'getUSHoliday', 'escapeHtml', 'decToHHMM', 'computeEfficiencyMetrics', 'extraSort', 'creditPerDay', 'pairingCheckInMins'].map(grab).join('\n') +
   '\n// ' + between('// TRIP FACE — ', '// ── end of NOTES ──');
 
 const plain = (x) => JSON.parse(JSON.stringify(x));      // out of the sandbox: the same kind of object

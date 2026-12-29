@@ -40,7 +40,7 @@ function source() {
   const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
     'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
     'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'checkPairingPreAwardConflict',
-    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'renderPairingCalendar'];
+    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'extraSort', 'creditPerDay', 'renderPairingCalendar'];
   code = between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +
     names.map(grab).join('\n') + '\n// ' +
     between('// FILTER MATCHING — does a pairing match', '// \'Dec 6\' for a') +

@@ -2173,6 +2173,11 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   outline: none;
   cursor: pointer;
 }
+@media (max-width: 480px) {                       /* all of the sort button on the screen */
+  .pb-trips-toolbar { flex-wrap: wrap; gap: 8px; }
+  .pb-trips-toolbar .pb-fav-filter-btn, .pb-sort-select { height: 44px; white-space: nowrap; }
+  .pb-sort-select { margin-left: 0; flex: 1 1 100%; }
+}
 .pb-trip-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
 .pb-trip-list::-webkit-scrollbar { width: 6px; }
 .pb-trip-list::-webkit-scrollbar-thumb { background: var(--pb-border); border-radius: 3px; }
@@ -5057,6 +5062,7 @@ PB.legacy.far117 = (function() {
     /* Trip cards */
     cardStrip:       { default: true },
     cardDots:        { default: true },
+    shortRest:       { default: 720 },              // minutes, 8:00–24:00 in half hours
 
     /* Diagnostics */
     showDiagBadge:   { default: 'whenIssues', options: ['always', 'whenIssues', 'never'] },
@@ -5150,6 +5156,8 @@ PB.legacy.far117 = (function() {
               'The trip drawn to time: duty days, layovers, start dates. Tap a mark to read what it is.'),
             row('Ranking dots', toggle('pref-card-dots', s.get('cardDots', s.schema.cardDots.default)),
               'A dot at each number: green is best for you, red is worst, among trips of the same length. Tap a number for the counts.'),
+            row('Short rest: under', select('pref-short-rest', PB.pairings.shortRestChoices(), PB.pairings.shortRestText()),
+              'A layover with less rest than this is amber on the strip. Default 12:00.'),
           '</div>',
         '</div>',
 
@@ -5295,6 +5303,7 @@ PB.legacy.far117 = (function() {
 
       wireToggle('pref-card-strip', function(v) { s.set('cardStrip', v); });
       wireToggle('pref-card-dots', function(v) { s.set('cardDots', v); });
+      root.querySelector('#pref-short-rest').addEventListener('change', function(e) { var t = e.target.value.split(':'); s.set('shortRest', t[0] * 60 + +t[1]); });
       wireToggle('pref-latt', function(v) { s.set('defaultLATT', v); });
       wireToggle('pref-verbose', function(v) { s.set('verboseLogging', v); PB.log.setVerbose(v); });
 
@@ -8112,6 +8121,15 @@ function ensureBidPeriod() {
   }
 }
 
+// The Android app's three extra ways to sort. What isn't known comes last.
+function extraSort(kind, a, b) {                   // null: not one of them
+  var known = function(v) { return v == null || v === 0 ? 1e6 : v; };
+  if (kind === 'credit-day')  return creditPerDay(b) - creditPerDay(a);
+  if (kind === 'tafb-asc')    return known(a.tafbHours) - known(b.tafbHours);
+  if (kind === 'checkin-asc') { var x = pairingCheckInMins(a), y = pairingCheckInMins(b); return (x == null ? 1e6 : x) - (y == null ? 1e6 : y); }
+  return null;
+}
+function creditPerDay(p) { return p.days > 0 ? (p.creditHours || 0) / p.days : 0; }
 function pairingCheckInMins(p) {
   if (!p.checkIn) return null;
   var s = String(p.checkIn).replace(':', '.').replace(/[^\d.]/g, '');
@@ -9100,6 +9118,8 @@ function applyFilters() {
   result.sort(function(a, b) {
     var scoreDiff = (b._awardScore||0) - (a._awardScore||0);
     if (scoreDiff !== 0) return scoreDiff;
+    var extra = extraSort(sort, a, b);
+    if (extra !== null) return extra || a.number.localeCompare(b.number);
     if (sort === 'number')      return a.number.localeCompare(b.number);
     if (sort === 'credit-desc') return (b.creditHours||0) - (a.creditHours||0);
     if (sort === 'credit-asc')  return (a.creditHours||0) - (b.creditHours||0);
@@ -9156,7 +9176,12 @@ function dayAlertTip(tripDay) {
 // one before + its printed rest; legs follow their printed times, a leg ends at departure + block. The labels show the
 // printed times. Nothing is parsed here. A trip with a day without legs or times has no face: its card stays as it was.
 // ============================================================
-var SHORT_REST_MIN = 12 * 60;                      // rests under this are shown as short
+var SHORT_REST_MIN = 12 * 60;                      // rests under this are shown as short: the default …
+var SHORT_REST_LOW = 8 * 60, SHORT_REST_HIGH = 24 * 60, SHORT_REST_STEP = 30;
+function shortRestLimit() {                        // … and the pilot's own (Settings), as TripFaces.clampShortRest
+  var v = Number(PB.settings.get('shortRest', SHORT_REST_MIN)) || SHORT_REST_MIN;
+  return Math.floor(Math.min(SHORT_REST_HIGH, Math.max(SHORT_REST_LOW, v)) / SHORT_REST_STEP) * SHORT_REST_STEP;
+}
 
 function faceClock(t) {                            // "0715" → 435
   var m = /^(\d\d)(\d\d)$/.exec(String(t == null ? '' : t).trim());
@@ -9458,7 +9483,7 @@ function cardTip(card, text) {                     // the explanation under the 
 }
 function addFace(card, p, occ) {
   var range = bidPeriodRange();
-  var f = tripFace(p, occ, appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), range && range.end);
+  var f = tripFace(p, occ, appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), range && range.end, shortRestLimit());
   if (!f) return;
   var rule = tripDayRule(p).text, printed = [p.effectiveStart, p.effectiveOnly ? '' : p.effectiveEnd].filter(Boolean).join('–');
   var box = document.createElement('div');
@@ -11153,6 +11178,12 @@ PB.pairings.loadAllData        = loadAllData;
 PB.pairings.applyFilters       = applyFilters;
 PB.pairings.showPairingDetail  = showPairingDetail;
 PB.pairings.closePairingDetail = closePairingDetail;
+PB.pairings.shortRestText = function() { return faceHM(shortRestLimit()); };
+PB.pairings.shortRestChoices = function() {
+  var out = [];
+  for (var m = SHORT_REST_LOW; m <= SHORT_REST_HIGH; m += SHORT_REST_STEP) out.push(faceHM(m));
+  return out;
+};
 PB.pairings.renderCalendar     = renderCalendar;
 PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
@@ -11273,6 +11304,9 @@ PB.modules.register({
                 '<option value="days-asc">Sort: Fewest Days</option>' +
                 '<option value="pay-desc">Sort: Highest Pay</option>' +
                 '<option value="pay-asc">Sort: Lowest Pay</option>' +
+                '<option value="credit-day">Sort: Credit/day</option>' +
+                '<option value="tafb-asc">Sort: Shortest TAFB</option>' +
+                '<option value="checkin-asc">Sort: Earliest check-in</option>' +
               '</select>' +
             '</div>' +
             '<div id="pb-list-notes" role="status"></div>' +
