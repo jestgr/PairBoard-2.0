@@ -2240,6 +2240,13 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
 .tf-hol { top:0; height:2px; background:var(--tf-hol); }
 .tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* FAR 117: what it read */
+.f117-read p { margin:8px 0; font-size:12px; line-height:1.45; color:var(--text-secondary); }
+.f117-read .f117-read-none { color:#8F5400; font-weight:600; }
+[data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
+.f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
+.f117-read .btn { height:44px; }
+.f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
 /* Find similar, Compare */
 #pb-list-notes:empty { display:none; }
 .list-note { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 6px 6px 12px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); font-size:13px; line-height:1.35; }
@@ -5572,6 +5579,7 @@ PB.legacy.far117 = (function() {
 
     root.innerHTML = [
       tabBar(tab),
+      readCard(),
       '<div class="card">',
         '<div class="card__header" style="flex-wrap:wrap;gap:8px;padding:12px 16px;">',
           '<h3 class="card__title" style="font-size:15px;font-weight:700;">Duty Day Parameters</h3>',
@@ -5825,11 +5833,13 @@ PB.legacy.far117 = (function() {
 
     var clearLegs = $('f117-clear-legs');
     if (clearLegs) clearLegs.addEventListener('click', function() {
+      _read = null;
       F.legs = [];
       saveState();
       render(root);
     });
 
+    wireReadCard(root);
     if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
     var ocrBtn   = $('f117-ocr-btn');
     var ocrFile  = $('f117-ocr-file');
@@ -5912,14 +5922,10 @@ PB.legacy.far117 = (function() {
       F.segments = parsed.legs.length;
       unknown = unknownAirports(F.legs);
 
-      var totBlk = 0;
-      parsed.legs.forEach(function(l) { if (l.blockMins) totBlk += l.blockMins; });
-      if (totBlk > 0) {
-        var bh = Math.floor(totBlk / 60), bm = totBlk % 60;
-        F.latt.blockRaw = bh + ':' + String(bm).padStart(2, '0');
-      }
+      fillLattBlock(parsed);
     }
 
+    _read = { text: txt, paste: true, parsed: parsed };
     saveState();
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
@@ -5928,6 +5934,43 @@ PB.legacy.far117 = (function() {
     toast('Imported ' + (parsed.legs ? parsed.legs.length : 0) + ' legs from rotation text', 'success');
     if (unknown.length) promptUnknownAirports(unknown, node);
   };
+
+  // Pasted text also fills the block time for the latest takeoff
+  function fillLattBlock(parsed) {
+    var totBlk = 0;
+    parsed.legs.forEach(function(l) { if (l.blockMins) totBlk += l.blockMins; });
+    if (totBlk > 0) F.latt.blockRaw = Math.floor(totBlk / 60) + ':' + String(totBlk % 60).padStart(2, '0');
+  }
+
+  // "What it read": the text behind the inputs after a screenshot or a paste, to correct and read again. Not saved.
+  var _read = null;                                // { text, paste, parsed, draft: as the pilot changed it }
+  function readCard() {
+    if (!_read) return '';
+    var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
+    var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
+      n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text;
+    return '<div class="card f117-read" id="f117-read-card">' +
+      '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
+        '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
+      '<div class="card__body" style="padding:12px 16px;">' +
+        '<div class="u-mono" style="font-size:12px;">' + escapeHtml(facts) + '</div>' +
+        '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
+          'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
+        '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
+        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed ? '' : ' disabled') + '>Read again</button>' +
+          '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
+      '</div></div>';
+  }
+  function wireReadCard(root) {
+    if (!_read) return;
+    var box = root.querySelector('#f117-read-text'), again = root.querySelector('#f117-read-again'), undo = root.querySelector('#f117-read-undo');
+    var show = function() { again.disabled = undo.disabled = box.value === _read.text; if (!box.value.trim()) again.disabled = true; };
+    box.addEventListener('input', function() { _read.draft = box.value; show(); });
+    undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
+    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
+    root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
+  }
 
   // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD' (this year), or null.
   function dutyDateFrom(parsed) {
@@ -6161,6 +6204,67 @@ PB.legacy.far117 = (function() {
     });
   }
 
+  // The text of a screenshot (or a corrected text, read again) → the page's inputs. What was there before is cleared first.
+  function useReadText(text, root, paste) {
+    window._f117LastOcrText = text;   // store for Raw OCR display
+
+    // Clear previous inputs before populating from new screenshot
+    F.reportRaw  = '';
+    F.reportMins = null;
+    F.depApt     = '';
+    F.dutyDate   = null;
+    F.segments   = 1;
+    F.legs       = [];
+    var parsed = parseEzioText(text);
+    var applied = [];
+
+    // Report time
+    var reportSrc = parsed.actualReport || parsed.schedReport;
+    if (reportSrc) {
+      F.reportRaw = reportSrc;
+      var rm = PB.legacy.far117.parseFlexMins(reportSrc, false);
+      if (rm != null) F.reportMins = rm;
+      applied.push('report ' + reportSrc);
+    }
+
+    // Date
+    var ocrDate = dutyDateFrom(parsed);
+    if (ocrDate) {
+      F.dutyDate = ocrDate;
+      applied.push('date ' + F.dutyDate);
+    }
+
+    // Legs — compute Z times if airport known
+    if (parsed.legs.length) {
+      F.legs = legsFrom(parsed);
+
+      // Set departure airport from first leg
+      if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
+        F.depApt = F.legs[0].depApt;
+      }
+      F.segments = F.legs.length;
+      applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
+
+      // Check for unknown airports
+      var unknown = unknownAirports(F.legs);
+      if (unknown.length) promptUnknownAirports(unknown, root);
+    }
+
+    if (paste) { F.latt.blockRaw = ''; fillLattBlock(parsed); }
+    _read = { text: text, paste: paste, parsed: parsed };
+
+    // NOTE: F.baseCity is intentionally NOT set from OCR.
+    // Base city comes from settings, manual input, or device only.
+
+    saveState();
+    var node = document.getElementById('pb-module-root') || root;
+    render(node);
+    if (F.reportMins != null) doCalc(node, { silent: true });
+    if (paste && F.latt.blockRaw) doLATT(node, { silent: true });
+    setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
+    setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
+  }
+
   function handleFar117OCR(root, file) {
     setOcrStatus(root, 'Preparing image…');
     preprocessOcrImage(file).then(function(processedFile) {
@@ -6187,60 +6291,7 @@ PB.legacy.far117 = (function() {
       return null;
     }).then(function(r) {
       if (!r || !r.data) return;
-      var text = (r.data.text || '').trim();
-      window._f117LastOcrText = text;   // store for Raw OCR display
-
-      // Clear previous inputs before populating from new screenshot
-      F.reportRaw  = '';
-      F.reportMins = null;
-      F.depApt     = '';
-      F.dutyDate   = null;
-      F.segments   = 1;
-      F.legs       = [];
-      var parsed = parseEzioText(text);
-      var applied = [];
-
-      // Report time
-      var reportSrc = parsed.actualReport || parsed.schedReport;
-      if (reportSrc) {
-        F.reportRaw = reportSrc;
-        var rm = PB.legacy.far117.parseFlexMins(reportSrc, false);
-        if (rm != null) F.reportMins = rm;
-        applied.push('report ' + reportSrc);
-      }
-
-      // Date
-      var ocrDate = dutyDateFrom(parsed);
-      if (ocrDate) {
-        F.dutyDate = ocrDate;
-        applied.push('date ' + F.dutyDate);
-      }
-
-      // Legs — compute Z times if airport known
-      if (parsed.legs.length) {
-        F.legs = legsFrom(parsed);
-
-        // Set departure airport from first leg
-        if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
-          F.depApt = F.legs[0].depApt;
-        }
-        F.segments = F.legs.length;
-        applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
-
-        // Check for unknown airports
-        var unknown = unknownAirports(F.legs);
-        if (unknown.length) promptUnknownAirports(unknown, root);
-      }
-
-      // NOTE: F.baseCity is intentionally NOT set from OCR.
-      // Base city comes from settings, manual input, or device only.
-
-      saveState();
-      var node = document.getElementById('pb-module-root') || root;
-      render(node);
-      if (F.reportMins != null) doCalc(node, { silent: true });
-      setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
-      setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
+      useReadText((r.data.text || '').trim(), root);
     }).catch(function(e) {
       setOcrStatus(root, 'OCR failed: ' + (e.message || String(e)), false);
     });
@@ -6859,6 +6910,7 @@ PB.legacy.far117 = (function() {
   // ============================================================
   function resetAll(root) {
     if (!PB.ui.confirm('Reset all FAR 117 inputs?')) return;
+    _read = null;
     F.reportRaw = ''; F.reportMins = null;
     F.depApt    = '';
     F.dutyDate  = null;
