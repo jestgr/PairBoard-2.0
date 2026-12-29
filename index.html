@@ -39,7 +39,8 @@
 <script>
 (function bootTheme() {
   try {
-    var saved = localStorage.getItem('pb.theme') || 'system';
+    // PB.storage writes it as JSON: "dark" with its quotes. Anything else than a theme is 'system'.
+    var saved = { '"dark"': 'dark', '"light"': 'light' }[localStorage.getItem('pb.theme')] || 'system';
     var theme = saved;
     if (saved === 'system') {
       theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
