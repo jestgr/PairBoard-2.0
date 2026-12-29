@@ -444,13 +444,17 @@
 .help summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; cursor:pointer; list-style:none; }
 .help summary::-webkit-details-marker { display:none; }
 .help:not([open]) summary { border-bottom:0; }
+.help summary:focus-visible, .help button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .help-arrow { display:inline-flex; flex:none; color:var(--text-secondary); }
 .help-arrow svg { width:18px; height:18px; stroke-width:2; }
 .help[open] > summary .help-arrow, .help-fold[aria-expanded="true"] .help-arrow { transform:rotate(90deg); }
 .help-body { padding:0 var(--s-5); }
 .help-block + .help-block { border-top:1px solid var(--border-subtle); }
-.help-head { display:flex; justify-content:space-between; margin:0; font-size:14px; font-weight:600; }
-.help-head button, .help-link { background:none; border:0; padding:0; min-height:44px; font:inherit; color:var(--text-primary); cursor:pointer; }
+.help-head { display:flex; justify-content:space-between; font-size:14px; }
+.help-head h4 { margin:0; font-size:inherit; font-weight:600; }
+.help-head h4:only-child { flex:1; }
+.help-head h4 .help-wide { width:100%; }
+.help-head button, .help-link { background:none; border:0; padding:0; min-height:44px; font:inherit; font-weight:inherit; color:var(--text-primary); cursor:pointer; }
 .help-go { display:inline-flex; align-items:center; gap:8px; text-decoration:underline; text-underline-offset:3px; }
 .help-icon { display:inline-flex; }
 .help-icon svg { width:18px; height:18px; stroke-width:1.75; }
@@ -5183,10 +5187,10 @@ PB.helpCard = (function() {
     var id = 'pb-help-' + key;
     var arrow = '<span class="help-arrow" aria-hidden="true" data-icon="chevron-right"></span>';
     var head = screen
-      ? '<button type="button" class="help-go" data-go="' + key + '" aria-label="Go to ' + e(name) + '"><span class="help-icon" aria-hidden="true" data-icon="' + screen.icon + '"></span><span>' + e(name) + '</span></button>' +
+      ? '<h4><button type="button" class="help-go" data-go="' + key + '" aria-label="Go to ' + e(name) + '"><span class="help-icon" aria-hidden="true" data-icon="' + screen.icon + '"></span><span>' + e(name) + '</span></button></h4>' +
         '<button type="button" class="help-fold" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + e(name) + ' help">' + arrow + '</button>'
-      : '<button type="button" class="help-fold help-wide" aria-expanded="' + open + '" aria-controls="' + id + '"><span>' + e(name) + '</span>' + arrow + '</button>';
-    return '<section class="help-block"><h4 class="help-head">' + head + '</h4><div id="' + id + '"' + (open ? '' : ' hidden') + '>' + body + '</div></section>';
+      : '<h4><button type="button" class="help-fold help-wide" aria-expanded="' + open + '" aria-controls="' + id + '"><span>' + e(name) + '</span>' + arrow + '</button></h4>';
+    return '<section class="help-block"><div class="help-head">' + head + '</div><div id="' + id + '"' + (open ? '' : ' hidden') + '>' + body + '</div></section>';
   }
   function html() {
     return '<details class="card help" id="pb-help"><summary class="card__header"><h3 class="card__title">How to use PairBoard</h3>' +
