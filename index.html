@@ -3179,13 +3179,10 @@ PB.forceUpdate = function() {
       return Promise.all(regs.map(function(r) { return r.unregister(); }));
     }).then(function() {
       if ('caches' in window) {
-        return caches.keys().then(function(names) {
-          return Promise.all(names.map(function(n) { return caches.delete(n); }));
-        });
+        return PB.offlineAssets.dropCaches();
       }
     }).then(function() {
       try {
-        localStorage.removeItem('pb_offline_bundle_tesseract');
         localStorage.removeItem('pb_offline_bundle_pdfjs');
         localStorage.removeItem('pb_offline_bundle_appshell');
         localStorage.removeItem('pb_offline_deferred_until');
@@ -3210,12 +3207,14 @@ PB.forceUpdate = function() {
    PB.offlineAssets — Startup audit, downloader & cache manager
    ============================================================ */
 PB.offlineAssets = (function() {
+  // The screenshot reader's files live in a cache of their own that app updates leave alone; the same name as in sw.js.
+  var OCR_CACHE = 'pb-ocr-v1';
   var BUNDLES = {
     tesseract: {
       id: 'tesseract',
       name: 'Screenshot reading (Tesseract OCR)',
       size: '~15 MB',
-      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline.',
+      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline. Downloaded once: it stays when the app updates.',
       files: [
         './vendor/tesseract/tesseract.min.js',
         './vendor/tesseract/worker.min.js',
@@ -3413,15 +3412,12 @@ PB.offlineAssets = (function() {
 
       if (targetFiles.length === 0) return resolve({ completed: 0, errors: [] });
 
-      var shellCacheName = 'pb-shell-v' + PB.version.toString();
-      var runtimeCacheName = 'pb-runtime-v' + PB.version.toString();
-
       Promise.all([
-        caches.open(shellCacheName),
-        caches.open(runtimeCacheName)
+        caches.open('pb-shell-v' + PB.version.toString()),
+        caches.open(OCR_CACHE)
       ]).then(function(openedCaches) {
         var shellCache = openedCaches[0];
-        var runtimeCache = openedCaches[1];
+        var ocrCache = openedCaches[1];
         var completed = 0;
         var errors = [];
 
@@ -3456,38 +3452,16 @@ PB.offlineAssets = (function() {
             onProgress({ loaded: index, total: targetFiles.length, percent: pct, file: file, done: false });
           }
 
-          var matchPromises = [
-            shellCache.match(fullUrl),
-            shellCache.match(file),
-            runtimeCache.match(fullUrl),
-            caches.match(fullUrl)
-          ];
-          cdnList.forEach(function(cUrl) {
-            matchPromises.push(runtimeCache.match(cUrl));
-            matchPromises.push(caches.match(cUrl));
-          });
-
-          Promise.all(matchPromises).then(function(matches) {
-            var alreadyValidInCache = matches.some(function(m) {
-              return m && (m.ok || m.status === 0 || m.type === 'opaque');
-            });
-            if (alreadyValidInCache) {
+          caches.match(fullUrl).then(function(m) {
+            if (m && (m.ok || m.status === 0 || m.type === 'opaque')) {
               completed++;
               processFile(index + 1);
               return;
             }
 
-            function storeResponse(resp, fromCdnUrl) {
-              var puts = [
-                shellCache.put(fullUrl, resp.clone()).catch(function(){}),
-                shellCache.put(file, resp.clone()).catch(function(){}),
-                runtimeCache.put(fullUrl, resp.clone()).catch(function(){})
-              ];
-              cdnList.forEach(function(cUrl) {
-                puts.push(runtimeCache.put(cUrl, resp.clone()).catch(function(){}));
-                puts.push(shellCache.put(cUrl, resp.clone()).catch(function(){}));
-              });
-              return Promise.all(puts);
+            // Stored once, under the address the app asks for (it was up to 9 copies: two caches and every other address).
+            function storeResponse(resp) {
+              return (BUNDLES.tesseract.files.indexOf(file) >= 0 ? ocrCache : shellCache).put(fullUrl, resp);
             }
 
             // 1. Try local vendor path
@@ -3513,7 +3487,7 @@ PB.offlineAssets = (function() {
                 var cdnUrl = cdnList[cIdx];
                 fetch(cdnUrl, { mode: 'cors' }).then(function(cRes) {
                   if (cRes.ok || cRes.status === 0 || cRes.type === 'opaque') {
-                    return storeResponse(cRes, cdnUrl);
+                    return storeResponse(cRes);
                   } else {
                     throw new Error('CDN HTTP ' + cRes.status);
                   }
@@ -3559,7 +3533,7 @@ PB.offlineAssets = (function() {
         var fullUrl = resolveUrl(f);
         var cdnUrl = bundle.cdnFallbacks ? bundle.cdnFallbacks[f] : null;
         var keysToDelete = [f, fullUrl];
-        if (cdnUrl) keysToDelete.push(cdnUrl);
+        if (cdnUrl) keysToDelete = keysToDelete.concat(cdnUrl);
         openCaches.forEach(function(c) {
           keysToDelete.forEach(function(k) {
             deletes.push(c.delete(k));
@@ -3655,8 +3629,8 @@ PB.offlineAssets = (function() {
   }
 
   // ── Screenshot reading: is it on this phone? ───────────────
-  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: an app update
-  // or a phone short of space removes the files. Only the app's own addresses count, the reader asks for no others.
+  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: a phone
+  // short of space can remove the files (an app update keeps them). Only the app's own addresses count, the reader asks for no others.
   var OCR_BYTES = {
     './vendor/tesseract/tesseract.min.js': 67943,
     './vendor/tesseract/worker.min.js': 100861,
@@ -3679,7 +3653,7 @@ PB.offlineAssets = (function() {
     _getting = ocrMissing().then(function(missing) {
       if (!missing) throw new Error('This browser can\'t keep files.');
       var total = missing.reduce(function(n, f) { return n + OCR_BYTES[f]; }, 0), done = 0;
-      return caches.open('pb-shell-v' + PB.version.toString()).then(function(cache) {
+      return caches.open(OCR_CACHE).then(function(cache) {
         return missing.reduce(function(before, f) {
           return before.then(function() { return fetch(resolveUrl(f)); }).then(function(res) {
             if (!res.ok) throw new Error('The server answered ' + res.status + '.');
@@ -3747,7 +3721,22 @@ PB.offlineAssets = (function() {
     return ocrMissing().then(function(missing) { put(_getting ? 'getting' : !missing ? 'online' : missing.length ? 'missing' : 'ready'); });
   }
 
+  // "Update now" clears the app's caches; the screenshot reader's files stay. Copies an older version left elsewhere move first.
+  function dropCaches() {
+    return caches.open(OCR_CACHE).then(function(ocr) {
+      return BUNDLES.tesseract.files.reduce(function(before, f) {
+        var url = resolveUrl(f);
+        return before.then(function() { return Promise.all([ocr.match(url), caches.match(url)]); }).then(function(r) {
+          return !r[0] && r[1] && r[1].ok ? ocr.put(url, r[1]) : null;
+        }).catch(function() {});                                  // no room: that file is fetched again
+      }, Promise.resolve());
+    }).then(function() { return caches.keys(); }).then(function(names) {
+      return Promise.all(names.filter(function(n) { return n !== OCR_CACHE; }).map(function(n) { return caches.delete(n); }));
+    });
+  }
+
   return {
+    dropCaches: dropCaches,
     ocrMissing: ocrMissing,
     getOcr: getOcr,
     showOcrLines: showOcrLines,
@@ -5215,9 +5204,7 @@ PB.legacy.far117 = (function() {
             return Promise.all(unregs);
           }).then(function() {
             if ('caches' in window) {
-              return caches.keys().then(function(names) {
-                return Promise.all(names.map(function(n) { return caches.delete(n); }));
-              });
+              return PB.offlineAssets.dropCaches();
             }
           }).then(function() {
             window.location.reload(true);

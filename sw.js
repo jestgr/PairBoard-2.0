@@ -2,6 +2,8 @@
 // PairBoard Service Worker
 // Strategy:
 //   • App shell (HTML, manifest, icons) — cached on install
+//   • Screenshot reading (vendor/tesseract, 15 MB) — a cache of its own that
+//     app updates leave alone; what an older version stored is moved over
 //   • CDN resources (PDF.js, Tesseract, etc.) — cached on first
 //     fetch, served from cache forever after (one-time download)
 //   • POST/non-GET requests — never intercepted
@@ -16,6 +18,16 @@
 const CACHE_VERSION  = 'v2.0.29';
 const SHELL_CACHE    = 'pb-shell-'   + CACHE_VERSION;
 const RUNTIME_CACHE  = 'pb-runtime-' + CACHE_VERSION;
+
+// The screenshot reader's files. This name changes ONLY when those files change (also in index.html, PB.offlineAssets):
+// a new name makes every phone download 15 MB again.
+const OCR_CACHE = 'pb-ocr-v1';
+const OCR_FILES = [
+  './vendor/tesseract/tesseract.min.js',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/tesseract-core.wasm.js',
+  './vendor/tesseract/eng.traineddata.gz'
+].map(function(f) { return new URL(f, self.location.href).href; });
 
 // Files cached immediately on install (core app shell).
 // Kept lightweight so install succeeds in milliseconds without network timeouts.
@@ -39,16 +51,42 @@ self.addEventListener('install', function(e) {
 });
 
 // ── Activate ────────────────────────────────────────────────
-// Delete any caches from previous versions.
+// Delete the caches of previous versions, but first move the screenshot reader's files out of them, one at a time (a phone
+// short of space never holds a second full set). A file that can't be moved stays where it is until the next update; the
+// rest of that old cache goes, so an old page can never be served from it.
+function moveOcrFile(url, oldNames) {
+  return Promise.all([OCR_CACHE].concat(oldNames).map(function(name) {
+    return caches.open(name).then(function(c) {
+      return c.match(url).then(function(res) { return { cache: c, res: res && res.ok ? res : null }; });
+    });
+  })).then(function(found) {
+    var kept = found[0], older = found.slice(1), source = older.filter(function(o) { return o.res; })[0];
+    if (!source && !kept.res) return;
+    return (kept.res ? Promise.resolve() : kept.cache.put(url, source.res)).then(
+      function() { return older; },
+      function() { return older.filter(function(o) { return o !== source; }); }     // not moved: one old copy stays
+    ).then(function(drop) { return Promise.all(drop.map(function(o) { return o.cache.delete(url); })); });
+  });
+}
+function dropOld(name) {
+  return caches.open(name).then(function(c) {
+    return c.keys().then(function(reqs) {
+      var stay = reqs.filter(function(r) { return OCR_FILES.indexOf(r.url) >= 0; });
+      if (!stay.length) return caches.delete(name);
+      return Promise.all(reqs.map(function(r) { return stay.indexOf(r) >= 0 ? null : c.delete(r); }));
+    });
+  });
+}
 self.addEventListener('activate', function(e) {
   e.waitUntil(
     caches.keys()
       .then(function(keys) {
-        return Promise.all(
-          keys
-            .filter(function(k) { return k !== SHELL_CACHE && k !== RUNTIME_CACHE; })
-            .map(function(k) { return caches.delete(k); })
-        );
+        var old = keys.filter(function(k) { return k !== SHELL_CACHE && k !== RUNTIME_CACHE && k !== OCR_CACHE; });
+        return OCR_FILES.reduce(function(before, url) {
+          return before.then(function() { return moveOcrFile(url, old); });
+        }, Promise.resolve()).then(function() {
+          return Promise.all(old.map(dropOld));
+        });
       })
       .then(function() { return self.clients.claim(); }) // take control immediately
   );
@@ -83,7 +121,7 @@ self.addEventListener('fetch', function(e) {
         return fetch(req).then(function(response) {
           if (response.ok) {
             var clone = response.clone();
-            caches.open(SHELL_CACHE).then(function(c) { c.put(req.url, clone); });
+            caches.open(OCR_FILES.indexOf(req.url) >= 0 ? OCR_CACHE : SHELL_CACHE).then(function(c) { c.put(req.url, clone); });
           }
           return response;
         });
