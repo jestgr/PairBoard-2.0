@@ -28,6 +28,9 @@ warnings come first. At every screenshot button the app says if screenshot readi
 - [x] DEC package: 399 departures read completely, found, same legs, drawn (the earlier check counted 337; this one uses the parsed package file)
 - [x] Browser: 360 / 390 / 430 light and dark, day 5 with the map in view, keyboard, contrast, Pacific, 6 legs, 7 days
 - [x] Browser: v2.0.27 → v2.0.28 with a kept package and a saved duty: all stored data identical; failed and good download; offline OCR
+- [x] Section H (after Jeff's first test): block-in limit as a clock time, `L`, credit parts; 13 tests failed first, now 264 pass, npm run check 38
+- [x] DEC package again: 399 of 399 read, found, drawn; the limit of all 1198 duty days equals one worked out separately
+- [x] Browser: 360 / 390 / 430 light and dark, and 360 with 130 % text: nothing overlaps or runs off
 - [ ] Jeff tests, merges, pushes
 
 ## Open questions

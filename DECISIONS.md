@@ -252,7 +252,12 @@
 - **The package's `FDP/MAX` is not used**: it stands there twice with different values and nothing in the repo proves which is the scheduled max. No limit on the planned side.
 - **POS-AB with other limits per seat: no line on the bar, both are said in the open day.** Drawing one could be the other pilot's.
 - **Limits from a screenshot over 24 h, or absolute below scheduled, make the reading incomplete.** No sum can prove them; the page says so.
-- **Credit bar: the parts of the REGULAR line, tried without and with HOL / CARVE / SIT / EDP**, exact to the minute. No search for other combinations: some would fit by chance.
+- **Credit bar: TBL + TBMU + TDHD + TDMU of the REGULAR line, plus the line above it (MCD, TRP, DPA, ADG)** (Office Manager, right to the minute on both real trips; replaces my
+  first version). The line under REGULAR has the same codes for totals of other ways to work out the pay: left out of the box, no guess at their meaning (they are in the text itself). HOL / CARVE / SIT / EDP: "Also
+  in the text", never a part. If it doesn't add up: no bar and "The parts don't add up to the credit". In the DEC package 37 of 282 trips keep a gap no code there explains.
+- **The limit is a clock time: report + scheduled max, added up in UTC, shown at the airport where the duty ends** ("8:02 to limit" was read as a time of day). If the text's FDP leaves out a deadhead at the
+  end, that is where the last flown leg ended, and the airport is named. Zone or report unknown: only the time left.
+- **`L` on report and release, also at 360 px.** There most days already had the times on a second line without it, and at 130 % text they still fit. Alt: "local" once per card, which is longer.
 - **"rerouted" = other airports, legs added or removed, another layover.** Only a flight number or deadhead: "changed". Moved times: no tag.
 - **Planned bars are measured from their own report**, like the drawing. The line at the top uses compare's own words; flown block still gets no difference.
 - **Each time in the reader now has the offset of its own moment** (was: noon of the day). Fixes the block check in the night the clocks change.
