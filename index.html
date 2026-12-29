@@ -1161,6 +1161,13 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   gap: var(--s-2);
 }
 
+/* Screenshot reading: ready or not, at every screenshot button */
+.ocr-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-top:8px; font-size:12px; line-height:1.4; color:var(--text-tertiary); }
+.ocr-line b { color:var(--text-primary); }
+.ocr-line .ocr-error { color:var(--danger); }
+[data-theme="dark"] .ocr-line .ocr-error { color:#FF8A80; }
+.ocr-line .btn { min-height:44px; }
+
 /* Rotation check */
 .rot-inputs { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:var(--s-4); margin-bottom:var(--s-4); }
 .rot-inputs .card + .card { margin-top:0; }
@@ -1170,7 +1177,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-drop { width:100%; min-height:96px; font:inherit; font-size:14px; color:var(--text-primary); }
 .rot-drop .rot-hint { display:block; margin-top:4px; }
 .rot-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--s-4); }
-.rot-buttons .btn, .rot-choice { min-height:44px; }
+.rot-buttons .btn, .rot-choice, .rot-details .btn { min-height:44px; }
 .rot-choice { display:flex; width:100%; height:auto; margin-top:8px; padding:10px 14px; justify-content:flex-start; white-space:normal; text-align:left; }
 .rot-choice[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--accent); }
 .rot-note { margin:0 0 var(--s-3); padding:10px 12px; border-radius:var(--r-md); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
@@ -1186,27 +1193,121 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .rot-day__name { font-size:13px; font-weight:600; margin-bottom:4px; }
 .rot-leg { display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.7; }
 .rot-details { margin-top:var(--s-3); border-top:1px solid var(--border-subtle); }
-.rot-details summary { padding:12px 0; font-size:13px; cursor:pointer; }
+.rot-details summary { padding:13px 0; font-size:13px; cursor:pointer; }
 .rot-raw { white-space:pre; overflow-x:auto; font-size:11px; color:var(--text-secondary); margin:10px 0; }
 .rot-image { max-width:100%; margin-top:10px; border:1px solid var(--border-subtle); border-radius:var(--r-md); }
-.rot-headline { font-size:18px; line-height:1.35; font-weight:600; margin-bottom:4px; }
+.rot-line { margin-bottom:var(--s-3); line-height:1.35; font-size:13px; }
+.rot-line b { font-size:18px; line-height:1.3; }
+.rot-line--changed { padding:13px 14px; border-radius:12px; background:#FFF0DB; color:#5A3500; }
+[data-theme="dark"] .rot-line--changed { background:#3A2A10; color:#FFD79A; }
+.rot-end { margin-top:var(--s-4); }
 .rot-list { margin:var(--s-3) 0; font-size:13px; line-height:1.5; }
-.rot-pair { padding:8px 0; border-bottom:1px solid var(--border-subtle); }
-.rot-side { display:flex; gap:8px; margin-top:4px; font-size:13px; line-height:1.45; }
-.rot-side__name { flex:0 0 54px; font-size:12px; color:var(--text-tertiary); }
-.rot-tag { display:inline-block; padding:1px 8px; border-radius:var(--r-md); font-size:11px; font-weight:600; background:var(--bg-subtle); color:var(--text-secondary); }
-.rot-tag--check { background:var(--warning-bg); color:var(--text-primary); }
-.rot-tag--changed { background:var(--warning-bg); color:var(--warning); }
-.rot-tag--added { background:var(--info-bg); color:var(--info); }
-.rot-tag--removed { background:var(--danger-bg); color:var(--danger); }
 .rot-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
 .rot-table th, .rot-table td { padding:6px 4px; text-align:left; vertical-align:top; font-weight:400; }
 .rot-table thead th { font-size:12px; color:var(--text-tertiary); }
-.rot-table tbody th { width:38%; color:var(--text-secondary); }
+.rot-table tbody th { width:32%; color:var(--text-secondary); }
 .rot-table tbody tr { border-top:1px solid var(--border-subtle); }
 .rot-table td { font-family:var(--font-mono); }
 .rot-diff td { font-weight:700; }
 .rot-none { font-family:var(--font-ui); font-size:12px; color:var(--text-tertiary); }
+
+/* Rotation view: day bars under a map */
+.rv { --rv-ink:#0B2545; --rv-duty:#CFE0F2; --rv-room:#ECEEF2; --rv-line:#B86E00; --rv-amber:#8F5400; --rv-amber-bg:#FFF0DB; --rv-stripe:#F3D9AE; --rv-stripe-bg:#FBF3E6;
+  --rv-grey:#55585F; --rv-ghost:#8A909B; --rv-rest:#7FA9D4; --rv-track:#DFE3EA; --rv-rule:#DDDFE4; --rv-past:#B3261E;
+  --rv-c0:#0B2545; --rv-c1:#2F6DB0; --rv-c2:#8FB4DB; --rv-c3:#8F5400; --rv-c4:#1E7F5C; --rv-c5:#8A909B; --rv-c6:#7A4FA3;
+  margin-top:var(--s-4); font-size:13px; line-height:1.35; font-variant-numeric:tabular-nums; }
+[data-theme="dark"] .rv { --rv-ink:#8FC1F5; --rv-duty:#2B4560; --rv-room:#2F2F33; --rv-line:#F2A93B; --rv-amber:#FFC875; --rv-amber-bg:#3A2A10; --rv-stripe:#6B4B17; --rv-stripe-bg:#2A2114;
+  --rv-grey:#A9ACB4; --rv-ghost:#7A808B; --rv-rest:#5C8FC4; --rv-track:#2F2F33; --rv-rule:#3A3A3E; --rv-past:#FF8A80;
+  --rv-c0:#8FC1F5; --rv-c1:#3F7FC4; --rv-c2:#C9DDF3; --rv-c3:#F2A93B; --rv-c4:#63D2A8; --rv-c5:#7A808B; --rv-c6:#CDB9FF; }
+.rv-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding:16px 20px 8px; background:#0B2545; color:#CFE0F2; font-weight:500; border-radius:12px 12px 0 0; }
+.rv-head h3 { margin:0 0 5px; font-size:30px; line-height:1; font-weight:800; letter-spacing:-.8px; color:#fff; }
+.rv-sums { display:flex; gap:16px; text-align:right; font-size:12px; font-weight:400; }
+.rv-sums b { display:block; font-size:18px; line-height:1.1; color:#fff; }
+.rv-warn { padding:10px 20px; background:var(--rv-amber-bg); color:var(--rv-amber); }
+.rv-map { position:sticky; top:calc(-1 * var(--s-6)); /* up to the edge: the page's own padding */ z-index:5; overflow:hidden; background:#0B2545; }
+.rv-map svg { display:block; width:100%; height:226px; overflow:visible; }
+.rv-world { fill:#102E54; stroke:#0B2545; stroke-width:.6; }
+.rv-states { fill:#143560; stroke:#0B2545; stroke-width:1; }
+.rv-states--far { stroke-width:.4; }
+.rv-line { fill:none; stroke-width:2.4; transition:opacity .2s; }
+.rv-line--dim { opacity:.16; }
+.rv-line--lit { stroke-width:3.6; }
+.rv-apt, .rv-num { text-anchor:middle; font-weight:700; font-size:13px; fill:#fff; }
+.rv-apt { paint-order:stroke; stroke:#0F2D53; stroke-width:3px; stroke-linejoin:round; }
+.rv-num { font-size:11px; fill:#0B2545; }
+.rv-unknown { padding:6px 20px 8px; color:#CFE0F2; position:relative; background:#0B2545; }
+.rv-days { padding-top:12px; }
+.rv-day, .rv-card { background:var(--bg-surface); border-radius:12px; padding:0 14px; }
+.rv-day summary { list-style:none; cursor:pointer; padding:11px 0 9px; border-radius:6px; scroll-margin-top:240px; -webkit-tap-highlight-color:transparent; }
+.rv-day summary::-webkit-details-marker { display:none; }
+.rv-day summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.rv-top { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-height:20px; position:relative; padding-right:20px; }
+.rv-dot { width:20px; height:20px; flex:none; box-sizing:border-box; border:1.5px solid #0B2546; border-radius:50%; color:#0B2546; font-weight:700; font-size:12px; line-height:17px; text-align:center; }
+.rv-date { font-size:15px; font-weight:700; }
+.rv-times { margin-left:auto; font-size:12px; color:var(--rv-grey); }
+.rv-times b, .rv-fact b { color:var(--text-primary); }
+.rv-top--two .rv-times { flex-basis:100%; margin-left:28px; }
+.rv-chev { position:absolute; right:0; top:3px; fill:none; stroke:var(--rv-grey); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.rv-day[open] .rv-chev { transform:rotate(180deg); }
+.rv-tag { padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; background:var(--rv-amber-bg); color:var(--rv-amber); }
+.rv-tag--check { background:transparent; box-shadow:inset 0 0 0 1.5px var(--rv-amber); }
+.rv-planned { position:relative; height:8px; margin-top:8px; }
+.rv-planned + .rv-bar { margin-top:5px; }
+.rv-bar { position:relative; height:22px; margin-top:10px; }
+.rv-bar i, .rv-planned i { position:absolute; top:0; height:100%; box-sizing:border-box; }
+.rv-room { left:0; background:var(--rv-room); border-radius:5px 0 0 5px; }
+.rv-ext { border-right:2px solid var(--rv-line); border-radius:0 5px 5px 0; background:repeating-linear-gradient(135deg, var(--rv-stripe) 0 2px, var(--rv-stripe-bg) 2px 6px); }
+.rv-duty { left:0; background:var(--rv-duty); border-radius:5px; }
+.rv-duty--past { box-shadow:inset 0 -3px 0 var(--rv-past); }
+.rv-bar .rv-max { width:2px; top:-3px; height:28px; margin-left:-2px; background:var(--rv-line); }
+.rv-leg { background:var(--rv-ink); border-radius:4px; }
+.rv-leg--dh { background:var(--bg-surface); border:2px dashed var(--rv-ink); }
+.rv-ghost { background:var(--rv-ghost); border-radius:4px; }
+.rv-ghost--dh { background:transparent; border:2px dashed var(--rv-ghost); }
+.rv-stops { position:relative; height:34px; margin-top:5px; font-size:11px; line-height:15px; color:var(--rv-grey); }
+.rv-stops span { position:absolute; transform:translateX(-50%); text-align:center; white-space:nowrap; }
+.rv-stops b { font-size:12px; color:var(--text-primary); }
+.rv-stops .rv-new { color:var(--rv-amber); text-decoration:underline; text-underline-offset:2px; }
+.rv-stops .rv-left { right:0; transform:none; text-align:right; }
+.rv-leftline { text-align:right; font-size:12px; color:var(--rv-grey); }
+.rv-leftline b { color:var(--text-primary); }
+.rv-leftline span { display:inline-block; }
+.rv-past, .rv-past b { color:var(--rv-past); font-weight:600; }
+.rv-nobar { margin-top:8px; font-size:12px; color:var(--rv-grey); }
+.rv-open { border-top:1px solid var(--rv-rule); padding:6px 0 11px; }
+.rv-legs { width:100%; border-collapse:collapse; }
+.rv-legs th { padding:0; font-size:12px; font-weight:400; color:var(--rv-grey); text-align:right; }
+.rv-legs td { padding:5px 0; vertical-align:baseline; text-align:right; color:var(--rv-grey); }
+.rv-legs th:nth-child(-n+2), .rv-legs td:nth-child(-n+2) { text-align:left; padding-right:6px; }
+.rv-legs td:nth-child(2) { font-size:14px; color:var(--text-primary); }
+.rv-legs td:nth-child(3) { font-weight:600; color:var(--text-primary); }
+.rv-legs td:nth-child(n+3) { width:42px; }
+.rv-arrow, .rv-note, .rv-was { color:var(--rv-grey); }
+.rv-note { font-size:12px; }
+.rv-side { display:block; font-size:12px; }
+.rv-now .rv-side { color:var(--rv-amber); font-weight:600; }
+.rv-now td { font-weight:600; }
+.rv-legs .rv-old td:nth-child(n) { color:var(--rv-grey); font-weight:400; }
+.rv-old td:nth-child(2) b, .rv-old td:nth-child(2) { text-decoration:line-through; }
+.rv-old .rv-note { text-decoration:none; display:inline-block; }
+.rv-fact { padding:4px 0 0; color:var(--rv-grey); }
+.rv-night { display:flex; align-items:center; gap:10px; min-height:30px; margin:0 14px; color:var(--rv-ink); }
+.rv-rest { flex:1; position:relative; height:6px; border-radius:3px; background:var(--rv-track); }
+.rv-rest i { display:block; height:6px; border-radius:3px; background:var(--rv-rest); }
+.rv-rest u { position:absolute; top:-3px; width:2px; height:12px; background:var(--rv-line); }
+.rv-day + .rv-day { margin-top:12px; }
+.rv-card { margin-top:10px; padding:14px; }
+.rv-credit { display:flex; justify-content:space-between; color:var(--rv-grey); }
+.rv-credit b { font-size:15px; color:var(--text-primary); }
+.rv-parts { display:flex; gap:2px; height:18px; margin-top:9px; border-radius:5px; overflow:hidden; }
+.rv-list { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:9px; color:var(--rv-grey); }
+.rv-list b { color:var(--text-primary); }
+.rv-list i { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:2px; }
+.rv-list--more { font-size:12px; }
+.rv-c0 { background:var(--rv-c0); } .rv-c1 { background:var(--rv-c1); } .rv-c2 { background:var(--rv-c2); } .rv-c3 { background:var(--rv-c3); } .rv-c4 { background:var(--rv-c4); } .rv-c5 { background:var(--rv-c5); } .rv-c6 { background:var(--rv-c6); }
+@media (max-width:840px) { .rv-map { top:calc(-1 * var(--s-4)); } .rv { margin-left:calc(-1 * var(--s-4)); margin-right:calc(-1 * var(--s-4)); } .rv-head { border-radius:0; } .rv-days { padding-left:16px; padding-right:16px; } }
+@media (max-height:520px) { .rv-map { position:static; } }
+@media (prefers-reduced-motion:reduce) { .rv-line { transition:none; } }
 
 /* ============================================================
    CONTROLS
@@ -3055,8 +3156,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 9,
-  build: '2026.09.09-p9',
+  patch: 28,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.28',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
@@ -3101,9 +3202,9 @@ PB.offlineAssets = (function() {
   var BUNDLES = {
     tesseract: {
       id: 'tesseract',
-      name: 'Tesseract OCR Engine & Language Pack',
-      size: '~6.7 MB',
-      description: 'Processes duty-period and rotation screenshots directly on your device.',
+      name: 'Screenshot reading (Tesseract OCR)',
+      size: '~15 MB',
+      description: 'Reads screenshots of trips, duty days and reserve coverage on your phone. Without it, screenshots can\'t be read when you\'re offline.',
       files: [
         './vendor/tesseract/tesseract.min.js',
         './vendor/tesseract/worker.min.js',
@@ -3527,12 +3628,14 @@ PB.offlineAssets = (function() {
         progressBar.style.width = prog.percent + '%';
         progressText.textContent = prog.done ? 'Downloads complete!' : ('Caching ' + (prog.file ? prog.file.replace('./', '') : '') + ' (' + prog.loaded + '/' + prog.total + ')');
       }).then(function() {
+        showOcrLines(document);
         if (typeof toast === 'function') toast('Offline assets downloaded & cached!', 'success');
         setTimeout(function() {
           modal.classList.add('hidden');
           btnLater.style.display = 'inline-block';
         }, 800);
       }).catch(function(err) {
+        showOcrLines(document);
         progressText.textContent = 'Error downloading: ' + err.message;
         btnDownload.disabled = false;
         btnLater.style.display = 'inline-block';
@@ -3540,7 +3643,103 @@ PB.offlineAssets = (function() {
     };
   }
 
+  // ── Screenshot reading: is it on this phone? ───────────────
+  // Said at every screenshot button, from what is in the browser's cache now, never from a remembered flag: an app update
+  // or a phone short of space removes the files. Only the app's own addresses count, the reader asks for no others.
+  var OCR_BYTES = {
+    './vendor/tesseract/tesseract.min.js': 67943,
+    './vendor/tesseract/worker.min.js': 100861,
+    './vendor/tesseract/tesseract-core.wasm.js': 3880904,
+    './vendor/tesseract/eng.traineddata.gz': 10923060
+  };
+  var _getting = null, _percent = 0;                      // one download for all lines on the page
+
+  // → the files that are missing; null when this browser can't keep files at all (no https, very old)
+  function ocrMissing() {
+    if (!('caches' in window) || isFileProtocol()) return Promise.resolve(null);
+    return Promise.all(BUNDLES.tesseract.files.map(function(f) {
+      return caches.match(resolveUrl(f)).then(function(r) { return r && r.ok ? null : f; });
+    })).then(function(list) { return list.filter(Boolean); }, function() { return null; });
+  }
+
+  function getOcr() {
+    if (_getting) return _getting;
+    _percent = 0;
+    _getting = ocrMissing().then(function(missing) {
+      if (!missing) throw new Error('This browser can\'t keep files.');
+      var total = missing.reduce(function(n, f) { return n + OCR_BYTES[f]; }, 0), done = 0;
+      return caches.open('pb-shell-v' + PB.version.toString()).then(function(cache) {
+        return missing.reduce(function(before, f) {
+          return before.then(function() { return fetch(resolveUrl(f)); }).then(function(res) {
+            if (!res.ok) throw new Error('The server answered ' + res.status + '.');
+            return bytes(res, function(n) { done += n; _percent = Math.min(99, Math.floor(done / total * 100)); sayPercent(); }).then(function(blob) {
+              return cache.put(resolveUrl(f), new Response(blob, { headers: { 'Content-Type': res.headers.get('Content-Type') || 'application/octet-stream' } }));
+            });
+          });
+        }, Promise.resolve());
+      });
+    }).then(ocrMissing).then(function(missing) {
+      if (!missing || missing.length) throw new Error('The phone didn\'t keep the files. Is it out of space?');
+    });
+    var over = function() { _getting = null; };
+    _getting.then(over, over);
+    return _getting;
+  }
+  function bytes(res, onBytes) {
+    if (!res.body || !res.body.getReader) return res.blob().then(function(b) { onBytes(b.size); return b; });
+    var reader = res.body.getReader(), parts = [];
+    return (function next() {
+      return reader.read().then(function(x) {
+        if (x.done) return new Blob(parts);
+        parts.push(x.value); onBytes(x.value.length);
+        return next();
+      });
+    })();
+  }
+  function whyNot(e) {
+    if (e && e.name === 'QuotaExceededError') return 'There isn\'t enough room on this phone.';
+    if (e && e.name === 'TypeError') return 'No connection, or it broke off.';           // what fetch gives
+    return String(e && e.message || e);
+  }
+
+  function lines() { return [].slice.call(document.querySelectorAll('[data-ocr-line]')); }
+  function sayPercent() { lines().forEach(function(el) { var p = el.querySelector('.ocr-percent'); if (p) p.textContent = _percent + '%'; }); }
+  function ocrLine(state, error) {                        // state: 'ready' | 'missing' | 'getting' | 'online'
+    var name = 'Screenshot reading: ';
+    if (state === 'ready') return '<span>' + name + '<b>ready</b></span>';
+    if (state === 'online') return '<span>' + name + 'only with a connection. This browser can\'t keep it on the phone.</span>';
+    if (state === 'getting') return '<span>' + name + 'getting it… <b class="ocr-percent" aria-live="off">' + _percent + '%</b></span>';
+    return '<span>' + (error ? '<b class="ocr-error">Screenshot reading didn\'t arrive.</b> ' + escapeHtml(error) : name + '<b>not on this phone yet</b>') + '</span>' +
+      '<button type="button" class="btn btn--secondary btn--sm" data-ocr-get>' + (error ? 'Try again' : 'Get it now') + ' (' + BUNDLES.tesseract.size.replace('~', '') + ')</button>';
+  }
+  // Fills every <div data-ocr-line> under root. Nothing is downloaded before the button is tapped.
+  function showOcrLines(root, error) {
+    var els = [].slice.call((root || document).querySelectorAll('[data-ocr-line]'));
+    if (!els.length || isFileProtocol()) return Promise.resolve();
+    var put = function(state) {
+      els.forEach(function(el) {
+        el.className = 'ocr-line'; el.setAttribute('role', 'status');
+        el.innerHTML = ocrLine(state, error);
+        var b = el.querySelector('[data-ocr-get]');
+        if (b) b.onclick = function(e) {
+          e.stopPropagation();
+          var job = getOcr();
+          showOcrLines(document);
+          job.then(function() { return showOcrLines(document); }, function(err) {
+            if (PB.log) PB.log.warn('Screenshot reading: download failed', { error: String(err) });
+            return showOcrLines(document, whyNot(err));
+          });
+        };
+      });
+    };
+    if (_getting) { put('getting'); return Promise.resolve(); }
+    return ocrMissing().then(function(missing) { put(_getting ? 'getting' : !missing ? 'online' : missing.length ? 'missing' : 'ready'); });
+  }
+
   return {
+    ocrMissing: ocrMissing,
+    getOcr: getOcr,
+    showOcrLines: showOcrLines,
     getBundles: function() { return BUNDLES; },
     auditCache: auditCache,
     downloadBundles: downloadBundles,
@@ -5290,6 +5489,7 @@ PB.legacy.far117 = (function() {
             '<input type="file" id="f117-ocr-file" accept="image/*" style="display:none;">',
             '<button class="btn btn--ghost btn--sm" id="f117-reset" title="Reset all inputs">↺</button>',
           '</div>',
+          '<div data-ocr-line style="flex-basis:100%;"></div>',
         '</div>',
         '<div class="card__body" style="padding:12px 16px;">',
 
@@ -5537,6 +5737,7 @@ PB.legacy.far117 = (function() {
       render(root);
     });
 
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
     var ocrBtn   = $('f117-ocr-btn');
     var ocrFile  = $('f117-ocr-file');
     var pasteBtn = $('f117-paste-btn');
@@ -11577,7 +11778,8 @@ PB.rotationCheck = (function() {
   }
 
   // Time zones: the app's one airport list (AIRPORT_TZ), the same as FAR 117.
-  function offset(code, key) { return window.APTTZ.get(code, key); }
+  function offset(code, key, at) { return window.APTTZ.get(code, key, at); }           // at: local minutes of that day (noon without)
+  function offsetAt(code, abs) { return window.APTTZ.offsetAt(code, abs); }
   function knownAirport(code) { return window.APTTZ.known(code); }
 
   var CITIES = ['JFK LGA EWR SWF', 'MIA FLL DJT PBI', 'SFO SJC OAK', 'LAX BUR LGB ONT SNA', 'ORD MDW', 'DCA IAD BWI', 'IAH HOU', 'DFW DAL', 'TPA SRQ PIE', 'NRT HND', 'LHR LGW'];
@@ -11745,7 +11947,8 @@ PB.rotationCheck = (function() {
           known = true;
           if (day) day.layover = { city: code(m[1]), rest: dur(m[2]), hotel: m[3].replace(P.sums, '').trim() };
         }
-        if (/FDP/.test(l) && (m = P.fdp.exec(l))) { known = true; if (day && day.fdp == null) day.fdp = dur(m[1]); }
+        if (/FDP/.test(l) && (m = P.fdp.exec(l))) { known = true; if (day) duty(dur(m[1]), dur(m[2]), dur(m[3])); }
+        if (day && day.limits.length && (m = /^\W*([ABC])\W+LAST\b/.exec(l))) { var lim = day.limits[day.limits.length - 1]; if (!lim.seat) lim.seat = m[1]; }
         if (/^REGULAR/.test(l)) { section = 'regular'; known = true; }
         if (/^RESERVE/.test(l)) { section = 'reserve'; known = true; }
         l.replace(P.tafb, function(_, v, kind) { known = true; tafbSeen = true; r.tafb[kind.toLowerCase()] = dur(v); return ''; });
@@ -11762,13 +11965,20 @@ PB.rotationCheck = (function() {
         misc = false;
       }
       if (known) { lastKnown = i; kept.push({ i: i, text: keep }); }
-      else { unknown.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
+      else { unknown.push({ i: i, day: r.days.length - 1, text: l.replace(/\d{6,}/g, '…') }); if (!tafbSeen) kept.push({ i: i, text: l.replace(/\d{6,}/g, '…') }); }
     });
     // after the totals anything else is the rest of the web page (or a name): outside the rotation
     var last = tafbSeen ? lastKnown : lines.length;
-    r.unknown = unknown.filter(function(u) { return u.i <= last; }).map(function(u) { return u.text; });
-    r.outside += unknown.length - r.unknown.length;
+    unknown = unknown.filter(function(u) { if (u.i <= last) return true; r.outside++; return false; });
+    r.unknown = unknown.map(function(u) { return u.text; });
+    r.unknownDays = unknown.map(function(u) { return u.day; });           // -1: above the first day
     r.text = kept.map(function(k) { return k.text; }).join('\n');
+
+    // FDP / scheduled max / absolute max. POS-AB has a line for each seat: the first one counts, the others' limits are kept.
+    function duty(fdp, sched, abs) {
+      if (!day.limits.length) { day.fdp = fdp; day.fdpSched = sched; day.fdpAbs = abs; }
+      day.limits.push({ sched: sched, abs: abs, seat: null });
+    }
 
     function leg(m, i) {
       var pre = m[1].replace(/\*/g, ' ').trim(), num = null, flt = null, dh = false, t;
@@ -11783,7 +11993,7 @@ PB.rotationCheck = (function() {
       else if (/^[A-Z]{1,3}\d{2,}$/.test(pre) && !(ocr && /^[OQILSBZ]\d+$/.test(pre))) { dh = true; flt = pre; }   // another airline
       else if (pre) flt = dig(pre);
       if (!day || (num != null && num !== day.num)) {
-        day = { num: num, date: null, report: day ? null : r.report != null ? r.report : r.checkIn, legs: [], layover: null, bl: null, dc: null, dhd: null, fdp: null };
+        day = { num: num, date: null, report: day ? null : r.report != null ? r.report : r.checkIn, legs: [], layover: null, bl: null, dc: null, dhd: null, fdp: null, fdpSched: null, fdpAbs: null, limits: [] };
         if (nextReport) { day.report = nextReport.at; day.reportNum = nextReport.num; nextReport = null; }
         r.days.push(day);
       }
@@ -11858,23 +12068,40 @@ PB.rotationCheck = (function() {
       var prev = null;
       d.legs.forEach(function(x) {
         x.depAbs = x.arrAbs = x.elapsed = null;
-        var a = offset(x.dep, d.date), b = offset(x.arr, d.date);
         if (x.depT == null || x.arrT == null) return;
+        // each time gets the offset of its own moment: in the night the clocks change noon's would be an hour off
+        var key = d.date, a = offset(x.dep, key, x.depT);
+        if (key && a != null) {
+          x.depAbs = dayMins(key) + x.depT - a;
+          if (prev != null && x.depAbs < prev) { key = plusDays(key, 1); a = offset(x.dep, key, x.depT); x.depAbs = dayMins(key) + x.depT - a; }
+        }
+        var b = x.depAbs != null ? offsetAt(x.arr, x.depAbs + (x.blk || 0)) : offset(x.arr, key);
         if (a != null && b != null) x.elapsed = wrap((x.arrT - b) - (x.depT - a));
-        if (!d.date || a == null) return;
-        x.depAbs = dayMins(d.date) + x.depT - a;
-        if (prev != null && x.depAbs < prev) x.depAbs += 1440;
+        if (x.depAbs == null) return;
         x.arrAbs = x.depAbs + (x.elapsed != null ? x.elapsed : x.blk || 0);
         prev = x.arrAbs;
       });
     });
   }
 
+  // The report as minutes in UTC, from the first leg: the text gives no date with it.
+  function reportAbs(d) {
+    var a = d.legs[0];
+    if (!a || a.depAbs == null || d.report == null) return null;
+    var at = a.depAbs - wrap(a.depT - d.report), before = offsetAt(a.dep, at), after = offsetAt(a.dep, a.depAbs);
+    return before != null && after != null ? at + after - before : at;
+  }
+  // The days with something that wasn't understood or didn't fit: [index]
+  function daysToCheck(r) {
+    var days = r.unknownDays.concat(r.checks.filter(function(c) { return c.state !== 'ok'; }).map(function(c) { return c.day; }));
+    return Array.from(new Set(days)).filter(function(i) { return i >= 0; }).sort(function(a, b) { return a - b; });
+  }
+
   // ── The reading checks itself ──────────────────────────────
-  // [{ state: 'ok' | 'bad' | 'skip', text }]; 'skip' = the text or the airport table lacks something, so it isn't proven.
+  // [{ state: 'ok' | 'bad' | 'skip', text, day: index or -1 }]; 'skip' = the text or the airport table lacks something, so it isn't proven.
   function selfCheck(r) {
-    var out = [];
-    function add(state, text) { out.push({ state: state, text: text }); }
+    var out = [], day = -1;
+    function add(state, text) { out.push({ state: state, text: text, day: day }); }
     function same(label, got, want) {
       if (got == null || want == null) add('skip', label + ': not in the text, can\'t be checked');
       else add(got === want ? 'ok' : 'bad', label + ': the legs give ' + hm(got) + ', the text says ' + hm(want));
@@ -11884,6 +12111,7 @@ PB.rotationCheck = (function() {
     if (!r.days.length) add('bad', 'No legs were read');
     if (r.jump) add('bad', 'The day numbers don\'t follow each other: ' + r.days.map(function(d) { return d.num; }).join(', '));
     r.days.forEach(function(d, i) {
+      day = i;
       var name = 'Day ' + (i + 1), flown = d.legs.filter(function(x) { return !x.dh; }), dhs = d.legs.filter(function(x) { return x.dh; });
       if (d.num == null) add('bad', name + ': its day number wasn\'t read');
       if (d.reportNum != null && d.num != null && d.reportNum !== d.num) add('bad', name + ': the report line is for day ' + d.reportNum + ', the legs are on day ' + d.num);
@@ -11903,12 +12131,15 @@ PB.rotationCheck = (function() {
       same(name + ' block', sum(flown, function(x) { return x.blk; }), d.bl);
       if (dhs.length && d.dhd != null) same(name + ' deadhead', sum(dhs, function(x) { return x.blk; }), d.dhd);
       fdp(d, name, flown);
+      // no sum proves the limits; at least they can't be over a day long, or the absolute one the lower
+      if (r.ocr && d.limits.some(function(l) { return l.sched == null || l.abs == null || l.abs > 1440 || l.sched > l.abs; })) add('bad', name + ': the duty limits read ' + hm(d.fdpSched) + ' and ' + hm(d.fdpAbs));
       // one wrong letter can give another real airport: the last arrival must be the layover city or another airport of that city
       var z = d.legs[d.legs.length - 1], stay = d.layover && d.layover.city;
       if (r.ocr && z && stay && z.arr !== stay && !CITIES.some(function(c) { return c.indexOf(z.arr) >= 0 && c.indexOf(stay) >= 0; })) add('bad', name + ': arrives at ' + z.arr + ', the layover is in ' + stay);
       if (i < r.days.length - 1 && !d.layover) add('bad', name + ': no layover line was read');
       if (i === r.days.length - 1 && d.layover) add('bad', name + ' ends in a layover, but no next day was read');
     });
+    day = -1;
     var t = r.totals.regular;
     var isDh = function(x) { return x.dh; }, mu = function(x) { return x.mu || 0; }, blk = function(x) { return x.blk; };
     same('Trip block (TBL)', sum(r.days, function(d) { return d.bl; }), t.TBL);
@@ -11916,18 +12147,18 @@ PB.rotationCheck = (function() {
     same('Minutes under (TBMU)', sum(all.filter(function(x) { return !x.dh; }), mu), t.TBMU);      // without the deadheads: those are TDMU
     same('Minutes under, deadheads (TDMU)', sum(all.filter(isDh), mu), t.TDMU);
     var first = all[0], last = all[all.length - 1], span = null;
-    if (first && r.days[0].report != null && first.depAbs != null && last.arrAbs != null) span = last.arrAbs - (first.depAbs - wrap(first.depT - r.days[0].report));
+    if (first && reportAbs(r.days[0]) != null && last.arrAbs != null) span = last.arrAbs - reportAbs(r.days[0]);
     // how TAFB ends after the last block-in isn't proven yet, so it only has to be close: up to 1 hour (EX) or 3 (CR)
     var tafb = r.tafb.ex != null ? r.tafb.ex : r.tafb.cr, room = r.tafb.ex != null ? 60 : 180;
     if (span == null || tafb == null) add('skip', 'Time away (TAFB): can\'t be checked');
-    else add(tafb >= span - (r.tafb.ex != null ? 0 : 180) && tafb <= span + room ? 'ok' : 'bad', 'Time away (TAFB): report to last arrival is ' + hm(span) + ', the text says ' + hm(tafb));
+    else add(tafb >= span - (r.tafb.ex != null ? 0 : 180) && tafb <= span + room ? 'ok' : 'bad', 'Time away (TAFB): report to last block-in is ' + hm(span) + ', the text says ' + hm(tafb));
 
     function fdp(d, name, flown) {
       if (d.fdp == null && !flown.length) return;                 // only deadheads: no flight duty period
-      var a = d.legs[0], z = d.legs[d.legs.length - 1], f = flown[flown.length - 1];
-      if (d.fdp == null || d.report == null || !a || a.depAbs == null || z.arrAbs == null) { add('skip', name + ' duty (FDP): can\'t be checked'); return; }
-      var from = a.depAbs - wrap(a.depT - d.report), ends = [z.arrAbs - from].concat(f ? [f.arrAbs - from] : []);   // with or without a last deadhead
-      add(ends.indexOf(d.fdp) >= 0 ? 'ok' : 'bad', name + ' duty (FDP): report to last arrival is ' + hm(ends[0]) + ', the text says ' + hm(d.fdp));
+      var from = reportAbs(d), z = d.legs[d.legs.length - 1], f = flown[flown.length - 1];
+      if (d.fdp == null || from == null || z.arrAbs == null) { add('skip', name + ' duty (FDP): can\'t be checked'); return; }
+      var ends = [z.arrAbs - from].concat(f ? [f.arrAbs - from] : []);   // with or without a last deadhead
+      add(ends.indexOf(d.fdp) >= 0 ? 'ok' : 'bad', name + ' duty (FDP): report to last block-in is ' + hm(ends[0]) + ', the text says ' + hm(d.fdp));
     }
     return out;
   }
@@ -11968,13 +12199,27 @@ PB.rotationCheck = (function() {
     return { from: 'package', number: p.number, start: start, days: days, totals: t, complete: days.length > 0 };
   }
   function fromText(r) {
-    var days = r.days.map(function(d) {
-      return { date: d.date, report: d.report, layover: d.layover, legs: d.legs.map(function(x) {
+    var look = daysToCheck(r);
+    var days = r.days.map(function(d, i) {
+      return { date: d.date, report: d.report, layover: d.layover, fdp: d.fdp, fdpSched: d.fdpSched, fdpAbs: d.fdpAbs, limits: d.limits, bl: d.bl, check: look.indexOf(i) >= 0, legs: d.legs.map(function(x) {
         return Object.assign({}, x, { sched: x.mu != null && x.blk != null ? x.blk + x.mu : null });   // without M/U the scheduled block isn't in the text
       }) };
     });
     var g = r.totals.regular, t = Object.assign({}, r.totals.trip, { TL: g.TL, BL: g.TBL, DHD: g.TDHD, TAFB: r.tafb.ex, TAFBCR: r.tafb.cr });
-    return { from: r.ocr ? 'screenshot' : 'text', misread: r.ocr && !r.checked, number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment };
+    return { from: r.ocr ? 'screenshot' : 'text', misread: r.ocr && !r.checked, number: r.number, start: r.start, days: days, totals: t, complete: r.complete, revised: r.revised, base: r.base, equipment: r.equipment, credit: creditParts(r) };
+  }
+
+  // What the credit is made of: the flying (TBL, TBMU, TDHD, TDMU of the REGULAR line) plus the line above it (MCD, TRP, DPA,
+  // ADG). Right to the minute on both real trips. The line under REGULAR uses the same codes for the totals of other ways to
+  // work out the pay: those are no parts and stay out. exact = the parts add up to TL; others = in the text, but not in TL.
+  function creditParts(r) {
+    var g = r.totals.regular, x = r.totals.trip;
+    if (g.TL == null) return null;
+    var list = function(keys, from) { return keys.map(function(k) { return { key: k[0], label: k[1], mins: from[k[0]] || 0 }; }).filter(function(p) { return p.mins; }); };
+    var parts = list([['TBL', 'Block'], ['MU', 'Minutes under'], ['TDHD', 'Deadhead'], ['MCD', 'MCD'], ['TRP', 'TRP'], ['DPA', 'DPA'], ['ADG', 'ADG']],
+      Object.assign({}, x, { TBL: g.TBL, MU: (g.TBMU || 0) + (g.TDMU || 0), TDHD: g.TDHD }));
+    return { tl: g.TL, parts: parts, others: list([['HOL', 'HOL'], ['CARVE', 'CARVE'], ['SIT', 'SIT'], ['EDP', 'EDP']], x),
+      exact: g.TBL != null && parts.reduce(function(n, p) { return n + p.mins; }, 0) === g.TL };
   }
 
   // ── Find the original ──────────────────────────────────────
@@ -12156,7 +12401,410 @@ PB.rotationCheck = (function() {
   }
 
   return { read: read, setStart: setStart, find: find, fromPackage: fromPackage, fromText: fromText, compare: compare, asText: asText,
-    packName: packName, hm: hm, hhmm: hhmm, dayName: dayName, legText: legText, blockText: blockText };
+    packName: packName, reportAbs: reportAbs, endOf: endOf, daysToCheck: daysToCheck, creditParts: creditParts, dayMins: dayMins, hm: hm, hhmm: hhmm, dayName: dayName, legText: legText, blockText: blockText };
+})();
+
+// <map-data> made by scripts/build_map.js; don't edit by hand
+// Outlines: Natural Earth (naturalearthdata.com). Airport positions: OurAirports (ourairports.com). Both public domain.
+PB.mapData = {
+  states: 'pkXu|IZz@UdA`@t@hAr@t@Gf@eAMOm@KTKJkAh@k@@GUQtCh@HFEL\\j@`@CPc@WQq@_Ay@IbAEX[^GVSJUVC@Wh@IROFKCS`CUEa@Ri@TQSKuAX~@_@RSEI_A?hAGRNJ?|@m@Bk@a@m@^RPZNHv@[`@AVM^g@BQ`@SPo@T_@Dc@HRL@ORR@UTaAtCDPh@A\\WVE`A@Gc@d@i@k@Ud@DXc@El@LHx@QPOtAOIPTJc@Au@Lg@TLNs@B_@\\BPjAD\\PxDcABId@Ov@m@~@]h@GIGhAMpDy@DCEC_@GSQL]AKKGKA[TCn@Mi@m@Cp@Id@WPA`Ad@pBVrAGpB]WOFSNG?Nr@LnDWnAAjDPbAA@EOATQxAMr@WUo@SQnBx@`CSm@a@~AADMLCp@HLEc@Oh@KFE?QGK_AKREf@@nA\\j@C^Ph@OPN\\BN?VOs@q@z@Zx@BLHg@CXb@j@B?Dy@R@PJF`@?XNgBQM@QPj@PFLA`@N?Z^pAFv@O\\DXUDTVTHVT]NJATn@EIPl@VpA@@N|@l@p@IAJH@\\ChAJh@OMW_BYeAq@FC|@XT@|@MDKWi@aAw@Qg@Hq@wD{@aAP_BCmBLJKxAIzAc@WGe@]qA[R?t@Dv@d@`BBRIjAT`A^|@JZLHHETp@Lt@\\FNIFTLv@RjAKiA`@EHDNRNtAJBBe@HLNt@H?KHCn@PBBIDd@Xv@TCBTb@IFcAHiATOHAHTTb@Rn@J^RLVf@LO@FX~@F@JtAFZZjAVp@d@r@FBNb@?f@PFDOXl@d@\\?tAf@b@?RHPXx@Ch@R]D~ANZXi@DKNj@ZFUHATZPHpCb@HTPLBe@PCvBf@XRb@?PJXEv@Vv@@BOMOi@?^M^AXJP`@`Ap@R?RLVBLEIEPSXGCb@JLf@HXSVACPDHh@NKw@a@Mg@AuCgB{Ae@_BUG@FDEDy@G?HTHi@ZIC@OICsAJCCr@[@Go@{@eBq@eBYy@a@MCEJi@DCq@cAs@}Am@UCg@LOETEX[Ok@A]IQiAIz@KDa@KOm@[s@SLEm@gA`Ap@pEt@TEZ[JMCQIKeABbAUPB`@ZXGELNb@Qf@BN^FbBmAj@Wp@Pl@Qh@[z@P^PtALTXnAJjAEsA]JU@W]Qp@DPMFY]]G_@|@mARg@b@Sw@aAc@Qb@@`Az@h@VYFIRLZ^?\\LbALhCFl@QAQbA_@d@]ZAr@SEQ~@GaAg@WYQCaBVIHRXiAc@UB_@^g@MUS`BQ_AI^Mn@T~EMLG}@[h@BJGAKLFZISMP?JJARd@@Vg@`@GHKUQHIn@DJGBScAECCh@IJI}AMVQC[gBiAe@Kk@HCCNO]ESSf@PJc@IWWS{@A\\SWQ}AE_AVVTo@Qi@Jm@EwAe@cAs@a@?IJQB{ACo@EcA_@SMIQh@uAl@]t@EOSgA?WIQSHWn@YbAZx@ETNz@J|Al@LLR@L]~@YRFIHg@FPRpBa@pEJj@NfFYd@I\\S?MME@SXCjAi@a@Dm@COSaAAFEvFYtB]RQ_@QCLaAOa@ScAC_Aa@eAQe@Eg@HkAAMGv@OKMaAQmAEwB]qCEQHp@AUH@FTTAPZLaAZaDC{@HkACw@DUAs@g@SEs@JQCOHP[rAOx@FPGEOz@g@v@IZ]q@KUDWVUBDT[T_ARuAGeBXsAID]RGv@@j@MjBVzA]BSs@c@RGp@ErADBO`@NrAAhBMd@Sj@w@d@YzFwApBUv@WlBOo@KRHO@e@Mg@iADQiF@sCKuASaAYaAk@I?Mk@[]uEqBWL|@RuE[iA]sB[QB\\RSBPVe@?GHKk@YBy@GfAAh@SV?oA_@iAQO?IH^HGD{@IyEKuBc@kBw@}@QM@`@JSHcDTMJHJ`@JdALc@PmAIqAi@m@Bu@PVRuBPw@OiCIyDNMFh@NDNg@FCF_B@`@ToCDoBQmANoAOwB@sBNi@RcAGu@J_@NaCH{CC{AD{B\\sBDg@KoFOeBPqA^wBRy@VqA??ly@}ANOO_BVy@]wBATr@]PaAPOVoElBUn@FLOB}Bq@m@?UY?c@e@CEILMmAKyAYuAh@BZ_@`@}Ab@[d@_Bd@sAz@BLmFbFTV}@HL`@m@LBHKJAPo@AcBf@cAJQNa@DMTg@FUE n}_@ujKFRPFdB?f@T@JTFb@c@`AKXUh@MhBMzAVj@KNQMk@SEg@TsAD_@?g@Oo@E}@NSXoAJMJ p{[e{Jd@?CQK?OB ls`@{wJpAEtA_@COYGKRaAV[A lu\\gxJU[MDRR zy[yxJDHEHR^TGBMUa@CDMI bp[qxJbBZRY[Oe@J |i_@muJdBJDDCFFBdEq@z@g@wBAKO{@OWBc@G[Lg@C[L@h@OF d{[}tJSUuAq@_@a@k@LfAh@b@d@n@NT@ t}[ivJGK]Ga@J^J xf[ytJa@[g@M@F `n^umJqAYf@j@\\@ ~x\\{lJc@OSD^T xt\\mkJ@LXN^QJFCNl@DDMTTp@LxASoAi@i@B?MLMa@Ey@RKKe@FIJ jcYegJTGv@iAR@G\\aAz@CPHFKRd@H^\\r@TLIDUYk@?K`@_@VwA\\q@Q@_@^wABcAdA lfY}jJ@DZAf@O[G |iY}fJJT|Be@HB@`@LJj@E`@k@jAg@TSKY[GIOc@VIS{@Mg@VDPLBOHo@Yi@Bi@NCLFXXDXETHQFu@@ jv\\_gJd@\\hBIJDk@BSRf@D`@Nj@@l@PBFh@HOBALVRh@PRIu@c@f@IRDMQFCp@?JD[@KNNRNA^WLa@ZYGUYUsAQQBAJi@h@WHTYFg@]Cd@SBKQKU@i@ZSMa@?IUJIMA}@LFXu@Oe@BAHLHAD v|\\qhJDDp@WGEYF hhYw`JHNENBh@RAROXg@AOQOZBZM?Q`@?AUUUXGFULKH@^h@\\BGQHYEQa@EYa@[Aw@Tq@r@e@nA |g`@mdJu@IFJRFRA p}\\qcJO[kAFp@JZP |}XobJ?`@HP`Ai@e@r@FRrA@HKDw@z@i@UKqBRSEYD zbYaaJDHPBBx@L^n@HJWIi@WIh@WAGTYCQSOYA[JOPQ? |}Xq`JUk@o@\\EJd@L`@A db`@u`JVHb@MAEi@@ pc]k`JUMWDTL jf]w_Js@_@OD|@^ j|Xg~ISGk@s@K@q@p@Jz@n@?NWh@C n~Xc_JCIWKs@@ADFV^H zwXaxI?pANPXC\\c@h@GLe@N@?RNCX[h@[_@MVSIQt@CLOb@?XSSIYFYGAIMEHSNC|@RNKm@]JM@SECiABSN?\\cAP_@Ra@h@s@h@fAURVi@As@^HR `wXkyIg@a@Eo@eAY]R]d@Fx@LTTJl@MDYLLVFVXHI jl]}{I]QEDFR ~_Y_zIhAp@C[TQmAK ~i^_xI~@HH_@YQIB@LYMDL `i^{xI@Nb@M z{XavIPh@REt@i@`@s@`@EDICGYE{@j@CNWZQG lh^gvIOWBOe@OKMI@DFKF@F dsXcvIj@ACQHGT@@KGI@Wa@H ~c^uwI@PVAO] fz^utIv@Mj@T`B@^H`@Vd@Hl@CNWAM[Iu@q@i@@{A]s@@i@r@]D dv^ivIa@IEHPP |v^_sIb@?NG@Ii@F hj_@arISE[Nd@L dm_@kqIMI]Cg@ThAH |m_@apI~@f@?Do@?zAj@jAL~A\\b@KyBa@c@i@Y?MJOMhAS@KOMiAMG@ARIHg@] `n_@}nIKMQATT x_`@eiIy@i@CUQO}@IBYUQ{@Ke@NLPnA\\n@f@ pc`@iiIDJt@Ga@I tj`@wgI]SSDLN\\F rfa@cdIeEg@IIb@Iu@S]PDNXHKJj@JlDP zu`@ueI]W_@J\\J jx`@qdIvAHrAATIIE]Do@G bla@edICMO?SLLJ vma@{bIDPFCr@VLIVNQe@YIG]]HFT lua@cbIqASYYMDVf@ txa@gcIMGa@?OJm@DXH^^XIBCOEAG `ka@ybINBTGAK pma@_cIECSJLLHE xaP{|DXVlADk@KLWF?B]PYX~@r@?PoHqA_RPM}N?{AvLe@lABHMLTZPt@M|@Ft@Cb@KVbO?@Ze@j@Df@ roP_`FANLD?Jb@\\APZb@FRCTHP\\TDRj@`@Fl@JPVHJTPJDJEN\\JA^^\\GDFLMZB\\ILFf@`Q@@kBZG`@DVQG{Ib@}E{Z?QX@Lz@|@ phTybElK@vVmFWi@g@II[BM^QHS?q@SIO[Ay@Q]y@o@DMh@YDS^g@Hg@CgAJYFwAHQMU_@Gc@FSPI?[]?cDe^? hkUuyEIf@_@f@ERi@XELx@n@P\\@x@NZRH?p@IR_@PCLHZf@H`Nd@@WFGJDBw@J_@\\g@xBsAb@GDHVECWV_@~@?|@QRIDSbA_@n@@~@M|@@^UCm@F[EYNO\\I?_@FKjAq@jA}Aj@c@Fo@Y_@BWLQv@Il@k@B_@Pa@@m@KEM@AXMLYPSB~@_BOIk@GiABe@EdACTGj@Hb@MPDAt@H@pAm@LLCo@STDOZUL[`@QpAiABg@Rs@Gq@H_@v@}@h@_@FW@WQk@EEEFEMDCQc@@e@Mk@PcANMESBUmY??vQ_MzH djVusEr@JNCDO pnVqsEc@CQJXL jbVeoE\\AFQNIc@F tbVelEVAVa@EC phTgfF?_Xm^?mK?AfEAvQdE? v_MqeG?tBFN~BJvAARLxBl@PUo@WJO?QKeCeCH l`NarFPIOMUVPN ~sMkoFdC?L{FSUs@@`@b@C^_@f@Cd@OVW\\SFAJTXW@ xaP{|DIKEg@d@k@A[cO?Yv@oO\\E\\SHOU@q@OO{ANq@zDeArCkAnBHJ@^WhA\\w@?cANb@FWGWNI?SLEQjAgBhFSXOt@An@PrCDIZr@Lx@TRhBRRAJQEOGAYREG`@Un@gA@Sh@K\\QPa@Jw@PKYg@ZZL?F]Ae@KM`@B?RTErA}BMCo@_AHKHDZUFBOP@PHJN@R[c@_CAoAV_@fBoAnA_BdAa@t@FHDBV`@@p@XPAZJx@FJCDM?MMRECFW`Ao@K?FMKSN@TTbCm@aAAZOd@Al@RfBJi@Q@[LLRG@PRTf@HBCKI `tN_iDh@wAJi@ rvN}zCWg@UO?MQIVh@ hrOw`EJWBc@Gu@L}@Qu@U[LMCId@mAzAwLcG@qFAh@d@FR}@f@g@Ls@rAaCpBERY\\g@XQXU`AQHWb@Ef@MLg@NHPd@JGPXPEPPLO@T^PBQPLPNEN`ACZzAONNAp@NTRID]nO] z{Nq`EFn@BO?Q te^whCKS]Om@?ILFb@VP\\E nh^ogC[c@IBDPLDHN fx]edC^FRMJ@BIF@GHX?Xa@DS]A_@SYl@U@AN lr]gcCFJTFtAIGW |m]w`CVVz@DLe@ZCNYGMMAYVc@G pt]uaCUCYRRPJC hn]mzBm@s@L_@CQGC}Bx@UTCXOBGP]Vp@f@r@Jl@\\P\\p@UDKCq@ nzPk{Fx@o@fXBP]E[Be@BUFCCUJIAQVQ@c@No@\\_@Ny@RQJ]PSa@cADULCEUL_@]?o_@?ERSLDbAOf@w@TSLGRa@XY`@c@TCVDR`@p@PLxBd@B^MJIX\\t@x@h@?Z nzUeqHeE??dE_Ax@Kh@FHoAj@oBbBQCSRi@CCDVvAFFEHBLO\\VLCXDTm@P}@g@c@NU|@q@t@@X[Rc@DORKd@]NYScAD]QqCBIa@OG_Ap@?rNtQ?rQ??iJUmAFId@GJI?ScA}AkAqCFOjAw@HWEGBMRa@ nzPk{FIC?[y@i@]u@HYLKC_@yBe@QMa@q@ESBWb@UXa@`@YwP@Ax@UXa@dA@vMHDD\\FBYfA^~@JBX`@THCTHDD`@JJKPPPC`@NLz@RBFKZBPnASb@@VZCHVQBLJEZa@Ek@Ji@RUlB_Af@c@Ii@e@mAdASRFNONe@b@i@zAgAVeA?Y fePekFJQKKEa@IEBUUIYa@KC_@_AXgAGCE]IEAwM_@PU?mAW{K??JBhOFH?TMJ@HhAXNG^?Hf@p@l@N@`@v@JDd@K\\[@FPB?JF@BPNPt@Ut@`@l@U\\?LGHXFKd@EFBDT p|RgfF@wQuh@?m@X[CIDEVH?XZCPUNa@n@_@L?fL dlPefFBIW[c@AoARCQJ[CG{@SOMBa@QQS?EUGCe@DGJIYMF]?m@Tu@a@u@TOQCQGA?KQCAG]Ze@JKEa@w@OAq@m@Ig@_@?OFiAYAILK?UGIUGIFm@?g@j@kBj@]Ic@L_@Ag@MW?W`@]PEb@FVEH}@pAc@VYDhAn@bA^h@l@r@\\fB\\pNInIBDGl@AGd@tG?IQMEMDKGMc@ vjQimEaQAKXHXILJJQh@WP@PrA|APj@HDHl@J@C`@JT_K?Rt@CVY\\Sn@MDLBfASROb@Eb@n@m@Te@Eq@UMH\\TONUD[_@Q@Il@b@HJFEDRBJJi@f@s@PMAKPSH?JPFHNNKZREQ`@c@t@ODQJGv@O?FULDd@JRLFP_@f@GPDPVLBjB_@IGQ@P[@SNHb@I^e@\\?LQXFVRONBDb@DpAGdBc@dB@ZFHOUSBMOYFm@Ek@S]QcADYT[AI\\g@Fk@d@i@ jmP{zD_@UFX `~PaxDYEYLNN`@O v_MqeGhE?dCIDCs@eC{CBcFDgAa@_@ABHITGHW?AHj@Lj@j@}@RWd@FHUHGZOFYD{@STg@XGGEQBYVIp@BDxAHr@R@c@D?t@^f@JD]IUNFTQHk@ twLsaGv@HFEi@S jtL}`GNB`@Ga@GCM l`NarFANQOTWNLfAa@DEEOHIf@OXq@~@Ql@JPRb@CROd@b@TEh@`@f@RAeBcV?MzFeC?@NFIDBF\\LB\\j@n@BFHd@CIWXOMQ?Sd@N^ONYEUs@?BEF@\\[LAJJGUYEBMHCPDCSWBIQAGPJBYa@c@e@AVEYSR@AQXJAJJLNBDKDVLML`@\\I[ZAJHFPGMVHh@Gh@U^H@XOTa@ALEPm@b@OX@Hp@[b@ERYBRRS@Kl@FAYg@o@ `yLelGl@_AV{JOIYLES]K@Ww@e@Yg@@WIe@c@e@Ku@yCuCe@D?^UJU@uB]uAt@GvFDNJBm@Zg@?ALLDKVFR]XMIYDGb@DRWFf@`@`@Cf@JPNd@CLXHARNJUNE`@LNKLX@VNIf@ESSNAEWf@Z?NTp@LJPHTAb@RFOJRDUHDDTLK@ZJIRD?Mh@PPRMF~@v@Vj@ pjLysG?MUSKBIN?DV@@L rhO{cGjGF?KzK?m@]k@}@c@uABkAx@yBS]@YL]k@s@Kk@B]a@QEY]KIBy@q@NhAEFECEUMKJj@_@s@Aq@_@Oy@I^S?SUS?Kk@CgB\\UTaCd@KF[p@RCLH]l@DpAXVHARh@t@RJb@CNq@Ng@UW]FGwA]_@LY\\o@dDLv@JVRJ?YZDAHPPDXf@RNZ?R pbP}xGTQKa@h@?Om@BQ|@YCQHGhCQv@UfEe@Ta@^GBGs@KyAe@eAGg@Ug@IWUc@Oc@j@@`@EFu@_@oAL[Jw@|@aACWJc@AQFeBo@eB?yBQG@Nl@CDc@Fk@AGFs@IONIXHNg@FAL[TzBATKPPAPH@bAe@jAKXPz@Nh@E\\DNTb@NPXLG?GUOCSd@Bd@^HQAYXl@TNb@p@d@b@ nlPajHEMD?IEeCk@ZXbATGD zhPyeHKSo@]aAKg@@IFx@FKFp@Zb@d@LEKO@K@L huO_}GBZR@Ma@ xhOm~GRHx@IAEIBUGEMM@ hnOa}GLFVM[A tmOqaHIIO@DLGRJ? t~QeqH}K??kAk@BQHIz@Qd@QLoBNi@HIJQBq@EOKkA@cB`@Q^o@K_@FaBn@{@G{@UO@SRaCCSRqAB|FpAzFdDTPL@?rBnA`@h@p@ALYHOTPd@AXDFEZFZEJYNsBp@k@h@{Af@KHGZEz@n_@??gJNM`@K\\a@o@g@I[FaAXg@Jc@Cu@JSDqBt@sB?eB roP_`FfC@{@}@AMPYzZ??cB?gL^M`@o@TOBQY[I?DWHEZBl@YTg@f@_@BUPYgXCy@n@J\\?XWdA{AfAc@h@Od@ONSGeARd@lAHh@g@b@mB~@STKh@Dj@[`@KDCMWPCb@Lb@JFLELDHPF?HKBJCLLTEHPHGH `fPwyEQLpA~QQnHx@@j@K|@PRCVXNDLERo@X]BWSu@~J?KUBa@KAIm@IEQk@sA}AAQVQPi@KKHMIYJYGg@HMC]L[GMFE_@]@_@]KDOEKQKKUWIKQGm@k@a@ES diSeqHC`RAxDF@xj@??bB~@q@NFH`@pCC\\PbAEXR\\OJe@NSb@EZSAYp@u@T}@b@O|@f@l@QEUBYWMN]CMDIGGWwABEh@BRSPBnBcBnAk@GIJi@~@y@?eE lfOwyEpF@Ks@g@GKWe@Y{@GgBk@S]O?a@SQNs@_@o@@[e@c@IMq@qb@J@VKHSt@JMt@S?XVGGL\\ARRN@VKH]?t@cCA@v@OECc@a@KMd@DVnAz@~@IFUHCD?BNTBz@SML{Ad@JHJ\\\\NNAh@]SVMJ_@Dw@ISHNRNJd@DBFnA?`@TJCHUEf@hAp@TXLh@Bm@Jr@nAA\\FxEwD`FE@YPSHIVFFQbGIdAX hyMmcFE?S~@m@pAf@w@ `xMc{E]KKy@Bg@Gh@Hv@DF h}MmwEQYm@c@ t~QeqHS|@?dBu@rBEpBKRBt@Kb@Yf@G`Apm@?BaR r|R_yF@gElK?@oK}a@?{@\\c@Fs@K{A@wA^o@b@O@SPOx@]^On@Ab@WP@PKHBTGBCTCd@DZQ\\QXCTg@^Uf@ ~}LixGe@w@g@DIEWzJm@~@Nd@^@fA`@bFEN_@O]UmBq@kAOaAg@Mk@[GSH_@U[ dtM{xFcAa@zAyA?[W[HWi@_@Ya@OE}ChAVl@^TLVCLo@@EH?\\TzACg@F@Np@NVLLNACJFRFHTBh@~@^HIg@n@KjAw@?USe@u@O phTybE?mb@yd@??bBF?@nBBrWnU?Sb@WH~IA?xA vgUgfF?bDZ\\H?RQb@G^FLTIPGvAKXBfAtReN~L{H?wQsQ?sQ? liMixGBpAKZ@d@Tf@Kt@Hh@QGONDrCEJr@dCEBJdC?PKNn@VQTfAn@W}@@UPOKr@|CiAJKb@IT[?_@z@m@pZ??w@_CaAo@e@F]EUb@ICc@uBSy@?aAD}@PyACWDMIa@Eq@a@u@KDm@JIKGEBYYT@AQZFFMgBy@GE?MyBoA_AS j`Ms_GvA`@hDn@lCNSIBGd@NBK]]c@OIDOO{DMgA_@|@l@K@cA[OD ~nMg|FIQWGLT fvNmeG?jGZPKT?Pt@zB?NlAt@LDTEj@VZb@CZRJVWLHXd@CXh@h@TBTG\\QVa@V?f@L^@b@M\\HjBk@f@k@l@?HGTFCiOkGG??cBf@YGYH`ANmACi@L}@QoACaBs@ jnQccFc@|EFzIl@IdBs@\\P\\CLKd@P^CbAVFHt@[BKZJb@SXPJXLI?Uh@J`@QHMj@TN?DQVMDUr@@PJ^Od@@`@Kd@APa@TMFLx@E|@a@?}JvQ??cBeE?em@? ~lVoeGlY?XWJs@Ag@Xm@e@iB]OP@[w@I_CIS@eAY_DBoBFOOFo@?]GWLc@?SEc@LSXU|@OFyAFkBYyBNkCQiGu@gL?kAv@GNjApCbA|A?RKHe@FGHTlA?hJ nqNggG?v@qZ?{@l@?^UZc@HKJNDX`@h@^IVVZ?Z{AxAbA`@RPp@Lr@ARTbV?nE??yD?kG ~_MkaGGO?uBqAAIj@UPFDVWERLL@b@NL ||LebGWc@@^ lxNegEf@OLMDg@Vc@PITaAPYf@YX]DS`CqBr@sAf@M|@g@GSi@e@iAOeAYcGHGPWGIHQRAXaFDyEvDfAj@j@p@H`@HMAQHNIXHHZR`@FBPXPJDXCGNHJx@PXNt@A_@PFRLDD?FUJJPU?PUZLNPD xyQ{nG\\?M^DTMBET`@bAQRK\\NAn@c@vA_@zAAr@Jb@Gz@]|a@?@oKGA@yDqm@?HZn@f@]`@a@JOL bvOwyE|N?fL?]UIQBUGS[c@@Qc@]?KME@OMa@FIQIDIMUBMM?G?uG?Fe@m@@EFoICqNHqK?Lp@b@HZd@n@Ar@^PO`@RN?R\\fBj@z@Fd@XJVf@FJr@ nmQiqEWPa@E[FAjB?hEe@h@Gj@]f@@HUZEXPbAR\\Dj@Gl@NXH?T^KXh@BbCx@AGk@Yp@?KUBQP?JLXCE`@S^p@f@@PVVrB~@jA\\k@[fAENLXYJ@Wj@SDr@VPOLl@HDFKPJZBCNUEFRRTr@F[`@\\bANBp@]O`@g@HAVL\\U~Am@rAK?AF@LXBRLrAa@~AM`Bm@bAUV}@l@{@CULa@EYDOn@c@fAwAd@_@Da@rAgChCwBL@FGf@Dn@Cv@MbAVVT\\~@@Rf@b@`@FnAi@`AUpAq@j@w@J[?[z@gBz@_@rCuBXIz@_AVIRc@oU?CsWAoBG?wQ??|J}@`@y@DGMULQ`@e@@a@Je@A_@NQKs@AETWLEPO?k@UILa@Pi@K?TMHKYYQc@R[KCJu@ZGIcAW_@Be@QMJ]B]QeBr@ hqQcuDs@g@K?PP ~{Q}nDoAm@@F n}QkmD[k@GACF r_RgiDOw@a@s@MGd@v@ h~QobD@HPk@XaB@w@CSGnA phTgfFd^??g^uQ??fEoK? ~`NkrFQHJ`@`@VHf@OJc@C[^gATy@f@Nh@\\?bAw@T[`@MoBbBo@RJFSDAZZEAPJD|@i@]^w@`@IRVJf@]DOjASn@AsB^GVYPAJQ@_@Ko@F[fAD?N?pb@KpK?gB]s@]i@m@cA_@iAo@?LQZy@Vo@Wa@Lo@GMGEOWBi@MIF[OMUFKGMw@{@aAgBO@_@T_@Eg@}@a@Ey@c@[_@Wy@_Bz@Ug@g@NIHDNED zwMelFGIo@Cj@lAALj@XVv@LUC[Qk@a@g@ liMixGmJ?ARTZI^FRj@Zf@LN`Ap@jATlBN\\O^zCCDKEsCNOPFIi@Ju@Ug@Ae@J[ nzUeqH?dOS`@CLDFIVfL?hGt@jCPxBOjBXxAGNGT}@RYb@MRDn@Wl@EjABEaAQb@Km@b@OFWu@St@ODPJs@Te@Ls@v@}@HqAqCh@iCHa@E]Ne@MWr@VZFIl@n@NT@Nk@I\\@COwAgACQK@A\\RJAPL@W\\B`@L@JGJRJWPHT\\k@AUFSKKUe@QBm@FIAY_@m@\\_@DAERXO?MWGZ[XKa@G@_@HUPBFERg@ h~VaoHLBJEALTKSK t_W}mH\\GDOKC h_W_nHKMKRNB x{V}jH@Lb@MJ_@XQOUMEKP^JSDO`@CI |{VggHHHBGHDCY puPuhGFSRMv@UNg@EcARMDSD{@F[JIzAg@j@i@rBq@XODKG[D[EG@YQe@NUXI@Mi@q@oAa@?sBMAUQWJ]?_BU[OQBy@QMH`@x@CBc@Qg@PY@CF_@FU`@gEd@w@TiCPIFBP}@XCPNl@i@?J`@UPLV\\Hf@~@AHQ@e@Y[_@c@COPd@lA?j@`@d@DXEXf@tAAv@Ur@Dp@ t~O_zGRXEHj@t@LAHK?I[e@[OEK h_OsiFXEb@W|@qADIGWDc@UFUCi@i@BYYe@MIWVSKB[[c@k@WUDMEmAu@?Ou@{B?QJU[Q?xDoE?@dBg@Si@a@UDe@c@SNc@BQSm@K_APYp@Tf@~A{@Vx@Z^x@b@`@Df@|@^D^UNA`AfBv@z@FLGJLTZNHGh@LVCDNLFn@F`@Mn@Vx@WP[ biSg_Gl^?nK??gE?sN?cByj@?AnK',
+  world: 'ooB`I?HXF@G unB~I@JL@HA@IGEG@EC eTPkAj@AJ[RHVAJKDADDJ?NM^GBNJTFJ?DDR@VEL@DYJOPCh@QHWJKDg@I?SUDSEA?KFK lDiP?D?\\`A?Ap@R@BHC\\lA?DDAGk@AKOE[[UUi@a@?ECK? bwAud@?{De@B_@HS@i@M]@}@MMFMCEIM@_@P[MANWCGEaCTSAYHZHc@Bu@AQCSJUIRGKGi@AOBSJUAa@H}@CBKQC_@F?PKOO?ISl@SAUWMY@SH[TPHe@B@R[OWLDLQLUMMQAUy@BYHAHNJMH@Hd@LZ@TE\\b@VLZ@NF@JTBXNRTFN@V]@Q`@[Ce@Fa@Pm@Lu@B@NERMT]ROEIUH]LK_@GUMKM@MLQVMWUHQD]MEu@FQCi@PEFc@??PEVQBOJ[K_@]_A`AFLYHQJm@JGNUHAVZL`@DVP~B?NLXFr@l@OCa@Yg@O]AQHPJKd@YHa@CSUALKFVJl@Jh@VLA@Qc@Ot@BLK?[FELBDCNLDNFFLB@DbA?\\PFHn@@EJjAVDA@ES]Ha@RIACFABGH@AADA@EdA[PD\\ENBRGf@EBKF??FjP?r@[b@GJQAKVIBOVM?III?K`@M`@c@h@[RDRJ\\URE ns@af@MG[??BVHL? pq@yl@AGGAm@@c@J?Dh@ATB pp@{e@FJLGIGG? ny@{m@JFr@EII[C f{@so@g@?MBp@? vz@_p@BD\\BNCHG?Gc@@ t{@_o@GGg@@UDg@?QFDDc@Hw@@gAEa@@SFEFh@HXCx@BhAAr@EHURGh@A tcAwo@DDd@DZEOG[A pcAcp@v@B?CSC z_@u\\HNF@LCCOBCVPJ?MIRCz@?@EKGFCOKS_@MKYEZb@MGKDDDQDGESFDLMC `q@yf@PD\\EJGn@RFIX@OIIa@M?CHICy@P?HOA te@yh@DL`@VVG^SX@@JSJc@LKRDLXCp@Oq@ZAFt@Gh@KVIEEx@S?Dx@BPGMMmACDE_@]JO\\Ih@EMCTMP?NGHDb@BrCMNGSGZ?DSOQSGs@ENJOLQOs@Ia@T@Jy@KgAPAHe@ESLo@FQFQPb@HmAP]P pw@em@\\PVBTNTAJO?IIISC xkAqn@a@Oi@Ky@A@LNFP?dAJ ~pAs_@F?JGDIJE@I?EIBSADT |`Aqp@}AHUPlBISEVC dlAi]H@`@GDGPE@ETCDI?Es@HQNSF dgA}l@hARXL?Fr@HHGl@Kg@c@RKcAA[Bq@? `aAen@JHbABp@F\\?BEi@IxABZC[SQEw@Fc@Ja@?ZQQGU@MPe@C b~@wj@@F^@KFDDfAGpCLJIXEP@VOaBGd@CfA@HGm@G^?`@E]Uu@KSBHFm@EYHWIQFOPIGLSQAS@UFQ`@ h{@kl@BP`@FPA~@U?Ei@@TMUGWBc@CEDRH h`A{l@PJ\\M_@A `|@un@?JHL^@TC?I^?@MqAG rt@qp@ZDb@LlA?TIAEOEd@?TEJI[MSAFCm@AYJaAFOJ fx@er@{AG]Gm@FOK{BEoEBoAF@Bn@HbAFk@?nAP`@Nt@Fz@@[@LBOHp@JHFZDCBa@??Bt@Jr@Ex@BbAC@Ic@CHMMAs@HXM`@COGc@CEEZGFKeAB_@GrB?b@Gf@M fo@gi@GIQCOD@JLDT? vz@ej@LDXEN@ZG_@M_@F hg@e^EAo@L?BH?XE ve@_\\HFF?VGDEGEEF su@w]NLN?@RHHf@ELb@p@JQ`@LDAJLCHGdA?ZGJB@J`@EJ@BFd@PHLD?DGXABOH?ASVMx@BPQr@Wr@JAhAH?LMLEVBFD@CEGBGVEFQJE?ES@?MQCO@CQBMR@NCh@JHCAIJKN?NMIOBCMUUJAMi@U]?cATUG_@AWJEE[?EI^MQGBESELMGEkAG{@KQGc@BETSEYF@HS?q@SFDYNk@p@KIYJ]Ei@ZYA _b@yX@iAs@Ks@VQPy@CWL@RI?CNY@EFE?IMe@QE@PLOFMEWHXNNAF?@ECIZDNVNADHOBCLJTLEJ??Kl@Qb@WHSFCR@FC@OZK`@RCH cwAr@gAXWRCJ_@JEHP@CLQJKTK??FMBDBUF@DL@BEd@ENKT[XIZJANND^C u~AxADDFSROLECCYLON u{ApBAEQBIACICHK?OM@KKACB?JDJH@LHTB o`B`C@DD@PSBOCAOV cwAr@?`CPORCBDX?GOMEDUHOd@QN?\\SDHF@BONIc@E@E\\?FKPCFI[CIE_@FGf@UJOUUKQ?_@L cmApDAHLLND@CIQ yrAxBGMCD?HHL uhAqAJPMP@HUPV@DL?PPLHp@@ETFFKLAHEVFFI\\A@YHEHO@QAQKMALMHMCK@KIIAQDOCYy@ wpAlANIh@?CKY?UD wmA~@SACFDDLC moAU@NHA@LGHD@FKDYCOEGAJK@ gmA[NRLBRC^?PBBLQPKGc@G?HHCFJPFSXBDQV?JJDFEIORFBEAGLKASLDAr@JBFEEQBSF?DMGMOu@QMODo@@SM kiA~DQCQJ@BF@ ykA`D@H\\DZA?GOCKDM? miAlDn@DGIIAEEGDKA igAfDTFTIf@?v@MFBb@GBIP?MSW@WFAFe@@EGc@FGL]B iaA|@Dv@T?NQXOV[Xi@NQL_@PMHOb@a@@Ik@Dk@f@QTU?[\\MHFNKFG?ALGHM@ zi@z_@QVYJ[DHHP?JE^? ~b@zQDNBf@DP@HYPBLMF@HPX\\Hf@BTACJBNCH`@HPGFDARMDIGEJPDNJ@RDHP?NJDLSLSBFPVJJVPFFFETMHH?`AEFK?ML?DE@UOGEM@IIOEY@KIC@GHCEGFGBUGCBYIe@KEDS?QMM?OKS?QDCFa@KU@QEQMSMKDGCE?a@UIES@EOQYDKLGOW?ABe@`@O@WNSFCFR\\SDe@?QOCQICIJ?N^R zi@z_@?l@_@?DFNDx@Il@UZWgAXIIEMSG nj@~IILALKFFRKTGZMCADDRTH?`@BDEFLJLRDPAPJTG`@EB?PJR?NLL?PERJDHd@CXFBCTGFDFIBAFHBAJDXHNAHDLNFATEDM??LGJaADP?XJBPF@VGl@WFMEKHK@a@GSUO\\EQOEa@WFIi@LEDXJCKaAIKFi@GAc@}AD]EO@WKYO{BD}@IC iQxAEf@KJIVFA^DDLEFDj@QJECATNALQNCBIJDNAFIT??EFA`@B?WDGBk@V?AGH?@BJ@FNHCRDVk@x@?TB@ECACMGCE@EGI?ADGBWUCG?OGSUSESA[Kc@?MGIKE[L]DGMI@UIMBCEGAYBGAKNG@ECI@ICUT?VG@TTH`@?LDD?JB@@HEH _Y`@JO?iAQUCEMAQMY?w@{@U]?e@k@K@ZFZTn@P\\f@n@RPp@`@TV oW|AZS@KjAk@?SUc@Ha@HKYYIB?HGFM?WN]BEGQIGFM?PT?hAKNXPL`@ kNcDTO@ECOJK@G?EFE?KBEF?GO@GEEBCM[Q@@oAAGU??g@mF?ERBBARGVQJHJL@DDJj@AFHb@JHJVFDDR?P?OB?@OHG?]H??BJ?EPRXJ@NKFB@DHB?BR?BCX?LOL@JZJD {MgKAnAPALZCBDDAFFNG?CD?JGD?DL@HFLTPHX?AFPLXFFEBDN@AEFUHCHICIY?JQ?YFMAGJA?KHGIYWQAYKq@NQB_@SI xk@iKAHDJCJLCT?FBJEAGa@DGEHG?GJACE xk@gJBKEK@IACO?ODCDK?@DI?IFFFHCN?@BF?BCD@FL unBmk@YG?LT? u]_\\HJPBRRQP@LUVNJF?RMJCDGRCJ@\\Kl@G@BXQVGNIMCOOHG[G?EPBAGIEQACEBKGI?Eh@EJINBVGFKNA@EECJIZ?BBF?HSS?GERGACROCE@IRCH@VIFSHEGEDQMK@CUIRI{@e@GI\\MGKPMMQTUQO^MCMq@ISEa@Ju@B{A^?LTH^DxAOLB_@LA\\i@JAIJIMEo@JOEJMm@Sc@FKMNKIKLKw@DIJV@?JMD_@CCKoB[O@RJW@MEe@A]GUJWKTKIE{@DcBZMIRI@EVAGGJO?Ec@QMQMCu@BCJRNMDELBZUJHLd@ZU@GEUEEIQIJIGMTABIOSXOc@MBMIAIJFRU@HMa@Gi@?c@HPO@S}BENKWKU?g@Is@CECu@AOBk@Ie@?CISGo@Ga@DZDm@@CHSCy@?k@HOFBHxATu@FQCILIE_@C_ABCHsA@AMiA@_@JIJJFWN_@FSS_@Fa@Ee@FMEa@@NQ[GsDJQJs@NoACg@@OF@NWD_AEc@Be@Ac@PWENMIG}@Di@Ay@H[F?nAXHXAQHKNIDAFDDb@ChANz@ZFFZMr@NHGPHZCDLVRAFUB@ZR@FNGF`@JFT\\BDTZPFMRiAI[QK?G_@EeAk@c@OO]V@JPr@TNYr@Fp@^OLhAD?M\\CXHz@A`ADlCtA_@@IJSBKIU@[TAPNRHv@\\ZFL`Ax@ZJJ?JIZL@FBC?II?CWDQQEWBMSEUQY^DPF\\?FQVM`@GN_@R[NG\\Er@BNHID?HZZ?HZJVGV@TG\\LX@PDj@C^SRAj@DZGBOh@ETGTRGJPLp@ELIR?PEbAXRBF@JKX@h@[\\DXKJHj@q@XOGEp@RR?AIXGRDDUb@CPFz@JjAFFDMLRDCDPF_@LDHZ?DDVK^@TFbAU\\?h@T@LTKLTCBHNOLO?KJ@H s}@{p@DPh@@v@C`@GNMXCs@Mi@E {`Aep@DFpBFe@Y]A uyAgn@NNhA?^Bf@MIKYCu@? e}A}m@TF^Ad@GEE mvA{l@QGYA[FAD _[kq@eACCDKEQA]BFBdAHTCKG eM}`@z@ACI[E]D aj@yn@LDbCP|@R|@d@CPe@NjAADGb@E@ISC@Kg@OPAo@QDIoBWaAAa@Gg@A myAs]\\EJZQT?LNKJLBO?i@Ei@JQA[QIFGICK`@@PGT diBgh@RH^@@PFBP?h@KBIj@?HECGVBIHJF?oAeBb@@JMDDOu@B noBgk@AOm@D@B {Sw[ECSBEDIDSABFn@LJCCGREACSG jp@wOW??BTB bo@sOBLBAAIHG lo@eN?HD@BKFECKE? fe@j_@WKQDKGOFDFZDFGPH mLkp@p@FHNPBHNV?h@KQE\\Ef@QNOw@EID[?GE]A mRoj@p@HGMXG\\FHLRHREX@VKJDJ?@Ld@CDJP?~@~@EFDFRALRAXKHDVXVJKf@VZBXIFUDm@QKu@Qe@SuAaAwAg@k@I_@@]OiAC}@LXD cPaq@\\Jx@@x@CBCZATG}@E[BSE mNuo@j@Hb@EMCJGi@CGF rFyq@pALHD~@@m@@f@X?VWJ~@Fe@HCPT?YPj@@WFFDv@BYL?Ff@GHD[BYJEN`@Bf@QEJVJqA@jB^pAFRFZRj@LbAHPL?LHJ^NGNRb@Z@\\Qf@?PILS`@WHMBQZQGMLGSW]EGGCOr@JVE@MGI{@Br@QR@NEUQr@i@XG?Gt@KnC?x@Q{AGrACl@GAGuCSGGt@EOGeAM]AHImBG}@?UDs@IuBLn@IAGcAKeA?YEeF?}BNd@FvD@IBeAA}@De@EOFTHsCM{@B ck@x]DF^@CW_@H cmApDACOE[?DDd@L eIzPIIKLUBI?QI?iAE@KR@JCDMASMCIICQF]CCOKAKSQO[Mc@BMh@@ZNADRKJKACIM?D^DHPJV`@d@`@l@P@B~@?d@HJFH?ZQAKFMEC?M {OtQMLGACEIAIONMRJ iQhQHNH@BDF@LMIMSK dv@qJB?DJFAABd@??HH?UP@DV?HN?NVUXKd@HZGPINAf@QBE^G\\SLUEA@ECKL[PSRMHMPG?OTOBMJ?JKZm@AGNGD@JE@FCV[ZIRWTERKP?HI?OP?BJFPWXMAOBIVO@BBELCJKI?GG?ILMJENWNa@o@C@BkAVw@??Ia@?]VIRKDODKOO?MF]d@IT]JGAJ^Bd@Mb@MLKTUBGHo@KWKIa@c@I[?EB?HJHBLC@FV ~b@zQKASNG?c@TKLHHEJFJTJNCH@PIL@JKEQCg@ j`@bTDKIIJMb@UF?ROJ@o@m@_@S?OHKHBEa@FCLBBYBELEFBRC?[DIEC?KGWBKJE@GCKf@?DWC?BYJEJ?TIFGTATQAc@X@`@TV?R??]NJP?FKJ?CIJKFQEC?GKE@IEOWMQEQ?I_ABKFE?MICC@AGJA?Ke@?GEGPCCKJOAAEWGAGME?CPA@YFEa@Di@MGG@EI?CB@FKJDFBNGRKHI?ACUGO?I@?M]BGBEEGDI?Wi@G?Ol@IBALNNEDc@@?ROKy@RIHBJWEe@H]?]NYTMDQ?GFIb@F`@d@f@LVLND@DLAd@Fj@DFBXRX@RPHBJT?\\Fd@LTNPR?XF\\LHTb@^VFR lj@zEW?a@UYA@b@UPU@GFUHK?KDCXB?EVg@?BJAFKDCJFV?JDB?EPIPAb@DHP?JFT@CV?FNJMXENPLBF[JUGSJG@MHMKUFOCG@EGI?_@CE tj@tAP?PDVLDNAHJD?FDBGPKJBHK?GJQ?OK?\\S?O^BD?^FHADBFGNJTDHHBRI@GhAi@NMFOAEb@}@Pg@NWZUEGHSEMOKAFDDADGAGBGHKIAKMQWGUSEMBMEAMFYb@m@?OFLR xh@YBBFQFDd@??JK@@FBAHB?LGDCJH~@NKMSNGl@?Xc@LGD@PKT?DGVK@EGA@IEEIAOUFECKBQCCBQFIAIG@CEDKACK@MMGACWKIK?ACO@_@WG?EDBDLBBHLJ@NDHI@AHEB@NIJe@?MPa@CGBH^IVHHKH jo@mD@BEJBDFA@HHQCCPMH@NJ@BIJFBH@BK@BDABGLCJ@CG@CCABC?GGAEJI?EB]IEEK?@@K@ pr@_EF@?FCBB@ABBFHCBEAGRIFIADBBJE?QBACCS?OFCC hs@yEBBNGR?f@c@ACCBAAE?AEC?@II?CCEBQSIBYGHd@ALFR |r@kHXFHCPRDCBBH?AHB?@DD?HGAGFCFB?CPGEE@GSKEC]@GCS?I@ zv@_HQF?BGCGB@F@Dj@K?CKE@C rx@aH?OIOW?AETQI??Ie@?@d@E?MBRJAFDDB?ABJD?BTC tv@cJ@CG@EKC?CBBLAJLTD? |d@gBADFFh@L`@EGDAXQ@?BLD@FVF@DN@JKDSJIIIHWI_@FC`@BLQd@?HKAODC@IHAEIAOMKCIMC@DH@EF?JHHGNG?EOFE?OWG@GGGELM@MH?Dg@?IFO@KE?Co@ANDEHO?OHANQBNJ?FEFPDAHDB hb@e@N?TF@BH?JIFSCOEGJKAGBCH?LOEC@IQEDG?GOKMFKL?HG?SNBPJD@LGNE?AH `a@m@\\C?LHALQ@ID?FOAMKECQWBACO?SBHPALGJ h_@sAVh@H?FEDDFCIYFK@MIQUFUN {B}]ID[BHL@LDBHAABNJ?FIAEFELFDELIB@FPJd@E\\D@JVBTIFBb@GFGIKCg@RUNI\\G@MYCa@DDWQHm@OEOQCCDG?WPIAQH _EkYFNFCDMQM bn@BCLDLTRVFLP@JJHFIFCF@@EEE@GIMBIFHJICC@QECKY@GWKWJEFU? ~g@kJBBZ@AKY@ rn@eJL?DBTIAEY@IB jm@uK@BLBv@?MIFEJ?FEBK|@KFCGCRALHF?BDP?KECGQGSCa@@QDGFSAc@XQB@DO? oR|Lb@CJINADSFATUJODOU@EBEAc@]AGKGOA?FQ?_@NBt@CD@J kQxLZLPNJRJ@BN\\BPGHBBHRLL@BEAKJSDA?{@S??eAm@GGFKGQCC?ENKNUTG@ERO@ mKnN?hAPHH?TCJMHHT]N_A@c@PWNe@NQ@OUGM@KFsAAMHo@@c@GOCM@GDPBJFFGl@F?dAR? lIoGFOHEGCMWGGI@SCWJWZEVGJ?FLADBLEH?z@B@OQ@OGOBICBELBFED?BD dFwF?GFKDWGCAKSDSCACqA?CMBARmD_@?eCvAEHSFAJUA?l@JL@Jj@DFDJ@L?BCJ@PFBFNF@DFBHCDD@LNNDLAJLD@GH@BDTAFMB@CKLQNBDDLGJ@ tIcLEEmA?B]CISA@q@aA??]kAn@^?SlDC@BLpA?@BRBRE@JFBV[VKRBHAFFGg@D]AIBI u@}BNBDMAm@DMJMAIEACGIAEEEEE?OHCRBFABNRBJ iHiMC^OPJp@@XVPHXIF?JK@@FD@?DB?LURJXGDBJATHVIRBFGRGXFFP@PNID?DD?MVE?GJM?QKAGEk@EAKKM?m@[Gy@g@cAe@_@HIH u@}B?k@CKOS@CCGBSAQGQYGSFGFSCWHUIK@ECYFSKMTC?GFBHNNNh@JFHXJFJIXLL^RFFAFDNA^g@ aHaGGL?XKPX?BHIHIBGT@DHRDB?\\IH?DGJIDAL@J^IVAb@?`@?COFKHCFK?EM_@YMKHKGIYKGOi@OOCIFG?E Q{E@HKLEL@l@ELNBHS@ICQBG@]FI?E ?{E?DGHA\\CFBPAHIR|@VPEAGFQCUGOB[BOAK ~CkEU@CEIAAFMEGBCFIBEEI?MDCZFNBTGP@F`@CVB`@LBACQ@GROCG?OCOGAHW pG{FI?MDECM@?DKAMFEEOCMPBJCAGLDFIVF@BND?BFD?BCAGHKF@D@BMAEHMN?HBNPPSHEBMDAGISE lIwF{@C?NRDFHJIF? fDyC?NBFSNAFBPXGPOPIJMW_@GAIJ@FCBE?CG fGqDOQICO?IL@DCLEAV^RIHI jBoE@KEMOOAMEEIBGCAEOGCGQGKACBM??PKL?FWD?LDDH@BFD@P?x@?@JCNLEH?DDHCBG cPgBF@XCF@BDLCTHHAFL\\EZMJDFH?LZCJHHP@MHEFK?EHI?]ECISOACEGDYGQM@GY?QIMUIGMAAFKJBNADUNIF?DMHMTMD qJeAJb@@ZDRTRFR?NBFVTFC@EH?DFDAFGLJNSOKFKEEMAAIIHQ@EI?[HKIWDCL@DIAIW@_@HAKIQKI aFm@c@?@HEHMAEBHVIJ?ZDHPAHI@HL@DDGJNJRSXe@Mi@c@A _Em@a@??Vb@@BC eRdDi@PMXFTCNJXIDz@NALN@JF@Fb@\\D@DCTAB?FELANBX[?_Ai@?@ECGBI?OG@?DU?GHO@KECHOBMPO@@UDBPKEk@DGEM_@E oSvDQBKNEXDNEXMDGLAXHBDLJK@MCQFCD@JIHEKYBOGU sTdFMAWDSAEEK?UGOKCH@RCN?^CHDLRXh@PTTF@LNFB@LINCNC?BZCB@Fx@^AFC@@HL?DQA[Li@]g@AKBECu@^OP??G@M{@OKHEAGBBPALKJEMIC@YFMLEDY aStOBHJ@JKESO@ cG~AFBBLB@DOMK uFxBUCy@?Wj@SEIBGOKAACI?@FW?Cj@EF?Va@C?NCHBFADh@??~@YZb@Fn@ALIrA@JGLATF@KKm@IYQUAM?KDEHWEKHa@HK aRn@ERRTH??WDIK@EK iUmSBDDABJC@DFIAHf@Ja@EE@AK]MC kUySLBQ]G?CF q^nHDNDKBDCN@FDB@Pl@hC`@LZKD[FOA]IA?GIMAMHU?QEIAMe@G[WEI@GG@IMGUQ^AV cUuRH@EGBACKE@ lIoGU?CEE?GDMCCDHBNCNFPA }D}QFc@LG?CNK@OKKEOBQCIUGM@?HOGABHH?HEB@PLHCHK?CHGB@LZR?P lDcP?E?U_@Oe@GEIWGAMIAIGYCCGDCF_@FMiA[aAEIBSGi@BBHCPDNJJANOJ?BMFGb@GXDd@AJFFKL?HGHICOHGJbAd@x@f@ZFT@@KRGDIdCwA eUgSCEUFg@UGVBBf@HSRHHN@JLTC@AIg@ g_@cNCA?DOC[@i@g@CFANH?@JCBHBDVBBz@I w^oN@MEIEAEDBV _]wQGZL@BIPAMS oWcSFWk@SGW@OICIKICU@GDICKVMDAJJFBLMRWHIN@LE??HKJJALALRd@Av@g@\\M oa@eMEWICBCAKI?GLe@JUT?BXd@HABD@XH?JDDLJ?FD?Fj@HTm@{@SMg@ cgBrH?OIDCNH? c_AsFDWMOYCQ@OFIMQFCL@V`@LGJR@PFNA w`A}GPAXBLNEVPGP?COP?@TNl@?NM?Kb@_@VDFJ@@INGB@^e@BJ@KG]GUKQFQ@SLOBIECGQ\\k@GCIUMAUKGDAJM?DTAPSKEBKACEO@MNARON@P cbA{GPGHLNGEGAQNO@SLONABDJ@DCRJ@QEUL?@KFECGQKABI?@UICS`@W?GPPJWJk@v@EL q}@wKTJL@HTFB]j@FPDBCHMNARGPJPFT@OEMFKAUFIHq@FOb@VVEEYBQNWCEJCLO@OGB?MIE@GCE?UOBIO?IKO@KYMMB?KEC@GK?EJIB?^RN@VUCCRKBDNWHOC?FPJ e`AqEQGSAFKa@MAWBMCSDMj@w@VKQKFQV?Ra@ICc@AOKIFQB@JGFUBZPNPBLa@n@QJKNGd@@`@NLVJNPVPFKEM spAoYCBFALL?LTLTF@JG@IH@BF@L?FHH@HCFBJGIK@AEK@CREOMUIMMGDQ?@I]GGK {mAqVIAGIM?GAACWb@?VFH`@JP@@ICOHSOC {u@y]SCcAYQDS?MHq@DQMFKUSUFi@DCN[Fk@ES@_@Rk@BQEYA]MUFWAVb@CFKCSBOGa@T@Dl@?LDLL\\FRH^EJJGFAFZNVF\\?^FTHHEV?p@OXB~@CR]b@Or@EDGGWLOZGPI y{@uPAFDB?JLCXLAJJN?HHNNC?TBDAFHDJ_@B?BJHIEKG?IQp@E@MF?NGFJMJJDBFKDBJGLAN@Fd@B?NHHZLVV`@X?Fd@LDNEh@FP?`@J@FNEDPDNPPQPo@N[He@P[L_ABk@ZJLAXWGGZWKMk@?BOHI@OLGUUW@s@}@?MQKNIN]IG_@BUCQOUV@NGH?HLACTo@XJHFP_AZ[BKHw@D?]KCAN?BQFMC_@@AMFEOAi@[ODMIILFF }x@wL?LFCANRi@P?AFDJXE@OFMCKJECGKELKGKOFG?ALq@DHPF?DJIHCKC? ix@kPGD@L^ALBPG?CWS av@mP?\\v@EJIZC~@[GQKIGCOD_@NEH_@J so@eUPNTB^CHFO\\OHPJ?Lr@|@VATTMFANIHCNj@?JLNCDOLM`BDGU[K@GFC@QPGPU_@HUCIBEEK@YGAOIKO?AEU?GE?KGKKEFKS?EE@GIIDQIGcAKMFEN qh@kVK?MDE@OEE@EGK?MQIB@DE@@NGF]Oa@@CDbAJHFEPHHAFDDR?GJJDFJ?JFDT?@DN?HJ@NXFJADDHCTB^IQQ@MNA?MFOIIHCMg@SFOACIOAIECOQCAG ki@eVKUBMNCEIO@OW[EBHADG?FDRC@JSAYDe@ACPGAKB@FCJ`@A\\NFGAODAAEHCLPJ?DFDAND kk@mYCGKAa@DAKKC[FeA?IFMBb@LDFX@FLRCLBRHCBDDd@@XER@AKSBGEO@YOVILDNGQM y_@cYGEWCMDMLI?U?BIa@S[JANGBSAGBIRc@Vm@P?JNE@FPBBNHDN@BHN@RG@OL?VQNATIb@?LJPBBMCUNEEML?CQSDOGRUNB@N k]uQJK?ID?AMHOVILSCMKG@KLEJWJOCEDUMEMNKBGA_@OEDFHKHE?ELQBMH]B]EACQCMKc@?UHO@WPM?ANLf@IBHHGN?LO@ALPPQTQFAPGBAFZJFTpAKFYX?RHVEROREZk@H@LE iUmSAKOQBGF?@OCGKI?IGBUEIBO?WG_@AHJHBANFVj@Rf@T a\\gWF@FOPCTKAGBG[AKFBBIFDDQF {Eyc@YWEWJI@YMSS@EGDG_A_AQ?EKe@BAMK?y@VA\\EF`@DRLCJfA`@LZMLSHPTTDF`@HPVAJNV?DQ sPcb@WHIASBAHBDSN@BSFFDR?IRP@DB?HXADCFBFCx@Eb@D?GDIKCDWS?SGEIOG@G {Rq_@G?CC[?KHDBADO@GJWFOCKHi@D?DFHCJBDP@HD@F~@N?JDERCDB`@E?GR@DJNLHCFBHCEAGOCAMBCABAACV[VGPD`@HHEXAFB@EHCIMC@DIQOIAAEHQc@Ey@DGBGCEBY@?IEC uMu`@EVJBEH?FIP@DH@PNEHBARGb@DHGF@HIN??GLABDHC?ELAHEFKAGJQECDKeAUSBADS?{@@I@ sIa]@FJ?CBDJBBP?HDNAZEBEVDJAPCAGEAIDAEQ@WCEB?OMKMDKGG?MDIAIB yLg]IBADJBTZNBJANDD@PCRIFGEKBCK?AGQDm@IEE[D sOc]QEWFWZ@BC@B@LCB@FND@@YVY sPm[IBGCIB?DHBDABVZI^Ht@ABGBCCCBAFBHE@GJC@EJGOCU[KCGCY@IDa@IE@WX qOwa@AFNFDHRFR?DEHAAK\\EBOUEu@AAB aP}b@IDGR`@J\\K@Ct@@TD?OIKQGONO?COQCYH oPed@ABLJEPFDN?XIPBAKD@LE@Ks@GSB yGs`@EJDBKP@FGJL?h@NENUJLJ?NDCVBPA@DHED@TEBBN?AMIMZCHE?GBCCMBUK?CEEQBGCCO?CBMIDSOBKC?FUB@FUCIE eMsZCFu@@_@I[HJFDLEJPARD?HP@LGNDL?@MHE?EKKHG@G mOaU@D\\@?CVCCGID_@?@B kMyXM?OEMFQA?IIBHNVAVBMJH@J?HIBBCJKHFBSN?HPCEHJ@GPL?NGJ]PS?EOW _[gVHBFETAHB^@VFN?HCTDFC?HJHDIGGJ@PCLJ\\@NITABFLBRKT?JSLIIOJIUQ]AGMe@@WKWEa@?}@TWCQ@WISASHCF@FUJLDETBD iOcYSEQ@AFQDBBV@VNFGACIO cLoXNVNM?_@@EGIABEAIL?N kIa\\SHQBEAKLFDFC^AH?BBDCBFe@b@QF@@p@SNMCAHG?GJADFDE?G_@??CGAAG _Eu\\@FQB?FHBLABFH?BCHFRCDGH@?GOK@CI@ECO?CC wBi^CB?FH?AK {Bw^BLB?@JPIH@VQF?BEOCa@CKH iCm`@CFDPBDJ?CTJCJI`@BIEQ][G rDeYMGEHYAEHHDBZF@GJDJGDHL?DFDHCH@CO@KHABEAMGGCS tCeV?EIMFEEKFKGAC[IEDIX@DILF?MFG[MyBDGFc@FGCUHWC?JPLXBT`@GJJFBLLBLLl@?RNHAJQ zBu`@CLNPb@JZAOUHSi@WCHBH mgBzLFBVM\\_@I? odBvEL?FK adB~DBBLQBKE? qcBdETABCAGMB }bBdD?BNGPMCA maBpCB@FCFG?C {jBpTG?YNEPMRAMGDCN[FKGI@H\\NADD?LPVNF@EFAIODKTGAGMEA[FQHG {kBxX?H\\^GHN?NDP`@NHHBP?JETABEIOYS[I[US]MIGNOG w{AhYFD@NDELLPAJO@MJO?Ia@FYEK@ yeAhOIFFQOL?IN[GY@KGMALGMQEWOM?[GCEO?UEY]AQMQGPICFIEIIBAMOQIC?EG@?CSEYTW@BKIOGC@EGKKEI@QC?INEKCWLOBEAKDWEIHLPD?AFLRADOJYJMJODCDQDMEOo@BYES@EG[GESh@ARELMEON@FEZE@EP@HELUHYP@BKLGRGCGHCCCTg@b@EX@LINLdAFRNFRj@FHFZADJFT?PFTNZKAIZPz@OJKFYHGRAEIBMHLPBKKAKGI@MNPJDFNNG?KTUCCXKL?RIb@@n@LRAd@NHP\\@PCZBJHNBHFZA^O?KME?a@HSJi@FGBO cr@uCBRFDPBFOB[G_@MH {bAcKIGUEK?CFLRNHNE eq@mY@KMEPa@q@KMc@g@DIIASO?OMGACLQH[FMNFVEFs@Dc@NS\\_ABYCq@NW?IDUI_@G]?WG[O@GFGKK_@DSI]GMMMEm@?AE`@UNFRCJBBGWc@WF[K?I[[?IHEOIs@C]DOFSZO^a@FWLGP]?QG_@EPXDTLRVCPDEPBVH??HJKFJ\\FAHP?FELLTHNLZDb@LIIBGOKJIf@RJJR@HHKJOB?HOBUMQFM?AJZBHJPHHLSHGRY`@?NJBCJKDF^J@n@fAv@`@T@JHFEJFn@LFTH?DMEGZEF@TCFGAKPCHGNJb@@HBHBATH?@C?GNBVIEOJCBSTBAWSO?_@HCDKJ?TAGGHMLHNEh@ZN@`@IVR@OJBl@E^KDI^ONEFBn@YBUM@?IFIAOTW^GDOLGBEBKAGJCF@BQEEBCSIMCSBGMYAEG ajAwM[a@IDNj@HNHO oEi\\K@WECD[D@HCFNAND?NEHQHINUNO?EDDB_@JSLBFJINAHJOF@HH@HNF@GULSb@WLANG^WDSXIRJH@AGHCDMGEDMSBIGCBI?CGM@IC uH{VF^t@SCIU@ cEiX@XH?FDFE?WBKI@IE eEka@JBNCFI?SGKQAWIDNADI@BFDANL }Fwa@JNTK@G]E zBu`@ZCCIBIQASJ xBob@ESOOg@?TRi@ABNPPS@SXM@Q^WB@JHDEHNHZ?`@DHCJHPALDJC]SQC^CDGUEJICM]@CKLKVCDEGGDEJH?S nGug@XLjAPpAISGj@Ic@C?Eh@CKM_@A]L]KYD_@Ia@?BL _\\eYSLG?OKSVODN@BNHJ?HD?JIGIDE^N?MPGEEHGCCJGCCYDAAHI y[eWJCLOQB _XcZACm@F]JKASBEFKBDBIH@@XEBBZ@RIR@AIBKJGJA ejAmGQ@EDBP qlA_F@PFDJRJMGKAKK?BJ anA{CD\\FSFHENDFVKDMEIJGDFHALJBEGOWMEHOECIM?@OOH ghAgDc@g@ISCNVX slAcG@HNIFKBFLKPBHEAGECDE@FLS?SGFA_@EQK?KDEE?LELBNJFBNCNS?YH@J ekAmFKDK??FTN smA{ENEEPHD?MDABKK@?GJOQ@ED q}@aCCAOFAHKAEGQLGJ@VCPGDEP?DL@h@_@@IJK@QFIAM uhAqAf@CXx@NBPEH@JHJALBLI@MMDOCCO_@GW[IHCEG?CUW]G?IHAF]J@FL?CH egAkBBTF?BDHI sGa\\O@IEQ?CCGFND@FF@?B^?CABG {Pej@BL_@LPNUTLPQLFJ]LFHz@d@b@@bAJJKRECSFQGKQK{@Y@GZIDG@]x@WKEWJYASDSIIM]GYF cMu]HLB@ZEDDl@HPE?IACOAEGMCGAIFc@E kH}^IDM@?DIBCEM@?FO?IHLBDFN@@BHCH@LEF?JFLETKDOi@O wU_H@GKk@EEMAIKQh@e@Z[\\IDLB\\_@PGL?BCJBJIDN {oAySSEIKSIMMg@EUBSc@MH]SIGMWBWGKUCIZ?NPR?TFNCHHLXFb@@ZTLE?Ob@BTHV?SNL^JHHGCQJE }yAaZZDPR^MHTT?BSIMUAKk@UTODMBMG gsAcTJJFEHBDJJE?IIKKBGIMD jc@rKEH?ZSBGCMDCDCXMCGBD`@BPPNd@?RES]BGRGVONAd@a@GU?KIQc@EQ@QH o_@{JUl@LDBNr@PPLN?HFb@DBDD?@DN@L?DKAKL[CA?SGG@GEIGDy@?EFICMUQG {TkQUBKMOAIIRSg@ICCWD]Lw@f@e@@Q@CHMAGPIBCFMF@NMTKBCFGV{@HCCILLf@z@Rx@FPFLTHBDGx@?FEDHAFFFHO?GHEPa@LMFALS?YJURKJYDC\\m@H? mS}TCEO?QELHA@ mS}TY?RHHABG j@_UGLG^EBBFXBHFH@@LVFDHd@F^N?T@JJ?DB`@?Th@ZTDZJNj@@?IMOESKMEAMc@KEMUIEQAi@c@BYI[KKc@QSa@M?KHSA aVwLlF??oCDOEMBGGIY?o@LWKQAMBEHCGODO?ICK`@DFFXDBNOL]@@GT[r@_@j@B@?L sNwL?f@T?@F|CkARHNFHI^IFKNIHBFI?IJMGG@KEe@FYIC?Q[SAMWDGAi@JIPm@JUHICIIDOUQKA[BEFa@DEDFHCFDLEN {\\_Dv@z@X?PLL@BDL?FGPHDF\\CVOL?FG?IHCJUFCLQJAEKI?CE?QESGEKWKIIc@WBEOKHKCCBM?QF]^FFDLADO?CBBDEJON_AV oYyFMCCLJDGBDJBCN?@EEM q]cF?d@T\\P?~@WNODKCEEKGBKP eTPdABJDBA?MIa@UUFA?WGEMB]CKGIJI`@Tb@ _RTGJ?JD@JADJJAAICA?KEEC@ sJsYPGd@c@CGEBCCI?_@@GBG?DHIF@FD@HD _MmYIDALf@HFE?OA@AEOA wJu[OEK@KFADKBAFIDGCC@BBCBDBAFIFJJ?DN@@AEGRKHHTMEAAGHGEIF?GE qKsYD@@CFHADPKAAAKIEUL {KeYHMCCIISJDFA@N@@D `e@yE?NR?CM gReATUHBHADBFAJOBGLELULI?EHGLGKEK[MAMNY?CBS??CICAEGCOJKASYDQK??CI??\\IFANC??NBDH?DJK@MPGBKTXXJF\\BLC',
+  airports: 'AALbclendAARbaeepiABEa2x82gABI9g1674ABJ7cmdl3ABQ9nc5nvABRag96amABV7n1eg6ABY9dl7e4ABZbcwdpwACA88k66xACC7dldvjACE96fcu7ACKa4l8heACT9dt6dxACVa3u4b9ACY9zm84uADB9wdfzgADD7mygvsADKay409cADL48xoktADQbef24fAEP4a09dqAEX9d16qxAFW9hn6doAGCa237pzAGP9rwdjiAGS9ip7kcAGU8ma5zsAIAa6t5ygAITajb6nsAKL437rdjAKNbh01svAKOa1m5xaALBa8r870ALC9wcdugALG9rxe4xALN9y16xvALOa886rcALS9tz5pxALWai14rfAMA9nu61hAMD8q4jhrAMG9dm7itAMM9e4gnzAMSazbe98ANB9jb79iANCbny2bdAND9lt7i9ANF54v8gbANRaw7e8eANU89m94dANWa8a669APF8yn7kuAPNaf87fwAPW5vl0m7AQJ989glaARNbjpf9tARTac780uASE9yy5n5ASTai84bwASU4zw9g8ATH9vefqiATL9jg7dhATWacy724ATYaer6e5AUA7wq8hjAUGad48i4AUH8twi3tAUS99w6cqAUWaet6z1AVL9og7iqAVPa4u81oAXA8ck90vAYT9sig9kAZA9ij59vAZOa7b7adBAH8yzhsoBAQ7s984aBCNa4qe1sBDA9fw8wcBDLa6i8a3BDRa4c88vBEGaeifgfBEHa7177xBEL6u6a5cBERazgexiBESaoldjqBETbmu1egBEY9jygmlBFFa6b5w8BFIam14gaBFL9of4paBFM9b373dBFSb5udeqBGE9c17cwBGF7a8fbgBGI7yb9arBGMa7980yBGOblheaiBGRaeh8ktBGW9iehavBGYagvemzBHM9j8771BHXazpdr5BILah95iiBIM8xe7ruBIOaaadnxBISajx645BJIalz6kbBJX8kb624BKI7ehmudBKK800lnvBKW9uz7moBLF9tm7mfBLIapj4fmBLLb8uelgBLQadqerdBLR7yojvvBLV9x36ygBLZ5qggl5BMIa2g710BNA9qc778BNE4typpcBOC7ny7jjBODaejdu0BOG7b2861BOIab04x6BOM8f1jifBON7vp8mdBOSa7o8erBPT9976muBQK9cu7lpBQN8dd8pjBRDaiw6mjBRIa4af6kBRLa3a6uvBRNakbeguBRO8xz6ddBRQaqjf6dBRSawqdogBRUavee8gBRWcg11sjBSB5pxa6wBSLam8egwBSR9avhkeBTFa3j593BTLa7j7b7BTMahn57iBTR9at6utBTVadj88tBUDalrfdiBUFa9a7tbBUR9l04r8BWG9so77yBWI9yu7z1BYH9pw6y6BYIa8653zBZE8aq72qBZNah65b9CAE9ka7moCAI99ngb8CAKa3o7lsCAN8qzmmqCARak78n2CBR47xpegCCS7rg8pxCCU8oxkppCDC9uq55uCDGaq5e33CDRa905xmCDS9ln65fCDVbm12nwCEB7qnngeCFUa00ffbCGB5qj9k4CGI9tf6z7CGK6gzm4aCGNavbefuCHA9nc7bcCHC3l7r79CHD9if59fCHO9vy7u3CHS9he7poCICa0k4hiCIDa6c6t9CIUaig7deCJS9dw5odCKB9z67p5CKG98jm49CLD9i14u8CLEa517knCLJajzfptCLMano4cyCLO77u7zuCLT9nt7n6CMB7hyk1wCMHa147hrCMIa1872sCMN9ipdaxCMXal1727CNS5n4p4vCNX8e5liwCNY9xo5f5CODado5h6COK7q7js8CONaa08deCOR4j18xnCOS9xt5t6COU9xu6ruCPHb8iev6CPRa975oaCPT4bnfboCRLau6e8eCRP9356d6CRW9wl7ldCSG9gc7c2CSM9o668gCSX94bmmiCTA9u3f1vCTBap157uCTG7r0829CTSa8totlCTU9awlwrCUN8kg76pCUR7vv8kgCUZ5we8c6CVG9yh7ctCVN9ln5xoCVOadm4djCVS9li5x0CWAaee6yxCXB8lmkzgCYSa4c5svCZM8iz76jDAB9727muDAC8s8kv4DAD86km8kDAL9h86ezDAR6exgwxDAYa0u7e2DBQa7s6w1DBVa88farDCA9xx7y0DDC9uw66bDEBalxfk2DECa0n715DEL95cju6DENa0q5t9DFW9he6egDGL9d25ftDHN9d07anDIKak05ygDJT9047piDKR82ycjgDLGbi01npDLHak46rwDLSagq4jfDMEb7xgtbDMK80nlnhDMM8zjhqcDOH8w7hvdDOM85795qDOV9yp82dDPAa6f72vDPS69pmrxDRO9t75kpDRSaw1ey9DRW5zjnzkDSMa5d6nuDSS82rcklDTO9i86e0DTWa797ghDUBb2fdemDUJa4e7suDUR4nrgagDUSawheetDVLano699DVT9jl58oDWC8v6i58DXB8w5i5tEATalo4m3EAUaen6twEBB6y4ge4ECP9ac79oEDIb9fdmnEGEa045n0EINawxeaxEIS8d98wqEKOa3e4ydELD9ia6q7ELH8ws7z0ELMa747yfELP9ed5oiELY9z6510END9qy6c0ENVa34539ENWa8c73rEPHalf4o0ERIa6w7pbESBa1hgfoESCah0763ESKa0ig8yESN9xs80pESTaal6ktEUGack4drEVV9vo74vEVWa4n5bkEWBa5s8ewEWN9nf7y0EWRa3185zEYW8u87kwEZE49a9deFAIby22haFAM9uw6wtFAO9sud9vFARakc6f2FAT9s64ngFAY9n77swFCAao752mFCOa64eu1FDF82j96kFDHamfemfFFZ9iy59nFIH6ltf2wFITa878coFKLa4y7q6FLG9nm59tFLL8yf7pdFLO9kz7qkFLRabper4FNC9guclfFNLa2d5sbFNTa9d7feFODa876mdFOE9y76iaFOR6niawzFPO8zs7teFPR92e7orFRAaszejsFSDab36faFSM9o66lvFST9bw5y4FUE951ctiFUK9jbnydFUN6acrpsFWAa3u7bdGAD9kd78vGAG9qu66uGCCad75quGCK9vd648GCM8fl7m0GCN9pv58hGDL8j05x1GDNb52fbbGDVaky5svGEGama4tjGEO7g29e7GFKan76e2GFLaae87jGGG9fy6kxGGT8rg818GGWanx5nvGHB8w87zzGICahm4xgGIG56najvGJT9yp5ijGLAb97djpGLH9j06v9GLS97b6kiGMP9ucno7GND7vc94dGNGa98518GNV98h7jhGONa4t8bvGOTbe6eu4GPT9ah70lGRBadk737GRD9l57jsGRIa3t6axGRK9cb6c9GRRa947agGRU54xaaxGRZakjf2wGSO9qa7pyGSP9my7jmGTFalw5anGTR9ix71xGUA82i6wjGUC9x15mzGUM7zhp28GVAaigeczGVT9hv6h5GWO9j26xrGYE6s07q4GYN5nta3aGYR9iu57uGYYa5m757HAJazqemxHAMb2zenrHAN8kym1xHAV8pv7j3HBR9n768vHDNa2g5m6HELblkftcHER9o6ftyHFE9evmwyHGH9a0n6jHGRa0b7w3HHH9fi7nuHIBalm6q4HIOagi4ehHIR67tq8lHKG8nzmofHKT7kjlh4HKY9pa7lxHLNajh58yHMO96t5bjHND9oroobHNL8l81pbHNM8js1unHOB9gt5xaHONadb6b5HOT9ls6peHOU98d6jcHPNa43879HQZ9gz6fvHRE5k7gadHRL8yv6crHRO9qq6p9HSV9m876zHTS9wl7ioHULai48npHUX85u6gmHVNa4m89jHVRaou5f4HYAa5r8gsHYD89vjxvHYS9xw689HZLa3v80xIAD9y67wuIAGa9r7spIAH99a6j6IBZ9xzdztICN9u3nn9ICT9ul6ddIDAaav58pIFP9nn51sIKA9oehu3ILGa0881zILM9l77vlIMTaha739INDa0c78bINIaaefkqINK9ea5xcINLaox6okINNalaeriINT9qd7p6INU6whqroIOWa5o6tpIPL9h84yzIPTa4k7ycIRKa1d6qyISB9j7jibISPa3c88yISTa4ng3tITHa817zmITO8gs1xbIWA9ij59vJACab55ceJAN9fr6xsJAX9ap7l3JBR9pj6w7JDNalh5mxJED8m8gwsJFKa2w872JHM8k81stJLN9t76liJMK9u0fufJMSakd69wJNB4xeg2hJNUbg33i7JRO6ohgqzJSTa207t1JTR9r4fusKAN7vhejoKEFbvrc57KGL6sjg7qKGS9s7fz9KHH8oqn6bKHI8v7j2kKIL687g2pKIN8bu7ypKIS6xrgkhKIVakdg4dKIX9lnoboKMG8vrltyKOA8gu1ujKRKat4feyKTM92ykh4KTNb7s3q5KTWau8fd0KUL75nlqjKWI976hl9LAA9vr5yrLAFa2976iLAL93r7k6LAM9po5otLANa8u7d1LARa4r5qgLAS9q8505LAW9m16amLAX9ka4r3LBB9ji616LBFa4964cLBL9sw63kLCH99p6p2LCKa0l7hnLCYax3dw6LEBab78b6LEDbk4g82LEJawuetzLEX9vo7czLFK9cr6ktLFT99x6shLGAa3a86tLGB9jy4rtLGGauoeb4LGK7flll1LGWaw3dvhLHE9dkjmoLHRawzduqLIC9z35w1LIH8n11leLIM60m7xtLINag9elsLIR7rf7aeLIS9xqd6mLIT9mh6ruLJUaief06LLYa0y843LMTa744hvLNKa3g6f8LNSa1g802LNY8jr1s1LNZao0ezfLOS7gae58LPA93lcp9LPB5o58mlLPLb25do3LRD92i67qLSEabw6uiLTNay3duzLUF9j657uLUN5rfg31LVMagy5d7LWB9v67ooLWMa8o8egLWSait4uzLYH9tp7s0LYSah1ea5MAA7y3k2pMADa2hdm3MAF9eq604MAJ7hnr3rMANb27dpoMAO6pk997MAZ8cq8phMBA6mtgxzMBGagj653MBJ8de7vlMBSaax7egMCI9z66kxMCN9gt7fnMCO94z7m5MCT8rkidxMCWa9w6orMDE7f482iMDTa1n7ysMDWa63749MDZ4et8kxMED8u7gybMEI9ft71hMEL41dp2cMEM9nc6y2MEX8g068tMFDa3e7isMFE8yq6b4MFIae06xhMFM8njmnjMFRa7p4epMFV9ul81kMGA7vq78nMGM9fq781MGWa047q0MGY9zz7e2MHH8zn7xwMHK9yq6fhMHNa6s63aMHTa998dkMIA8xo7ozMID8k56yzMJT9yifxwMKEa9b73uMKGa9x78gMKK8kr1rmMKL9ow710MLA9plf09MLB9427o0MLC9mw6hyMLF9wr563MLIa556wlMLSaiz5pvMLU9gb6scMMH9uj4pwMMXb8aex6MNL82bn86MOB9b972wMOD9uj4k1MOTao262oMPLab2e70MPVacs8agMQTair758MRB9zg7veMRF9ad5v2MRSaaoeahMRU5d9ic8MRY9rn4hkMSL9mj74nMSNa9u6zuMSOakc533MSPaeo6p2MSQb3pg1wMSSaeu844MSY99b6xaMTJ9wz5kbMTO9zo72sMTY8xm65xMUCaobesrMUE8hk1vlMVD4989kdMVYa4z8fvMWHal54okMXPagrek9MYLaep4xiMYR9jk7srMZT8qc5ouNAN5korkwNAPa3lezpNAS8vk7wtNBO6ucgqlNCEabaeg2NCLb6wdrbNGO9muog0NJF9evhbdNKG9e6n27NRT9pdopzNTEakzdrjNUEarieqsOAJ9mr7wfOAK9us4giOAX8986fbOCF9717jmOFKa6n6dcOGDa4g58vOGG8k21thOGSae482dOJC9xx6kuOKA8yrnqkOKC9ob6cwOLBa3memgOLFanl5qrOLMakh4emOMAa4q6hnOMEbx714fONOaca4uzONT9km4tcOOAa4j6r3OOL4rrpqfOPOa4ld7wORDa6m73uORF9si80cORHa7f8ccORKay0d8fORL95b7m3ORYapde2kOSHac6720OSLbl7equOTHaam4avOTPadtfwiOTZc3s1ccOULbydfufOVR43j98qOWAack6oyOWB9uu75vOXCa5888uOXR9l04ovPAEan34gcPAH9sy71fPAP8dm8b7PBF9kx6smPBGae187xPBI9047piPBM7d59mpPDL9uubwmPDTagy4pwPDXagn4fgPEKa1cmvwPEN7cqlmkPER4hamu5PGA9sk5afPGD90s7k9PHC7byefbPHDa2f7luPHF9t57zjPHLa0r830PHX9iw58vPIAa2y6yvPIB9df6zuPIE93j7ibPIHa97578PIRada65fPITa2h7p5PKB9zb7lsPKX9zqmvdPLNagl7cgPLS8mh8b9PLZ4blfv6PMI9zve3mPMO9w2ewdPNH7u3lz8PNI7hfq3hPNQ8dmjlcPNS9an75tPOM67sp8yPOP8gw8fzPOS7rg95mPPT5l92cfPQIajp8n0PRB9p34kxPRC9m957qPRGat6ezmPSAabceovPSCaii4p4PSE8c18r4PSK9t67nwPSMa9o8faPSP9jz4wdPSX95t6gnPTP877953PTY7n77riPUB9wd5tqPUCa015cdPUJ8dl8m4PUS9nqnu6PUWaju4upPVCa6v8gyPVDa5x8dlPVG9cinadPVR8jg5rnPVUa1q59oPWA9op6crPWMab98gpQRO8ja65pRAK9dsd9oRAPacd5xqRAR5b41k3RBD9gs6exRDDa2j4gbRDGa2680zRDMacx4jhRDU9po7t5REC6bfb70RFDa7870iRGN88zlb1RHIagr6zhRHO9r5g21RIC9u77x8RIL9zt5krRIWa9m5iqRIXbc4fqlRKDace8k2RKSa5j5h1RKT8x5i7eRNO9zq4nbROA9tp7puROCa9s7w9ROR7iho9qROW9ii5tnRSL9xz69jRSTabz6r2RSW8zp7kxRTB87c77oRTMayce8cRUH8vchhqRUTaax89dRXEabr59fSAF9oy5pbSAL7zc70mSAN9gx4uhSAP84x73sSAT9816ahSAV9f97mgSAWa3mg5fSBA9ln4n4SBNa5v788SBP9nw4kwSBY9wi829SCCccz2fmSCEa3h7vrSCK9v94j8SCL4d98fdSDF9w179uSDL9je595SDQ8d78ihSDYamj5ulSEAalt4g9SEZ6l1i68SFB95x7mdSFFamg4u4SFG8ca90vSFMaaj8flSFO9ui4g3SGF9th6olSGJ9987m2SGN7s2m49SGR98a6iaSGT9m46tnSGU9sw54pSHA9con91SHD9wa7suSHJ8wdi68SHRaed5muSHV9g46ndSIN71rlwvSITbch3g0SJC9ts4hbSJD8qb5f8SJJabqfaxSJO7pr7e3SJT9d464uSJU8d88soSKB8a391sSKGa2kfntSKPa6kfk2SLCa3b58ySLEaer4ecSLKadb85wSLN9xr6crSLP8nu63mSLU80y96lSMF9xi4i9SMNafc53oSMX9my4leSNA9jk4slSNNb0ed78SNU8oh7pySOFa8mfp2SOW9l65efSPB8cy8vmSPIa0o6ywSPN840p4tSPS9kf6afSPUaayf5aSRQ9237ipSSA5y5axkSSF97i6ahSTI8fw8fwSTL9xn6wzSTNay4dwoSTRap9elmSTS9wz4evSTT8cy8vjSTX8b68w0SUB6dimlbSUNaau52iSUV5jwro0SUXa7s6gaSVD7yk965SVGbhkeboSVOb9igrvSVQ9tydfnSWFa5a865SWO9qg6ebSXM8c490pSYD4bppjySYRa9r80lSZGamrew4SZX8owmo4TAB7sz971TAO9r0n5lTBU5b00dhTBXaa55joTCB90b7x1TCL9ia74nTCS9ic5m1TDOaj44evTER9xobsrTFN954cmmTFS93wclzTGDa7ofdhTGU81275qTHR9p5hujTIAa51fesTIJ9ge4v3TIVa7sfc0TIWalb4fiTKIb9e3lnTKUbm3fluTLH9ag7dpTLLbj1fszTLSab7dzsTLV9exgkxTMB8x97olTMPbolfpkTNG9p9dfkTNR5hshjwTOGbi11igTOLa5j7f7TOP9yj6ieTPA93q7irTPE8von8rTQO8i174iTRDbuaeqcTRI9rc7j3TRNafkeh9TSN9yomxzTSV5gjp7pTTDagj4g0TTNa1w847TUL9qk6hnTUN9sdeofTUP9l771fTUS9f85buTVB9t56s8TVCaea7aaTWFa8051zTXK9ix6mxTYR9fv6j0TYS9ph7epUINa0y6upUIO6xn7udULNamwm4lUNVa3h7vrUPP8ib1v2USA9ob7ntUVF80596pVCEagfeubVDA996gl2VELa2c5ftVIEannf61VIS9qw4odVJI9rx7k5VKOb8fgriVLC9zpduoVLD9bi7goVLI5kuqvkVNOb5rfu9VPS9ao77oVPZa5576bVRA8pz7lsVRB92u7omVSA8bz6q6VTE8bzlsxVTNa9264pVVI5l090mWAWayxfi9WDG9r26cdWJF9mi4rmWLG3r7rdlWMCa3m4srWRB9go7ftWRGbaw3obWRLac55k5WROavyf6wWUH9bhmp9WYSae55bcXIY9loma4XMN8u6n05XNA9qs6m1XPL81y74mYAKbjb342YEGb2354iYHMa9x7pzYHZaeo8zlYKMajd4l6YLWass4oeYOWafw81tYQBajz8dpYQMai38wcYQQas3493YQRau35taYTZab77rgYULagb876YUM9gp51nYVRaqn4duYWGasn6dwYXEayx5nmYXSb3o4f9YXXaq74g4YXYbmn3gtYYCaw053bYYTama9thYYZabc7qtYZFbri524ZAGah2f4nZIH8aw626ZLO8f65tkZNZ6gqgwyZQN3gyqwrZRHaluejrZTH9uvfi0ZZVa0y7kj'
+};
+// </map-data>
+
+// ============================================================
+// ROTATION VIEW — a read trip as day bars under a map. model() works out what to show (numbers and words), html() draws it.
+// It only draws what the reader and compare() give: a missing value is left out, never worked out or guessed.
+// ============================================================
+PB.rotationView = (function() {
+  var RC = PB.rotationCheck, hm = RC.hm, hhmm = RC.hhmm;
+  var COLORS = ['#FFFFFF', '#7CC0FF', '#F2B84B', '#63D2A8', '#F79BAE', '#CDB9FF', '#FF9D6B', '#B9DB6C'];      // on navy, day by day
+  var W = 390, H = 226, DAY = 1440;
+  var esc = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var n1 = function(v) { return +v.toFixed(1); };
+  var many = function(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
+  var and = function(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || ''; };
+
+  // ── Dates and times ────────────────────────────────────────
+  function monthOf(key) { return RC.dayName(key).split(' ')[2]; }
+  function dates(a, b) {                                             // "4–8 Jan", "30 Jan – 3 Feb", "30 Dec 2026 – 2 Jan 2027"
+    var one = function(k, year) { return +k.slice(8) + ' ' + monthOf(k) + (year ? ' ' + k.slice(0, 4) : ''); };
+    if (a === b) return one(a);
+    if (a.slice(0, 4) !== b.slice(0, 4)) return one(a, true) + ' – ' + one(b, true);
+    return a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + '–' + one(b) : one(a) + ' – ' + one(b);
+  }
+  // How many calendar days a moment lies after the duty's date, at that airport: 1 = "+1"
+  function dayShift(code, abs, key) {
+    var o = abs == null ? null : window.APTTZ.offsetAt(code, abs);
+    return o == null ? 0 : Math.floor((abs + o - RC.dayMins(key)) / DAY);
+  }
+  function clock(mins, shift) { return hhmm(mins) + (shift ? ' ' + (shift > 0 ? '+' : '−') + Math.abs(shift) : ''); }
+
+  // ── A day's bar: minutes from report ───────────────────────
+  function limitsOf(d) {
+    var l = d.limits || [];
+    if (!l.length || l[0].sched == null) return null;
+    if (l.some(function(x) { return x.sched !== l[0].sched || x.abs !== l[0].abs; })) {
+      return { differ: l.map(function(x) { return (x.seat ? 'seat ' + x.seat + ' ' : '') + hm(x.sched) + ', max ' + hm(x.abs); }).join('; ') };
+    }
+    if (l[0].sched > DAY) return null;                               // a misread: the reading above says so
+    return { sched: l[0].sched, abs: l[0].abs != null && l[0].abs >= l[0].sched && l[0].abs <= DAY ? l[0].abs : null };
+  }
+  // The latest block-in as a moment: report + scheduled max, on the clock of the airport where the duty ends (that is the last
+  // flown leg's when the FDP leaves out a deadhead after it; then the airport is named). Added up in UTC, so another zone or a clock
+  // change on the way is right. Without a zone or a report only the time left is known. null: no limits, or not the same per seat.
+  function limitOf(d) {
+    var lim = limitsOf(d), from = RC.reportAbs(d), z = d.legs[d.legs.length - 1], f = d.legs.filter(function(l) { return !l.dh; }).pop();
+    if (!lim || lim.differ || !z) return null;
+    var end = f && f !== z && from != null && d.fdp != null && f.arrAbs - from === d.fdp && z.arrAbs - from !== d.fdp ? f : z;
+    var at = function(m) {
+      var abs = from == null || m == null ? null : from + m, o = abs == null ? null : window.APTTZ.offsetAt(end.arr, abs);
+      return o == null ? null : clock(((abs + o) % DAY + DAY) % DAY, dayShift(end.arr, abs, d.date));
+    };
+    return { by: at(lim.sched), max: at(lim.abs), left: d.fdp == null ? null : lim.sched - d.fdp, maxLeft: d.fdp == null || lim.abs == null ? null : lim.abs - d.fdp, apt: end === z ? '' : end.arr };
+  }
+  function local(time) { return time.replace(/^\d\d:\d\d/, '$&L'); }          // "00:20 +1" → "00:20L +1"
+  // "block-in limit 18:35L, 0:25 past · absolute max 21:05L, 2:05 left"
+  function pastText(m, loc) {
+    var one = function(name, at, left) { return name + (at ? ' ' + loc(at) : '') + ', ' + hm(Math.abs(left)) + (left < 0 ? ' past' : ' left'); };
+    return [one('block-in limit' + (m.apt ? ' at ' + m.apt : ''), m.by, m.left)].concat(m.maxLeft != null ? one('absolute max', m.max, m.maxLeft) : []);
+  }
+  function barOf(d) {
+    var first = d.legs[0], from = RC.reportAbs(d);
+    if (!first || d.legs.some(function(l) { return l.depAbs == null || l.arrAbs == null; })) return null;
+    var zero = from != null ? from : first.depAbs, last = d.legs[d.legs.length - 1], lim = from != null ? limitsOf(d) : null;
+    var bar = { zero: zero, legs: d.legs.map(function(l) { return { from: l.depAbs - zero, to: l.arrAbs - zero, dh: l.dh }; }),
+      duty: from != null && d.fdp != null ? d.fdp : last.arrAbs - zero, sched: null, abs: null, stops: [] };
+    if (lim && !lim.differ) { bar.sched = lim.sched; bar.abs = lim.abs; }
+    bar.end = Math.max(bar.duty, last.arrAbs - zero, bar.sched || 0, bar.abs || 0);
+    var stop = function(code, at, time) { bar.stops.push({ code: code, at: at, time: time || '' }); };
+    stop(first.dep, first.depAbs - zero, clock(first.depT, dayShift(first.dep, first.depAbs, d.date)));
+    d.legs.forEach(function(l, i) {
+      var next = d.legs[i + 1];
+      if (!next) stop(l.arr, l.arrAbs - zero, clock(l.arrT, dayShift(l.arr, l.arrAbs, d.date)));
+      else if (next.dep === l.arr) stop(l.arr, (l.arrAbs + next.depAbs) / 2 - zero);
+      else { stop(l.arr, l.arrAbs - zero); stop(next.dep, next.depAbs - zero); }
+    });
+    return bar;
+  }
+  // Airport names under the bar, in percent, that don't run into each other on the narrowest phone (bar 300 px: 1 % = 3 px).
+  // First and last always stay; a name in the middle without room is left out (it is in the open day and in the words).
+  function placeStops(bar, scale) {
+    var x = function(s) { return Math.min(94.5, Math.max(5.5, s.at / scale * 100)); };
+    var s = bar.stops, first = s[0], last = s[s.length - 1];
+    first.x = x(first);
+    last.x = Math.max(x(last), first.x + 14);
+    if (last.x > 94.5) { last.x = 94.5; first.x = Math.min(first.x, 80.5); }
+    var prev = first.x;
+    bar.stops = s.filter(function(p) {
+      if (p === first || p === last) return true;
+      p.x = x(p);
+      if (p.x - prev < 9 || last.x - p.x < 9) return false;
+      prev = p.x;
+      return true;
+    });
+    bar.below = last.x > 64;                                         // no room for "block-in limit" on the same line
+  }
+
+  // ── The model ──────────────────────────────────────────────
+  // trip: RC.fromText() or fromPackage(). res: RC.compare(plan, trip) when the original is known. number: as typed by the pilot.
+  function model(o) {
+    var trip = o.trip, res = o.res || null, src = res ? res.days : trip.days.map(function(d, i) { return { n: i + 1, date: d.date, flown: d, plan: null, legs: null }; });
+    var days = src.map(function(r, i) { return dayOf(r, i, !!res); });
+    var flown = days.filter(function(d) { return d.day; }), scale = 1, rest = DAY;
+    days.forEach(function(d) { [d.bar, d.planned].forEach(function(b) { if (b) scale = Math.max(scale, b.end); }); if (d.night && d.night.rest != null) rest = Math.max(rest, d.night.rest); });
+    days.forEach(function(d) { var b = d.bar || d.planned; if (b) placeStops(b, scale); });
+    var legs = trip.days.reduce(function(n, d) { return n + d.legs.length; }, 0), a = trip.days[0], z = trip.days[trip.days.length - 1];
+    var v = { number: o.number || trip.number, dates: a && a.date ? dates(a.date, z.date) : '', sub: many(trip.days.length, 'day') + ' · ' + many(legs, 'leg'),
+      credit: trip.totals.TL, block: trip.totals.BL, away: trip.totals.TAFB != null ? trip.totals.TAFB : trip.totals.TAFBCR, parts: trip.credit || null,
+      complete: trip.complete, toCheck: days.filter(function(d) { return d.check; }).map(function(d) { return d.n; }),
+      days: days, scale: scale, restScale: rest, map: mapOf(flown), headline: res ? headline(days, res) : null };
+    days.forEach(function(d) { d.words = words(d); });
+    return v;
+  }
+
+  function dayOf(r, i, compared) {
+    var d = r.flown, p = r.plan, base = d || p, kinds = (r.legs || []).map(function(l) { return l.kind; });
+    var has = function(k) { return kinds.indexOf(k) >= 0; }, tag = null;
+    var air = (r.legs || []).some(function(l) { return l.kind === 'changed' && l.what.indexOf('airports') >= 0; });
+    if (compared) {
+      if (!p) tag = 'extra day';
+      else if (!d) tag = 'not flown';
+      else if (air || has('added') || has('removed') || r.layoverChanged) tag = 'rerouted';
+      else if (has('changed')) tag = 'changed';
+    }
+    var end = RC.endOf([base]), rep = RC.reportAbs(base), first = base.legs[0];
+    var o = { n: r.n, i: i, color: COLORS[i % COLORS.length], date: r.date, name: RC.dayName(r.date), day: d, plan: p, row: compared ? r : null, tag: tag,
+      check: !!(d && d.check) || has('check'), bar: d ? barOf(d) : null, planned: tag && p ? barOf(p) : null, limits: d ? limitsOf(d) : null, limit: d ? limitOf(d) : null,
+      report: base.report == null ? null : clock(base.report, first ? dayShift(first.dep, rep, base.date) : 0),
+      release: end ? clock(end.at, dayShift(end.apt, end.abs, base.date)) : null, night: null };
+    if (d && d.layover) o.night = { city: d.layover.city, rest: d.layover.rest, was: tag && r.restDiff && p.layover ? p.layover.rest : null };
+    // airports the original didn't have on that day
+    var old = p ? p.legs.reduce(function(l, x) { return l.concat(x.dep, x.arr); }, []) : [];
+    o.fresh = tag && p && d ? Array.from(new Set(d.legs.reduce(function(l, x) { return l.concat(x.dep, x.arr); }, []))).filter(function(c) { return old.indexOf(c) < 0; }) : [];
+    if (o.bar) o.bar.stops.forEach(function(s) { s.fresh = o.fresh.indexOf(s.code) >= 0; });
+    return o;
+  }
+
+  function headline(days, res) {
+    var pick = function(tags) { return days.filter(function(d) { return d.tag && tags.indexOf(d.tag) >= 0; }); };
+    var on = function(l) { return (l.length > 1 ? 'days ' : 'day ') + and(l.map(function(d) { return d.n; })); };
+    var re = pick(['rerouted']), ch = pick(['changed']), rest = pick(['extra day', 'not flown']), t = '';
+    if (re.length) {
+      var lay = re.filter(function(d) { return d.row.layoverChanged && d.day.layover && d.plan.layover; })[0];
+      t = 'Rerouted on ' + on(re) + (lay ? ': overnight in ' + lay.day.layover.city + ', not ' + lay.plan.layover.city : '');
+    } else if (ch.length) t = 'Changed on ' + on(ch);
+    else if (rest.length) t = rest.length === 1 ? 'Day ' + rest[0].n + (rest[0].tag === 'extra day' ? ' is extra' : ' wasn\'t flown') : 'Other days than planned';
+    return t ? { title: t, sub: res.headline, changed: true } : { title: res.headline, sub: '', changed: !res.same && !!(res.different.length || res.check.length) };
+  }
+
+  // What the bar shows, in words: the day's button for a screen reader.
+  function words(d) {
+    var base = d.day || d.plan, out = ['Day ' + d.n + ', ' + d.name + (d.tag ? ', ' + d.tag : '') + (d.check ? ', check the reading' : '')];
+    out.push((d.report ? 'Report ' + d.report : 'Report not known') + (d.release ? ', release ' + d.release : ''));
+    out.push(base.legs.map(function(l) {
+      return (l.dh ? 'deadhead ' : '') + l.dep + ' ' + clock(l.depT, dayShift(l.dep, l.depAbs, base.date)) + ' to ' + l.arr + ' ' + clock(l.arrT, dayShift(l.arr, l.arrAbs, base.date));
+    }).join(', '));
+    if (d.day && d.day.fdp != null) {
+      var m = d.limit, spoken = function(t) { return t.replace(/^\d\d:\d\d/, '$& local'); };
+      out.push('Duty ' + hm(d.day.fdp) + (m ? ' of ' + hm(d.limits.sched) + (d.limits.abs != null ? ', absolute max ' + hm(d.limits.abs) : '') +
+        ', ' + (m.left < 0 ? pastText(m, spoken).join(', ') : (m.by ? 'block in ' + (m.apt ? 'at ' + m.apt + ' ' : '') + 'by ' + spoken(m.by) + ', ' + hm(m.left) + ' left' : hm(m.left) + ' left to the block-in limit')) : ''));
+    }
+    if (d.fresh.length) out.push('New: ' + d.fresh.join(', '));
+    return out.join('. ') + '.';
+  }
+
+  // ── Map ────────────────────────────────────────────────────
+  var _data = null;
+  function mapData() {
+    if (_data) return _data;
+    var rings = function(text, step) {
+      return text.split(' ').map(function(s) {
+        var out = [], i = 0, x = 0, y = 0;
+        var next = function() { var r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        while (i < s.length) {
+          x += next(); y += next(); out.push([x * step, y * step]);
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        return { points: out, west: x0 * step, east: x1 * step, south: y0 * step, north: y1 * step };
+      });
+    };
+    var at = {}, a = PB.mapData.airports;
+    for (var i = 0; i < a.length; i += 9) at[a.substr(i, 3)] = [parseInt(a.substr(i + 6, 3), 36) / 100 - 180, parseInt(a.substr(i + 3, 3), 36) / 100 - 90];
+    return (_data = { states: rings(PB.mapData.states, 0.01), world: rings(PB.mapData.world, 0.1), at: at });
+  }
+
+  // days: those that were flown. → { lines, dots, nights, unknown: [code], shapes, route } or without a map when no two places are known
+  function mapOf(days) {
+    var at = mapData().at, legs = [], codes = [], unknown = [];
+    days.forEach(function(d) { d.day.legs.forEach(function(l) {
+      legs.push({ a: l.dep, b: l.arr, dh: l.dh, i: d.i, color: d.color });
+      [l.dep, l.arr].forEach(function(c) { var list = at[c] ? codes : unknown; if (list.indexOf(c) < 0) list.push(c); });
+    }); });
+    var m = { unknown: unknown, lines: [], dots: [], route: legs.map(function(l, i) { return (i && legs[i - 1].b === l.a ? '' : l.a + ' ') + l.b; }).join(' ') };
+    if (!codes.length) return m;
+    // the map starts after the widest empty stretch, so a trip over the Pacific is drawn over the Pacific
+    var lons = codes.map(function(c) { return at[c][0]; }).sort(function(a, b) { return a - b; }), gap = -1, west = lons[0];
+    lons.forEach(function(x, i) { var g = i + 1 < lons.length ? lons[i + 1] - x : lons[0] + 360 - x; if (g > gap) { gap = g; west = lons[(i + 1) % lons.length]; } });
+    var lon = function(c) { var x = at[c][0]; return x < west ? x + 360 : x; };
+    var lats = codes.map(function(c) { return at[c][1]; }), lo = Math.min.apply(null, lats), hi = Math.max.apply(null, lats), east = Math.max.apply(null, codes.map(lon));
+    var k = Math.cos((lo + hi) / 2 * Math.PI / 180), s = Math.min(26, (W - 84) / Math.max(0.1, (east - west) * k), (H - 72) / Math.max(0.1, hi - lo));
+    var cx = (west + east) / 2, cy = (lo + hi) / 2;
+    var X = function(x) { return W / 2 + (x - cx) * k * s; }, Y = function(y) { return H / 2 + 4 - (y - cy) * s; };
+
+    // outlines: only the ones near the picture; wide screens see a part left and right of it
+    var draw = function(rings) {
+      var out = '';
+      rings.forEach(function(r) { [-360, 0, 360].forEach(function(turn) {
+        if (X(r.east + turn) < -W || X(r.west + turn) > 2 * W || Y(r.south) < -10 || Y(r.north) > H + 10) return;
+        var p = r.points.map(function(q) { return Math.round(X(q[0] + turn)) + ' ' + Math.round(Y(q[1])); });
+        p = p.filter(function(q, i) { return !i || q !== p[i - 1]; });
+        if (p.length > 2) out += 'M' + p.join('L') + 'Z';
+      }); });
+      return out;
+    };
+    m.world = draw(mapData().world); m.states = draw(mapData().states); m.fine = s > 4;
+
+    var points = [], seen = {};
+    legs.forEach(function(l) {
+      if (!at[l.a] || !at[l.b] || l.a === l.b) return;
+      var key = l.a + l.b, times = seen[key] = (seen[key] || 0) + 1;
+      var ax = lon(l.a), bx = lon(l.b), turn = bx - ax > 180 ? -360 : bx - ax < -180 ? 360 : 0;       // the short way round
+      line(ax, bx + turn);
+      if (turn) line(ax - turn, bx);
+      function line(x, u) {
+        var p = [X(x), Y(at[l.a][1])], q = [X(u), Y(at[l.b][1])], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+        var bend = Math.min(26, 4 + len * 0.1) * (0.4 + times * 0.6);                    // there and back, or twice the same way: side by side
+        var c = [(p[0] + q[0]) / 2 - dy / len * bend, (p[1] + q[1]) / 2 + dx / len * bend];
+        for (var t = 0.1; t < 1; t += 0.1) points.push([(1 - t) * (1 - t) * p[0] + 2 * t * (1 - t) * c[0] + t * t * q[0], (1 - t) * (1 - t) * p[1] + 2 * t * (1 - t) * c[1] + t * t * q[1]]);
+        m.lines.push({ d: 'M' + n1(p[0]) + ' ' + n1(p[1]) + 'Q' + n1(c[0]) + ' ' + n1(c[1]) + ' ' + n1(q[0]) + ' ' + n1(q[1]), dh: l.dh, i: l.i, color: l.color });
+      }
+    });
+
+    codes.forEach(function(c) { m.dots.push({ code: c, x: X(lon(c)), y: Y(at[c][1]), nights: [] }); });
+    days.forEach(function(d, i) {                                    // a night stop is where the day ended
+      var z = d.day.legs[d.day.legs.length - 1], dot = z && m.dots.filter(function(p) { return p.code === z.arr; })[0];
+      if (dot && (d.day.layover || i < days.length - 1)) dot.nights.push({ n: d.n, color: d.color });
+    });
+    // names: the place around the dot that covers the least
+    var taken = m.dots.map(function(p) { var w = p.nights.length ? p.nights.length * 8.5 : 4; return [p.x - w, p.y - (p.nights.length ? 8 : 4), p.x + w, p.y + (p.nights.length ? 8 : 4)]; });
+    var over = function(a, b) { return Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])); };
+    m.dots.forEach(function(p) {
+      var w = p.nights.length ? p.nights.length * 8.5 + 4 : 7, h = p.nights.length ? 11 : 7, best = null;
+      [[0, -h - 7], [0, h + 7], [w + 15, 0], [-w - 15, 0], [w + 11, h + 3], [-w - 11, h + 3], [w + 11, -h - 3], [-w - 11, -h - 3]].forEach(function(o, i) {
+        var x = p.x + o[0], y = p.y + o[1], box = [x - 15, y - 7, x + 15, y + 7], cost = i * 0.5;
+        taken.forEach(function(t) { cost += over(box, t); });
+        points.forEach(function(q) { if (q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]) cost += 12; });
+        if (box[0] < 3 || box[2] > W - 3 || box[1] < 2 || box[3] > H - 2) cost += 1000;
+        if (!best || cost < best.cost) best = { cost: cost, x: x, y: y, box: box };
+      });
+      p.tx = best.x; p.ty = best.y; taken.push(best.box);
+    });
+    return m;
+  }
+
+  // ── Drawing ────────────────────────────────────────────────
+  function mapHtml(m) {
+    var out = '';
+    if (m.dots.length) {
+      out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Map of the route: ' + esc(m.route) + '">' +
+        '<path class="rv-world" d="' + m.world + '"/><path class="rv-states' + (m.fine ? '' : ' rv-states--far') + '" d="' + m.states + '"/>' +
+        m.lines.map(function(l) { return '<path class="rv-line" data-day="' + l.i + '" d="' + l.d + '" stroke="' + l.color + '"' + (l.dh ? ' stroke-dasharray="4 4"' : '') + '/>'; }).join('') +
+        m.dots.map(function(p) {
+          var x = n1(p.x), y = n1(p.y), w = 17;
+          return (p.nights.length ? p.nights.map(function(n, i) {
+            var nx = n1(p.x + (i - (p.nights.length - 1) / 2) * w);
+            return '<circle cx="' + nx + '" cy="' + y + '" r="8" fill="' + n.color + '"/><text class="rv-num" x="' + nx + '" y="' + n1(p.y + 4) + '">' + n.n + '</text>';
+          }).join('') : '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#fff"/>') +
+            '<text class="rv-apt" x="' + n1(p.tx) + '" y="' + n1(p.ty + 4.5) + '">' + esc(p.code) + '</text>';
+        }).join('') + '</svg>';
+    }
+    if (m.unknown.length) out += '<div class="rv-unknown">Not on the map: ' + esc(m.unknown.join(', ')) + '</div>';
+    return '<div class="rv-map">' + out + '</div>';
+  }
+
+  function pct(v, scale) { return n1(v / scale * 100) + '%'; }
+  function barHtml(d, scale) {
+    var b = d.bar || d.planned, m = d.bar && d.limit, past = !!m && m.left != null && m.left < 0;
+    if (!b) return '<div class="rv-nobar">No bar: ' + (d.day.legs.some(function(l) { return l.depT == null || l.arrT == null; }) ? 'a time wasn\'t read.' : 'the time zone of an airport isn\'t known.') + '</div>';
+    var legs = function(list, cls) { return list.map(function(l) { return '<i class="' + cls + (l.dh ? ' ' + cls + '--dh' : '') + '" style="left:' + pct(l.from, scale) + ';width:' + pct(Math.max(l.to - l.from, scale / 150), scale) + '"></i>'; }).join(''); };
+    var out = '';
+    if (d.planned) out += '<div class="rv-planned">' + legs(d.planned.legs, 'rv-ghost') + '</div>';
+    if (d.bar) {
+      out += '<div class="rv-bar">' + (b.sched != null ? '<i class="rv-room" style="width:' + pct(b.sched, scale) + '"></i>' : '') +
+        (b.abs != null ? '<i class="rv-ext" style="left:' + pct(b.sched, scale) + ';width:' + pct(b.abs - b.sched, scale) + '"></i>' : '') +
+        '<i class="rv-duty' + (past ? ' rv-duty--past' : '') + '" style="width:' + pct(b.duty, scale) + '"></i>' + legs(b.legs, 'rv-leg') +
+        (b.sched != null ? '<i class="rv-max" style="left:' + pct(b.sched, scale) + '"></i>' : '') +
+        (b.abs != null && b.duty > b.abs ? '<i class="rv-max" style="left:' + pct(b.abs, scale) + '"></i>' : '') + '</div>';
+    }
+    out += '<div class="rv-stops">' + b.stops.map(function(s) {
+      return '<span style="left:' + n1(s.x) + '%"><b' + (s.fresh ? ' class="rv-new"' : '') + '>' + esc(s.code) + '</b>' + (s.time ? '<br>' + s.time : '') + '</span>';
+    }).join('') + (m && m.by && !past && !b.below ? '<span class="rv-left"><b>' + local(m.by) + '</b><br>block-in limit</span>' : '') + '</div>';
+    if (past) out += '<div class="rv-leftline rv-past">' + pastText(m, local).map(function(t) { return '<span>' + t + '</span>'; }).join(' · ') + '</div>';
+    else if (m && m.by && b.below) out += '<div class="rv-leftline"><b>' + local(m.by) + '</b> block-in limit</div>';
+    else if (m && !m.by && m.left != null) out += '<div class="rv-leftline"><b>' + hm(m.left) + '</b> left to the block-in limit</div>';
+    return out;
+  }
+
+  var LEG_HEAD = '<tr><th scope="col">Flight</th><th scope="col">Local times</th><th scope="col">Block</th><th scope="col">Sit</th></tr>';
+  function legRow(l, day, sit, cls, lead, note) {
+    var t = function(code, at, abs) { return '<b>' + esc(code) + '</b> ' + clock(at, dayShift(code, abs, day)); };
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + (lead ? '<span class="rv-side">' + lead + '</span> ' : '') + (l.dh ? 'DH ' : '') + esc(l.flt) + '</td><td>' + t(l.dep, l.depT, l.depAbs) + ' <span class="rv-arrow">→</span> ' + t(l.arr, l.arrT, l.arrAbs) +
+      (note ? '<div class="rv-note">' + esc(note) + '</div>' : '') + '</td><td>' + hm(l.blk) + '</td><td>' + (sit == null ? '' : hm(sit)) + '</td></tr>';
+  }
+  function sitAfter(legs, i) {
+    var l = legs[i], next = legs[i + 1];
+    return next && next.dep === l.arr ? (l.arrAbs != null && next.depAbs != null ? next.depAbs - l.arrAbs : l.gap) : null;
+  }
+  function openHtml(d) {
+    var day = d.day, p = d.plan, r = d.row, rows, facts = [];
+    var sit = function(l) { return sitAfter(day.legs, day.legs.indexOf(l)); };
+    var sched = function(l) { return 'block planned ' + hm(l.p.blk) + (l.f.mu != null ? ', scheduled now ' + hm(l.f.sched) : ''); };
+    if (!r) rows = day.legs.map(function(l, i) { return legRow(l, day.date, sitAfter(day.legs, i)); });
+    var swapped = !!(r && r.legs.some(function(l) { return l.kind === 'removed'; }) && r.legs.some(function(l) { return l.kind === 'added'; }));     // one flown instead of the other
+    if (r) rows = r.legs.map(function(l) {
+      if (l.kind === 'same') return legRow(l.f, day.date, sit(l.f), '', '', l.p.blk !== l.f.blk ? sched(l) : '');
+      if (l.kind === 'moved') return legRow(l.f, day.date, sit(l.f), '', '', l.time.join(', ') + (l.p.blk !== l.f.blk ? ', ' + sched(l) : ''));
+      if (l.kind === 'removed') return legRow(l.p, p.date, null, 'rv-old', 'Planned', swapped ? '' : 'not flown');
+      if (l.kind === 'added') return legRow(l.f, day.date, sit(l.f), 'rv-now', swapped ? 'Flown' : p ? 'Added' : '', '');
+      return legRow(l.p, p.date, null, 'rv-old', 'Planned') + legRow(l.f, day.date, sit(l.f), 'rv-now', 'Flown', (l.kind === 'check' ? 'check with the screenshot: ' : '') + l.what.concat(l.time).join(', '));
+    });
+    var both = function(name, a, b, f) { if (a != null && b != null && a !== b) facts.push(name + ' planned ' + f(a) + ', flown <b>' + f(b) + '</b>'); };
+    if (day) {
+      facts.push((day.bl != null ? 'Block <b>' + hm(day.bl) + '</b>' : '') + (day.bl != null && day.fdp != null ? ' · ' : '') + (day.fdp != null ? 'FDP <b>' + hm(day.fdp) + '</b>' : '') +
+        (d.limits && !d.limits.differ && day.fdp != null ? ' of ' + hm(d.limits.sched) + (d.limits.abs != null ? ', max ' + hm(d.limits.abs) : '') : ''));
+      var m = d.limit;
+      if (m && m.left < 0) facts.push('<span class="rv-past">' + pastText(m, local).join(' · ').replace(/^b/, 'B') + '</span>');
+      else if (m && m.by) facts.push('Block in ' + (m.apt ? 'at ' + esc(m.apt) + ' ' : '') + 'by <b>' + local(m.by) + '</b>' + (m.max ? ' · max ' + local(m.max) : '') + (m.left != null ? ' · ' + hm(m.left) + ' left' : ''));
+      else if (m && m.left != null) facts.push('<b>' + hm(m.left) + '</b> left to the block-in limit');
+      if (d.limits && d.limits.differ) facts.push('The limits differ: ' + esc(d.limits.differ));
+    }
+    if (r && day && p) {
+      both('Report', p.report, day.report, function(t) { return hhmm(t) + 'L'; });
+      if (p.report == null || day.report == null) facts.push('Report ' + (p.report == null ? 'not in the original' : 'planned ' + hhmm(p.report) + 'L, flown not read'));
+      both('FDP', p.fdp, day.fdp, hm);
+      var lay = function(x) { return x.layover ? x.layover.city + ' ' + hm(x.layover.rest) : 'none'; };
+      both('Layover', lay(p), lay(day), esc);
+    }
+    if ((day || p).layover && (day || p).layover.hotel) facts.push('Hotel ' + esc((day || p).layover.hotel.replace(/\+?\(?\d[\d\-.() ]{5,}\d/g, '').trim()));
+    return '<table class="rv-legs"><thead>' + LEG_HEAD + '</thead><tbody>' + rows.join('') + '</tbody></table>' +
+      facts.filter(Boolean).map(function(f) { return '<div class="rv-fact">' + f + '</div>'; }).join('');
+  }
+
+  function dayHtml(d, v) {
+    var tags = (d.tag ? '<span class="rv-tag">' + d.tag + '</span>' : '') + (d.check ? '<span class="rv-tag rv-tag--check">check</span>' : '');
+    var times = (d.report ? 'report <b>' + local(d.report) + '</b>' : 'report not read') + (d.release ? ' · release <b>' + local(d.release) + '</b>' : '');
+    return '<details class="rv-day" data-day="' + d.i + '"><summary><span class="sr-only">' + esc(d.words) + '</span><div aria-hidden="true">' +
+      '<div class="rv-top' + (tags ? ' rv-top--two' : '') + '"><span class="rv-dot" style="background:' + d.color + '">' + d.n + '</span><span class="rv-date">' + esc(d.name) + '</span>' + tags +
+        '<span class="rv-times">' + times + '</span><svg class="rv-chev" width="14" height="14" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4"/></svg></div>' +
+      barHtml(d, v.scale) + '</div></summary><div class="rv-open">' + openHtml(d) + '</div></details>' +
+      (d.night ? nightHtml(d.night, v.restScale) : '');
+  }
+  function nightHtml(n, scale) {
+    return '<div class="rv-night"><span><b>' + esc(n.city) + '</b> night</span>' + (n.rest == null ? '<span class="rv-rest"></span><span>rest not read</span>' :
+      '<span class="rv-rest" aria-hidden="true"><i style="width:' + pct(n.rest, scale) + '"></i><u style="left:' + pct(600, scale) + '"></u></span><span><b>' + hm(n.rest) + '</b> rest' +
+      (n.was != null ? ' <span class="rv-was">was ' + hm(n.was) + '</span>' : '') + '</span>') + '</div>';
+  }
+
+  function creditHtml(v) {
+    var c = v.parts;
+    if (!c) return '';
+    var list = function(l) { return l.map(function(p, i) { return '<span>' + (c.exact && l === c.parts ? '<i class="rv-c' + Math.min(i, 6) + '"></i>' : '') + p.label + ' <b>' + hm(p.mins) + '</b></span>'; }).join(''); };
+    return '<div class="rv-card"><div class="rv-credit"><b>Credit ' + hm(c.tl) + '</b>' + (v.away != null ? '<span>Away ' + hm(v.away) + '</span>' : '') + '</div>' +
+      (c.exact ? '<div class="rv-parts" aria-hidden="true">' + c.parts.map(function(p, i) { return '<i class="rv-c' + Math.min(i, 6) + '" style="flex:' + p.mins + ' 0 0"></i>'; }).join('') + '</div>' : '') +
+      '<div class="rv-list">' + list(c.parts) + '</div>' + (c.exact ? '' : '<div class="rv-fact">The parts don\'t add up to the credit</div>') +
+      (c.others.length ? '<div class="rv-list rv-list--more">Also in the text: ' + list(c.others) + '</div>' : '') + '</div>';
+  }
+
+  function html(v) {
+    return '<section class="rv" aria-label="Trip ' + esc(v.number || '') + '"><div class="rv-head"><div><h3>' + esc(v.number || 'No number') + '</h3><div>' + esc([v.dates, v.sub].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="rv-sums">' + [['Credit', v.credit], ['Block', v.block]].map(function(x) { return x[1] == null ? '' : '<div><b>' + hm(x[1]) + '</b>' + x[0] + '</div>'; }).join('') + '</div></div>' +
+      (v.complete ? '' : '<div class="rv-warn" role="note"><b>Not read completely.</b> ' + (v.toCheck.length ? 'Marked “check”: day' + (v.toCheck.length > 1 ? 's ' : ' ') + and(v.toCheck) + '. ' : '') + 'The reasons are above.</div>') +
+      mapHtml(v.map) + '<div class="rv-days">' + v.days.map(function(d) { return dayHtml(d, v); }).join('') + creditHtml(v) + '</div></section>';
+  }
+
+  // Open days light up their legs on the map. open: { day: true } is kept by the page over a redraw.
+  function wire(el, open) {
+    var days = [].slice.call(el.querySelectorAll('.rv-day'));
+    var light = function() {
+      var any = days.some(function(d) { return d.open; });
+      el.querySelectorAll('.rv-line').forEach(function(l) {
+        var on = days.some(function(d) { return d.open && d.dataset.day === l.dataset.day; });
+        l.classList.toggle('rv-line--lit', on);
+        l.classList.toggle('rv-line--dim', any && !on);
+      });
+    };
+    days.forEach(function(d) {
+      d.open = !!open[d.dataset.day];
+      d.addEventListener('toggle', function() { open[d.dataset.day] = d.open; light(); });
+    });
+    light();
+  }
+
+  // The line at the top, from a comparison alone
+  return { model: model, html: html, wire: wire, headline: function(res) { return headline(res.days.map(function(r, i) { return dayOf(r, i, true); }), res); } };
 })();
 
 // ============================================================
@@ -12194,12 +12842,14 @@ PB.rotationCheck = (function() {
   // package, for the original.
   var RC = PB.rotationCheck;
   var S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
+  var _open = {};                                                  // the days open in the view, over a redraw
   var esc = function(s) { return PB.escapeHtml(String(s == null ? '' : s)); };
   var _job = 0;                                                    // a newer reading or search makes an older one's answer void
 
   function forget() {
     [S.flown, S.orig].forEach(function(x) { if (x && x.image) URL.revokeObjectURL(x.image); });
     S = { flown: null, orig: null, found: null, picked: null, wantOrig: false };
+    _open = {};
   }
 
   PB.modules.register({
@@ -12210,7 +12860,7 @@ PB.rotationCheck = (function() {
       root.innerHTML =
         '<div class="page-header">' +
           '<h2 class="page-title">Rotation check</h2>' +
-          '<p class="page-subtitle">Compare a trip as flown with the original in your bid package. Everything stays on this device.</p>' +
+          '<p class="page-subtitle">See a trip day by day, and compare it with the original in your bid package. Everything stays on this device.</p>' +
         '</div>' +
         '<div id="rot-body"></div>';
       draw(root);
@@ -12227,8 +12877,20 @@ PB.rotationCheck = (function() {
       '<div class="rot-hint">The rotation as it was before it changed, copied or as a screenshot.</div></div></div>' + inputCards('orig', 'The original');
     if (S.wantOrig && S.orig) html += sideCard('orig');
     if (S.picked) html += resultCards();
+    else if (S.flown && S.flown.r && S.flown.r.start) html += tripView(RC.fromText(S.flown.r), null, S.flown.number);
     body.innerHTML = html;
     wire(root, body);
+    var view = body.querySelector('.rv');
+    if (view) PB.rotationView.wire(view, _open);
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
+  }
+  // Below everything that was said about the reading: the view never stands in front of a warning.
+  function tripView(trip, res, number) {
+    try { return PB.rotationView.html(PB.rotationView.model({ trip: trip, res: res, number: number })); }
+    catch (e) {
+      PB.log.error('Rotation view failed', { error: String(e) });
+      return '<div class="rot-note rot-note--warn">The day view can\'t show this trip. The legs are in the list above.</div>';
+    }
   }
   function show(root, id) {
     var el = root.querySelector('#' + id);
@@ -12250,6 +12912,7 @@ PB.rotationCheck = (function() {
         '<button type="button" class="pb-drop-zone rot-drop" id="' + id + '-drop">Tap to choose a screenshot' +
           '<span class="rot-hint">Read on this device. Pasted text is more exact.</span></button>' +
         '<input type="file" id="' + id + '-file" accept="image/*" style="display:none;">' +
+        '<div data-ocr-line></div>' +
       '</div></div></div>' +
       '<div id="' + id + '-progress" class="card" style="display:none;"><div class="card__body u-mono rot-hint"></div></div>' +
       '<div id="' + id + '-error" class="rot-note rot-note--bad" role="alert" style="display:none;"></div>';
@@ -12270,7 +12933,7 @@ PB.rotationCheck = (function() {
     var bad = r.checks.filter(function(c) { return c.state === 'bad'; }), skip = r.checks.filter(function(c) { return c.state === 'skip'; });
     var status;
     if (r.complete) status = '<div class="rot-note rot-note--ok">Read completely: ' + legs + ' legs, and all ' + r.checks.length + ' sums fit.' +
-      (r.ocr && !r.checked ? ' Sums can\'t prove flight numbers, layover rest, credit and the extras (EDP, SIT …): look those over yourself.' : '') + '</div>';
+      (r.ocr && !r.checked ? ' Sums can\'t prove flight numbers, layover rest, duty limits, credit and the extras (EDP, SIT …): look those over yourself.' : '') + '</div>';
     else {
       var lines = r.notes.map(esc);
       if (!r.number) lines.push('The rotation number wasn\'t read' + (r.numberRead ? ' (it looks like "' + esc(r.numberRead) + '"; it always has 4 characters)' : '') + '. Type it below.');
@@ -12297,7 +12960,9 @@ PB.rotationCheck = (function() {
       '<div class="rot-fields">' +
         '<label>Rotation number<input class="input u-mono" id="' + id + '-number" maxlength="4" autocapitalize="characters" autocomplete="off" value="' + esc(x.number) + '"></label>' +
         '<label>Start date<input class="input" type="date" id="' + id + '-start" value="' + esc(x.start) + '"></label>' +
-      '</div>' + days +
+      '</div>' +
+      // folded away only when nothing is left to check by eye
+      '<details class="rot-details"' + (r.complete && (!r.ocr || r.checked) ? '' : ' open') + '><summary>All legs as they were read</summary>' + days + '</details>' +
       '<details class="rot-details"><summary>Totals and the ' + src + ' itself</summary>' + totals +
         (r.outside ? '<div class="rot-hint">' + r.outside + ' other lines of the page (hotel list, page end) were left out.</div>' : '') +
         (x.image ? '<img src="' + x.image + '" alt="The screenshot" class="rot-image">' : '') +
@@ -12346,38 +13011,27 @@ PB.rotationCheck = (function() {
     var plan = S.picked.plan, flown = S.picked.flown, res = S.picked.res, shot = flown.from === 'screenshot';
     var gone = shot ? 'not on the screenshot' : 'not in the text', none = plan.from === 'package' ? 'not in the package' : 'not in the original';
     var val = function(v, f, no) { return v == null ? '<span class="rot-none">' + no + '</span>' : f(v); };
-    var row = function(label, p, f, differs) {
-      return '<tr' + (differs ? ' class="rot-diff"' : '') + '><th scope="row">' + label + '</th><td>' + p + '</td><td>' + f + '</td></tr>';
+    // the change only where compare() gives one: flown block and TAFB move with every small delay
+    var row = function(label, p, f, diff) {
+      return '<tr' + (diff ? ' class="rot-diff"' : '') + '><th scope="row">' + label + '</th><td>' + p + '</td><td>' + f + '</td><td>' + (diff == null ? '' : diff ? (diff > 0 ? '+' : '−') + RC.hm(Math.abs(diff)) : 'same') + '</td></tr>';
     };
+    var line = PB.rotationView.headline(res);
+    // what changed, then everything that is unsure, then the view
     var head = '<div class="card" id="rot-result"><div class="card__body">' +
+      '<div class="rot-line' + (line.changed ? ' rot-line--changed' : '') + '"><b>' + esc(line.title) + '</b>' + (line.sub ? '<div>' + esc(line.sub) + '</div>' : '') + '</div>' +
       (res.revised ? '<div class="rot-note rot-note--info">Crew tracking revised this rotation, usually a reroute. Compare with the original.</div>' : '') +
-      '<div class="rot-headline">' + esc(res.headline) + '</div>' +
       '<div class="rot-hint">Rotation ' + esc(flown.number) + ' · ' + esc(RC.dayName(flown.start)) + ' · original: ' + esc(S.picked.name) + '</div>' +
       (S.picked.warn ? '<div class="rot-note rot-note--warn">' + esc(S.picked.warn) + '</div>' : '') +
       (res.readOk ? '' : '<div class="rot-note rot-note--warn">Not everything was read or checked. A difference here can be a reading error: look at the list above.</div>') +
+      (shot && flown.misread ? '<div class="rot-note rot-note--warn">Credit and the extras come from a screenshot and no sum checks them. If one differs, look at the screenshot first.</div>' : '') +
       (res.missing.length && res.same ? '<div class="rot-hint">Couldn\'t be compared: ' + esc(res.missing.join(', ')) + '</div>' : '') +
-      list('Different legs', res.different, function(l) {
+      list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
+      '</div></div>';
+
+    var all = list('Different legs', res.different, function(l) {
         return l.kind === 'added' ? 'Added: ' + RC.legText(l.f) : l.kind === 'removed' ? 'Removed: ' + RC.legText(l.p) : 'Changed (' + l.what.join(', ') + '): ' + RC.legText(l.p) + ' → ' + RC.legText(l.f);
       }) +
-      list('Check with the screenshot', res.check, function(l) { return l.what[0] + ' reads ' + (l.what[0] === 'airports' ? l.f.dep + '–' + l.f.arr + ', the original has ' + l.p.dep + '–' + l.p.arr : l.f.flt + ', the original has ' + l.p.flt); }) +
-      list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); }) +
-      '<div class="rot-hint">The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. Flown block + minutes under (M/U) is the scheduled block. A leg without M/U wasn\'t under schedule: its scheduled block isn\'t in the text.</div>' +
-      '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
-
-    var days = res.days.map(function(d) {
-      var tags = { same: 'same', check: 'check the screenshot', moved: 'time only', changed: 'changed', added: 'added', removed: 'removed' };
-      var legs = d.legs.map(function(l) {
-        var side = function(name, x) { return x ? '<div class="rot-side"><span class="rot-side__name">' + name + '</span><span class="u-mono">' + esc(RC.legText(x)) + '<br><span class="rot-hint">' + esc(RC.blockText(x)) + '</span></span></div>' : ''; };
-        return '<div class="rot-pair"><span class="rot-tag rot-tag--' + l.kind + '">' + tags[l.kind] + (l.kind === 'changed' || l.kind === 'check' ? ': ' + esc(l.what.join(', ')) : l.kind === 'moved' ? ': ' + esc(l.time.join(', ')) : '') + '</span>' + side('Planned', l.p) + side('Flown', l.f) + '</div>';
-      }).join('');
-      var facts = '';
-      var lay = function(x) { return x ? (x.layover ? esc(x.layover.city) + ' ' + RC.hm(x.layover.rest) : 'none') : '—'; };
-      if (d.plan && d.flown) facts += row('Report', val(d.report.p, RC.hhmm, none), val(d.report.f, RC.hhmm, gone), d.report.diff);
-      if ((d.plan && d.plan.layover) || (d.flown && d.flown.layover)) facts += row('Layover', lay(d.plan), lay(d.flown), d.layoverChanged);
-      return '<div class="card"><div class="card__header"><h3 class="card__title">Day ' + d.n + ' · ' + esc(RC.dayName(d.date)) + '</h3>' +
-        (!d.plan ? '<span class="rot-tag rot-tag--added">extra day</span>' : !d.flown ? '<span class="rot-tag rot-tag--removed">not in the flown trip</span>' : '') + '</div><div class="card__body">' +
-        legs + (facts ? table(facts) : '') + '</div></div>';
-    }).join('');
+      list('Only moved in time', res.moved, function(l) { return (l.f.dh ? 'DH ' : '') + l.f.flt + ' ' + l.f.dep + '–' + l.f.arr + ': ' + l.time.join(', '); });
 
     var end = function(e) { return e ? RC.hhmm(e.at) + ' ' + esc(e.apt) : '—'; };
     var totals = row('Release', end(res.release.p), end(res.release.f), res.release.diff), zero = [];
@@ -12385,12 +13039,14 @@ PB.rotationCheck = (function() {
       if (t.p === 0 && t.f === 0) { zero.push(t.label); return; }
       totals += row(esc(t.label), val(t.p, RC.hm, none), val(t.f, RC.hm, gone), t.diff);
     });
-    return head + days + '<div class="card"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
-      (shot && flown.misread ? '<div class="rot-note rot-note--warn">Credit and the extras come from a screenshot and no sum checks them. If one differs, look at the screenshot first.</div>' : '') +
+    return head + tripView(flown, res, flown.number) + '<div class="card rot-end"><div class="card__header"><h3 class="card__title">Whole trip</h3></div><div class="card__body">' + table(totals) +
+      (all ? '<details class="rot-details"><summary>All differences in one list</summary>' + all + '</details>' : '') +
       '<div class="rot-hint">' + (zero.length ? 'Zero on both sides: ' + esc(zero.join(', ')) + '. ' : '') +
-      'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side.</div></div></div>';
+      'Release is the last landing + 0:30, as everywhere in the app. Block: scheduled on the planned side, actual on the flown side. ' +
+      'The flown side shows actual out and in times for legs already flown, so a few minutes\' difference is normal. Flown block + minutes under (M/U) is the scheduled block. A leg without M/U wasn\'t under schedule: its scheduled block isn\'t in the text.</div>' +
+      '<div class="rot-buttons"><button class="btn btn--primary" id="rot-copy">Copy result</button></div></div></div>';
 
-    function table(rows) { return '<table class="rot-table"><thead><tr><td></td><th scope="col">Planned</th><th scope="col">Flown</th></tr></thead><tbody>' + rows + '</tbody></table>'; }
+    function table(rows) { return '<table class="rot-table"><thead><tr><td></td><th scope="col">Planned</th><th scope="col">Flown</th><th scope="col">Change</th></tr></thead><tbody>' + rows + '</tbody></table>'; }
     function list(title, items, text) {
       return items.length ? '<div class="rot-list"><b>' + title + '</b><ul>' + items.map(function(x) { return '<li>Day ' + x.day + ': ' + esc(text(x.leg)) + '</li>'; }).join('') + '</ul></div>' : '';
     }
@@ -16544,6 +17200,7 @@ PB.rotationCheck = (function() {
             '<button class="btn btn--sm btn--primary" id="rc-top-import-btn"><span data-icon="upload"></span> Import Screenshot</button>',
           '</div>',
         '</div>',
+        '<div data-ocr-line></div>',
 
         // Evaluation Panel
         renderEvaluationPanel(evalResult),
@@ -16569,6 +17226,7 @@ PB.rotationCheck = (function() {
                 '<input type="file" id="rc-file-input" accept="image/*" style="display:none;">',
                 '<button class="btn btn--sm btn--secondary" onclick="document.getElementById(\'rc-file-input\').click()">Browse Images</button>',
               '</div>',
+              '<div data-ocr-line></div>',
               '<div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
                 '<label style="font-size:12px;font-weight:600;color:var(--text-secondary);">Target Month:</label>',
                 '<select id="rc-target-month-select" class="select" style="font-size:12px;padding:4px 8px;">',
@@ -16621,6 +17279,7 @@ PB.rotationCheck = (function() {
 
     PB.renderIcons(root);
     attachEvents(root);
+    if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
   }
 
   function attachEvents(root) {
@@ -16926,7 +17585,7 @@ PB.rotationCheck = (function() {
         <span style="color:var(--amber,#f59e0b);">⚡</span> Offline Readiness Check
       </div>
       <div class="modal-sub">
-        The following items are missing from local cache. Select which items you would like to download now for 100% offline operation:
+        These parts aren't on your phone yet. Until they are, they only work with a connection: screenshots can't be read when you're offline.
       </div>
     </div>
     <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;max-height:300px;overflow-y:auto;" id="pb-offline-modal-body">
@@ -16939,7 +17598,7 @@ PB.rotationCheck = (function() {
       <div id="pb-offline-progress-text" style="font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:6px;text-align:center;">Preparing download…</div>
     </div>
     <div style="padding:12px 20px 20px;display:flex;gap:10px;justify-content:flex-end;">
-      <button class="btn btn--ghost btn--sm" id="pb-offline-later-btn">Remind Me Later</button>
+      <button class="btn btn--ghost btn--sm" id="pb-offline-later-btn">Later</button>
       <button class="btn btn--primary btn--sm" id="pb-offline-download-btn" style="background:var(--amber,#f59e0b);color:#000;font-weight:bold;">Download Selected Now</button>
     </div>
   </div>
