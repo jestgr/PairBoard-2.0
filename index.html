@@ -12483,23 +12483,24 @@ function renderDayPairingsPanel(dk) {
     { anchor: 31, trigger: 'On or before the last day of the bid period', events: [ { text: 'Deadline for submitting bank transactions', key: false } ] }
   ];
 
+  // The real date of a row. The 1st to the 20th are the bidding FOR the loaded package: the calendar month before its bid
+  // month (JAN: December of the year before), whatever day its period starts on. 31 = the last day of the bid period.
+  // Without a bid month or a period (it has the year): null, no guess.
   function resolveAnchorDate(anchor) {
     var s = window._appStateRef || {};
-    if (anchor === null) return null;
-    var raw = s.bidPeriodStart;
-    if (!raw) return null;
-    var m = String(raw).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(raw);
-    if (isNaN(d)) return null;
-    if (anchor === 31) {
-      if (s.bidPeriodEnd) {
-        var em = String(s.bidPeriodEnd).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-        var e = em ? new Date(+em[1], +em[2] - 1, +em[3]) : new Date(s.bidPeriodEnd);
-        if (!isNaN(e)) return e;
-      }
-      return new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    }
-    return new Date(d.getFullYear(), d.getMonth(), anchor);
+    var month = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].indexOf(String(s.bidMonth || '').toUpperCase().slice(0, 3));
+    var day = function(raw) {
+      var m = String(raw || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(raw || NaN);
+      return isNaN(d) ? null : d;
+    };
+    var start = day(s.bidPeriodStart), end = day(s.bidPeriodEnd);
+    if (anchor === null || month < 0 || !start || !end) return null;
+    if (anchor === 31) return end;
+    // the year that puts the bid month nearest the middle of its period
+    var mid = (start.getTime() + end.getTime()) / 2, y = new Date(mid).getFullYear();
+    var off = function(yr) { return Math.abs(new Date(yr, month, 15) - mid); };
+    var year = [y - 1, y, y + 1].sort(function(p, q) { return off(p) - off(q); })[0];
+    return new Date(year, month - 1, anchor);
   }
 
   function statusForDate(date) {
