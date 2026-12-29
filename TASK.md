@@ -1,42 +1,4 @@
-# TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — CURRENT
-
-Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-view.md. From `main` b6c56c5 (v2.0.27).
-Drawings: /home/dev/apps/homelab-audit/ideas/rotation-look/ (look and behavior, not code). No push, no merge. Port 5103 is left alone.
-
-## Goal
-The trip that was read is shown as day bars under a map; a tap opens a day and lights up its legs. Nothing the page shows now gets lost,
-warnings come first. At every screenshot button the app says if screenshot reading is really on this phone.
-
-## Plan
-1. Reader keeps the scheduled and the absolute max of the duty line; tests first
-2. Map data: Natural Earth + OurAirports, simplified, checked against a second source, at most 150 KB
-3. View: pure model (numbers, words) + drawing; one trip and planned vs flown; odd cases
-4. Rotation page: warnings, view, table at the end, copy
-5. Screenshot reading: start question, line at the three buttons, real check, download with progress
-6. Browser 360 / 390 / 430, light and dark; DEC package; old state and kept package; version, CHANGELOG, DECISIONS
-
-## Done when
-- [x] Tests for A-D and F (first failing), all existing tests, npm run check
-- [x] The DEC package's departures read as before
-- [x] Browser: three widths, light and dark, day 5 of a long trip opened with the map in view
-- [x] An old saved state and a kept package survive the update
-- [x] CHANGELOG with rollback, DECISIONS, version and CACHE_VERSION
-
-## Progress
-- [x] `main` holds v2.0.27; brief, drawings, reader, page and offline code read
-- [x] Reader, map data, view, page, screenshot reading; 44 new tests (7 of the first 8 failed first), 257 pass, npm run check 38
-- [x] DEC package: 399 departures read completely, found, same legs, drawn (the earlier check counted 337; this one uses the parsed package file)
-- [x] Browser: 360 / 390 / 430 light and dark, day 5 with the map in view, keyboard, contrast, Pacific, 6 legs, 7 days
-- [x] Browser: v2.0.27 → v2.0.28 with a kept package and a saved duty: all stored data identical; failed and good download; offline OCR
-- [x] Section H (after Jeff's first test): block-in limit as a clock time, `L`, credit parts; 13 tests failed first, now 264 pass, npm run check 38
-- [x] DEC package again: 399 of 399 read, found, drawn; the limit of all 1198 duty days equals one worked out separately
-- [x] Browser: 360 / 390 / 430 light and dark, and 360 with 130 % text: nothing overlaps or runs off
-- [ ] Jeff tests, merges, pushes
-
-## Open questions
-None that block.
-
-# TASK: Rotation check, as planned vs as flown, part 1 (task/brief-pairboard-rotation-check) — done, live in v2.0.27
+# TASK: Rotation check, as planned vs as flown, part 1 (task/brief-pairboard-rotation-check) — CURRENT
 
 Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-check.md. From `main` 05996d1.
 No push, no merge until Jeff has tested. Jeff is flying: careful option, write it down, go on.

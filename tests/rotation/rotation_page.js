@@ -87,9 +87,7 @@ function load(opts = {}) {
     'computeOccurrences', 'packageMeta', 'parsePairings'].map(grab).join('\n') +
     '\nPB.pairings = { localDKey, packageDate, computeOccurrences, packageMeta };', c);
   vm.runInContext(block('PB.keptPackages = (function') + '\n' + block('PB.rotationCheck = (function'), c, { filename: 'index.html#rotation' });
-  vm.runInContext(html.slice(html.indexOf('PB.mapData = {'), html.indexOf('// </map-data>')) + '\n' + block('PB.rotationView = (function'), c, { filename: 'index.html#view' });
   c.RC = c.PB.rotationCheck;
-  c.RV = c.PB.rotationView;
   c.read = (text, o) => c.RC.read(text, Object.assign({ today: new Date(2026, 11, 28) }, o));
   // one rotation, read without an error
   c.one = (text, o) => { const r = c.read(text, o); if (r.error || r.rotations.length !== 1) throw new Error(r.error || 'rotations: ' + r.rotations.length); return r.rotations[0]; };
