@@ -49,7 +49,7 @@
 - 2026-12-29 — Trip strip on the card: the trip drawn to time, start dates, layovers, short rests, holidays; tap for the words. Switch in Settings → Trip cards (task/brief-pairboard-web-extras) — roll back: in `index.html` set `cardStrip:       { default: true }` to `false`
 - 2026-12-29 — Ranking dots at the card's five numbers: green best, red worst among trips of the same length; tap a number for the counts. Switch in Settings (task/brief-pairboard-web-extras) — roll back: in `index.html` set `cardDots:        { default: true }` to `false`
 - 2026-12-29 — Find similar trips and Compare two trips (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/4-similar-compare
-- 2026-12-29 — FAR 117: "What it read" after a screenshot or paste; correct the text and read it again (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/5-what-it-read
+- 2026-12-29 — FAR 117: "What it read" after a screenshot or paste; correct the text and read it again (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/5b-what-it-read
 - 2026-12-29 — Notes on trips, on this device only, per bid package (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/6-notes
 - 2026-12-29 — Short-rest limit in Settings (8:00–24:00, default 12:00); sorts Credit/day, Shortest TAFB, Earliest check-in; the sort button fits on a phone (task/brief-pairboard-web-extras) — roll back: git cherry-pick takeback/7-short-rest-sorts
 - 2026-12-29 — The bid package PDF stays on the device (`pairboard_pdf`): opens after a reload and offline, text can be found in it, delete it in Settings; only the pages near the screen are drawn (task/brief-pairboard-web-extras) — roll back: git revert 239412e
