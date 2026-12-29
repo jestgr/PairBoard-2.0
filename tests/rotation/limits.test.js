@@ -66,17 +66,20 @@ TAFB   5.40EX`;
   assert.deepStrictEqual(plain(a.checks.filter((x) => x.state === 'bad').map((x) => x.text)), []);
 });
 
-test('the parts of the credit: only when they add up to TL exactly', () => {
-  const fits = FLOWN.replace(/10\.30TL/g, '10.22TL');
-  const p = plain(c.RC.creditParts(c.one(fits)));
+test('the parts of the credit: the flying plus the line above REGULAR, only when they add up to TL exactly', () => {
+  const p = plain(c.RC.creditParts(c.one(FLOWN)));
   assert.strictEqual(p.exact, true);
-  assert.deepStrictEqual(p.parts.map((x) => [x.key, x.mins]), [['TBL', 438], ['MU', 46], ['TDHD', 114], ['ADG', 24]]);
+  assert.deepStrictEqual(p.parts.map((x) => [x.key, x.mins]), [['TBL', 438], ['MU', 46], ['TDHD', 114], ['ADG', 32]]);
   assert.strictEqual(p.parts.reduce((n, x) => n + x.mins, 0), p.tl);
   assert.deepStrictEqual(p.others.map((x) => [x.key, x.mins]), [['SIT', 20], ['EDP', 93]], 'in the text, not in TL');
-  const extras = plain(c.RC.creditParts(c.one(FLOWN.replace(/10\.30TL/g, '12.15TL'))));
-  assert.deepStrictEqual([extras.exact, extras.parts.length, extras.others.length], [true, 6, 0], 'TL with SIT and EDP in it');
-  assert.strictEqual(c.RC.creditParts(c.one(FLOWN)).exact, false, 'one minute more or less is no fit');
-  assert.strictEqual(c.RC.creditParts(c.one(fits.replace(/7\.18TBL/g, ''))).exact, false);
+  // the totals under REGULAR have the same codes, but are other ways to work out the pay
+  const totals = FLOWN.replace(/0\.00TDC  0\.00DPM  0\.00DPA  0\.00TRP  0\.32ADG/g, '10.00TDC  9.12DPM  0.00DPA  10.13TRP 10.30ADG');
+  assert.notStrictEqual(totals, FLOWN);
+  assert.deepStrictEqual(plain(c.RC.creditParts(c.one(totals))), p);
+  assert.strictEqual(c.RC.creditParts(c.one(FLOWN.replace(/10\.30TL/g, '10.31TL'))).exact, false, 'one minute more is no fit');
+  assert.strictEqual(c.RC.creditParts(c.one(FLOWN.replace(/10\.30TL/g, '12.23TL'))).exact, false, 'SIT and EDP are no parts of the credit');
+  assert.strictEqual(c.RC.creditParts(c.one(FLOWN.replace(/7\.18TBL/g, ''))).exact, false);
+  assert.strictEqual(c.RC.creditParts(c.one(FLOWN.replace(/.*MCD.*\n/, ''))).exact, false, 'without the line above');
 });
 
 test('one form for both sides carries duty, limits and what to check', () => {

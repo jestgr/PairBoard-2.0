@@ -1,7 +1,8 @@
 'use strict';
 
 // Made-up trips in the crew site's layout, from a short description. Arrival times, FDP and rest follow from it.
-// make(c, { number, start: '2027-01-04', days: [{ report: '1015', fdp?, limits: '13.30/16.00' | null, legs: ['1182 JFK 1115 ATL 2.35', 'D640 BNA …'] }], tl, extra })
+// make(c, { number, start: '2027-01-04', days: [{ report: '1015', fdp?, limits: '13.30/16.00' | null, legs: ['1182 JFK 1115 ATL 2.35', 'D640 BNA …'] }],
+// tl, mcd, trp, dpa, adg (minutes), extra }). A leg can end with its minutes under: '1182 JFK 1115 ATL 2.35 0.10'.
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const two = (n) => String(n).padStart(2, '0');
@@ -18,12 +19,12 @@ function make(c, t) {
     const date = when, k = key(date);
     let prev = null;
     const legs = d.legs.map((s) => {
-      const [flt, dep, at, arr, blk] = s.split(' ');
+      const [flt, dep, at, arr, blk, mu] = s.split(' ');
       let abs = date + mins(at) - Z.get(dep, k, mins(at));
       if (prev != null && abs < prev) abs += 1440;
       const end = abs + mins(blk);
       prev = end;
-      return { flt, dep, arr, depT: mins(at), blk: mins(blk), abs, end, arrT: wrap(end + Z.offsetAt(arr, end)) };
+      return { flt, dep, arr, depT: mins(at), blk: mins(blk), mu: mu ? mins(mu) : 0, abs, end, arrT: wrap(end + Z.offsetAt(arr, end)) };
     });
     const first = legs[0], last = legs[legs.length - 1], report = first.abs - wrap(first.depT - mins(d.report));
     days.push({ d, date, legs, report, last });
@@ -34,21 +35,29 @@ function make(c, t) {
   out.push('   NYC   PILOT 73N         *** ROTATION OPER',
     `${t.number || '4821'}     POS-A        EFFECTIVE ${MONTHS[+t.start.slice(5, 7) - 1]}${t.start.slice(8)}          CHECK IN AT ${dur(mins(days[0].d.report))}`,
     'DAY  FLT  T DEPARTS  ARRIVES C BLK  M/U  TURN M EQP');
-  let block = 0, dead = 0;
+  let block = 0, dead = 0, under = 0, deadUnder = 0;
   days.forEach((x, i) => {
     if (i) out.push(`    ACTUAL REPORT TIME ${x.d.report}/${two(dd(x.date))}`);
     x.legs.forEach((l, j) => {
       const next = x.legs[j + 1], dh = /^D\d/.test(l.flt);
-      if (dh) dead += l.blk; else block += l.blk;
-      out.push(`  ${j ? '  ' : dd(x.date)}  ${l.flt} ${l.dep} ${clock(l.depT)} ${l.arr}.${clock(l.arrT)}   ${dur(l.blk)} 0.00  ${next ? dur(next.abs - l.end) : ''}`);
+      if (dh) { dead += l.blk; deadUnder += l.mu; } else { block += l.blk; under += l.mu; }
+      out.push(`  ${j ? '  ' : dd(x.date)}  ${l.flt} ${l.dep} ${clock(l.depT)} ${l.arr}.${clock(l.arrT)}   ${dur(l.blk)} ${dur(l.mu)}  ${next ? dur(next.abs - l.end) : ''}`);
     });
     out.push(`                                ${dur(x.legs.reduce((n, l) => n + (/^D\d/.test(l.flt) ? 0 : l.blk), 0))}BL`);
     if (x.d.limits) out.push(`                PWA  FDP/SKD MAX/ACT MAX  ${x.d.fdp || dur(x.last.end - x.report)}/${x.d.limits}`);
     const n = days[i + 1];
     if (n) out.push(`${x.d.city || x.last.arr}  ${dur(n.report - x.last.end - 30)}/HOTEL NAME`);
   });
-  const adg = t.adg || 0, away = days[days.length - 1].last.end - days[0].report;
-  out.push(`REGULAR- ${dur(t.tl != null ? t.tl : block + dead + adg)}TL ${dur(block)}TBL 0.00TBMU ${dur(dead)}TDHD 0.00TDMU`, `    0.00TDC 0.00DPM 0.00DPA 0.00TRP ${dur(adg)}ADG`, `TAFB ${dur(away + 30)}EX`);
+  // As the crew site does: the line above REGULAR has the parts of the credit that aren't flying. The line under it has the
+  // totals of other ways to work out the pay, under the same codes: they are no parts (ADG there is often the whole credit).
+  const n = (k) => t[k] || 0, away = days[days.length - 1].last.end - days[0].report;
+  const tl = t.tl != null ? t.tl : block + under + dead + deadUnder + n('mcd') + n('trp') + n('dpa') + n('adg');
+  out.push(`          ${dur(n('mcd'))}MCD  ${dur(n('trp'))}TRP  ${dur(n('dpa'))}DPA  ${dur(n('adg'))}ADG`);
+  for (const kind of ['REGULAR', 'RESERVE']) {
+    out.push(`${kind}- ${dur(tl)}TL  ${dur(block)}TBL  ${dur(under)}TBMU  ${dur(dead)}TDHD  ${dur(deadUnder)}TDMU`,
+      `          ${dur(days.length * 300)}TDC  ${dur(block + dead)}DPM  0.00DPA  ${dur(tl - 7)}TRP ${dur(tl)}ADG`);
+  }
+  out.push(`TAFB  ${dur(away + 45)}CR / TAFB  ${dur(away + 30)}EX`);
   if (t.extra) out.push(t.extra);
   return out.join('\n');
 }

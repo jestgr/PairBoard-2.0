@@ -22,14 +22,15 @@ test('the drawings\' trip: head, days, bars to scale', () => {
   assert.deepStrictEqual(plain([v.number, v.dates, v.sub, v.complete, v.scale]), ['4821', '4–8 Jan', '5 days · 11 legs', true, 960]);
   assert.deepStrictEqual(plain(v.days.map((d) => [d.report, d.release])), [['10:15', '16:10'], ['07:00', '16:30'], ['10:00', '16:15'], ['14:00', '23:20'], ['15:00', '17:35']]);
   const b = v.days[1].bar;
-  assert.deepStrictEqual(plain([b.duty, b.sched, b.abs, b.left]), [540, 750, 900, 210]);
+  assert.deepStrictEqual(plain([b.duty, b.sched, b.abs, v.days[1].limit.left]), [540, 750, 900, 210]);
   assert.deepStrictEqual(plain(b.legs.map((l) => [l.from, l.to])), [[45, 135], [200, 270], [320, 395], [470, 540]]);
   assert.deepStrictEqual(plain(b.stops.map((s) => [s.code, s.time])).filter((s) => s[1]), [['MSY', '07:45'], ['BNA', '16:00']], 'first out, last in');
   assert.deepStrictEqual(plain(v.days[1].night), { city: 'BNA', rest: 1050, was: null });
   assert.strictEqual(v.days[4].night, null);
   const h = c.RV.html(v);
   clean(h); apart(v);
-  assert.match(text(day(h, 1)), /3:30 to limit/);
+  assert.match(text(day(h, 1)), /19:30L block-in limit/);
+  assert.match(text(day(h, 1)), /Block in by 19:30L · max 22:00L · 3:30 left/);
   assert.match(text(day(h, 1)), /FDP 9:00 of 12:30, max 15:00/);
   assert.match(text(day(h, 1)), /Hotel HOTEL NAME/);
   assert.match(h, /rv-leg rv-leg--dh/);
@@ -39,24 +40,97 @@ test('the drawings\' trip: head, days, bars to scale', () => {
 
 test('the words of a day say what the bar shows', () => {
   const w = view(LONG).days[2].words;
-  assert.strictEqual(w, 'Day 3, Wed 6 Jan. Report 10:00, release 16:15. deadhead BNA 10:45 to ATL 12:55, ATL 14:20 to DEN 15:45. Duty 6:45 of 13:30, absolute max 16:00, 6:45 to the scheduled max.');
+  assert.strictEqual(w, 'Day 3, Wed 6 Jan. Report 10:00, release 16:15. deadhead BNA 10:45 to ATL 12:55, ATL 14:20 to DEN 15:45. Duty 6:45 of 13:30, absolute max 16:00, block in by 22:30 local, 6:45 left.');
 });
 
-test('the credit bar: only when the parts add up to the minute', () => {
-  const parts = (t) => { const h = c.RV.html(view(t)); return [/class="rv-parts"/.test(h), text(h.slice(h.lastIndexOf('rv-card')))]; };
-  const [bar, words] = parts(LONG);
+const credit = (t) => { const h = c.RV.html(view(t)); return [/class="rv-parts"/.test(h), text(h.slice(h.lastIndexOf('rv-card') - 12))]; };
+test('the credit bar: the parts are the flying plus the line above REGULAR', () => {
+  // 11:40 block + 0:21 under + 2:05 deadhead + 0:09 under + 1:10 TRP + 0:35 ADG = 16:00
+  let [bar, words] = credit({ start: '2027-01-04', trp: 70, adg: 35, days: [
+    { report: '0700', limits: '13.00/15.00', legs: ['1 JFK 0800 LAX 5.50 0.12'] },
+    { report: '0700', limits: '13.00/15.00', legs: ['2 LAX 0800 ATL 4.00 0.09', '3 ATL 1630 JFK 1.50'] },
+    { report: '0900', limits: null, legs: ['D4 JFK 1000 ATL 2.05 0.09'] }] });
   assert.strictEqual(bar, true);
-  assert.match(words, /Credit 26:15.*Block 18:45.*Deadhead 1:10.*ADG 6:20/);
-  const [no, still] = parts(Object.assign({}, LONG, { tl: 1576 }));
-  assert.strictEqual(no, false);
-  assert.match(still, /Credit 26:16.*Block 18:45.*ADG 6:20/, 'the plain figures stay');
+  assert.match(words, /Credit 16:00 .*Block 11:40 Minutes under 0:30 Deadhead 2:05 TRP 1:10 ADG 0:35 $/);
+  // only ADG, and no deadhead: 1:15 + 1:10 + 0:04 + 2:46 = 5:15
+  [bar, words] = credit({ start: '2027-01-04', adg: 166, days: [{ report: '0700', limits: '13.00/15.00', legs: ['1 JFK 0800 BOS 1.15 0.04', '2 BOS 1000 JFK 1.10'] }] });
+  assert.strictEqual(bar, true);
+  assert.match(words, /Credit 5:15 .*Block 2:25 Minutes under 0:04 ADG 2:46 $/);
+  assert.match(credit(LONG)[1], /Credit 26:15 .*Block 18:45 Deadhead 1:10 ADG 6:20 $/);
 });
 
-test('without limits in the text: no line, no "to limit"; without a report: said, and no limits', () => {
+test('the credit box: parts that don\'t add up: no bar, and it says so', () => {
+  const [bar, words] = credit(Object.assign({}, LONG, { tl: 1576 }));
+  assert.strictEqual(bar, false);
+  assert.match(words, /Credit 26:16.*Block 18:45.*ADG 6:20/, 'the plain figures stay');
+  assert.match(words, /The parts don't add up to the credit/);
+  assert.ok(!/don't add up/.test(credit(LONG)[1]));
+});
+
+// ── The limit as a clock time: report + scheduled maximum, at the airport where the duty ends ──
+const limit = (t) => { const v = view(t), h = c.RV.html(v); clean(h); const d = day(h, 0); return { under: text(d.split('</summary>')[0].split('aria-hidden="true">')[1]), open: text(d.split('</summary>')[1]), words: v.days[0].words, d }; };
+const lim = (start, report, limits, legs, o) => limit({ start, days: [Object.assign({ report, limits, legs }, o)] });
+
+test('block-in limit: a day ending farther west and farther east', () => {
+  let l = lim('2027-02-10', '1015', '13.30/16.00', ['1 JFK 1115 LAX 6.00']);               // 23:45 in New York
+  assert.match(l.under, /20:45L block-in limit/);
+  assert.match(l.open, /FDP 7:00 of 13:30, max 16:00 Block in by 20:45L · max 23:15L · 6:30 left/);
+  assert.match(l.words, /block in by 20:45 local, 6:30 left/);
+  assert.match(l.under, /report 10:15L · release 14:45L/);
+  l = lim('2027-02-10', '0600', '12.00/14.00', ['1 LAX 0700 JFK 5.10']);                   // 18:00 in Los Angeles
+  assert.match(l.under, /21:00L block-in limit/);
+  assert.match(l.open, /Block in by 21:00L · max 23:00L · 5:50 left/);
+  assert.ok(!/to limit/.test(l.under + l.open + l.words));
+});
+
+test('block-in limit: past midnight has its own "+1"', () => {
+  let l = lim('2027-02-10', '1400', '11.30/14.00', ['1 DEN 1445 MSP 2.00', '2 MSP 1905 BOS 2.45']);      // in at 22:50, limit 01:30 in Denver
+  assert.match(l.under, /release 23:20L/);
+  assert.match(l.under, /03:30L \+1 block-in limit/);
+  assert.match(l.open, /Block in by 03:30L \+1 · max 06:00L \+1 · 4:40 left/);
+  l = lim('2027-02-10', '0950', '13.00/14.30', ['1 JFK 1100 ATL 2.30']);
+  assert.match(l.open, /Block in by 22:50L · max 00:20L \+1 · /);
+});
+
+test('block-in limit: the night the clocks change, and when only the limit lies behind it', () => {
+  assert.match(lim('2027-03-13', '2230', '9.00/11.00', ['1 JFK 2330 MIA 3.10']).open, /Block in by 08:30L \+1 · max 10:30L \+1 · 4:50 left/);
+  assert.match(lim('2027-03-13', '1800', '9.00/11.00', ['1 JFK 1900 MIA 3.10']).open, /Block in by 04:00L \+1 · max 06:00L \+1 · 4:50 left/);
+  assert.match(lim('2027-11-06', '2230', '9.00/11.00', ['1 JFK 2330 MIA 3.10']).open, /Block in by 06:30L \+1 · max 08:30L \+1 · 4:50 left/);
+});
+
+test('block-in limit: past the scheduled and past the absolute maximum', () => {
+  const legs = ['1 JFK 0700 LAX 6.00', '2 LAX 1100 SEA 2.50'];                             // FDP 10:50, in at 13:50 in Seattle
+  let l = lim('2027-02-10', '0600', '10.00/12.00', legs);
+  for (const x of [l.under, l.open]) assert.match(x, /[Bb]lock-in limit 13:00L, 0:50 past · absolute max 15:00L, 1:10 left/);
+  assert.match(l.words, /block-in limit 13:00 local, 0:50 past, absolute max 15:00 local, 1:10 left/);
+  assert.match(l.d, /rv-past/);
+  l = lim('2027-02-10', '0600', '8.00/10.00', legs);
+  for (const x of [l.under, l.open]) assert.match(x, /[Bb]lock-in limit 11:00L, 2:50 past · absolute max 13:00L, 0:50 past/);
+  l = lim('2027-02-10', '0600', '10.50/12.00', legs);                                      // to the minute: not past
+  assert.match(l.open, /Block in by 13:50L · max 15:00L · 0:00 left/);
+  assert.ok(!/rv-past/.test(l.d));
+});
+
+test('block-in limit: zone not known: only the time left', () => {
+  const t = make(c, { start: '2027-02-10', days: [{ report: '1015', limits: '13.30/16.00', legs: ['1 JFK 1115 ATL 2.35'] }] });
+  for (const s of [t.replace('ATL.', 'QQQ.'), t.replace(' JFK ', ' QQQ ')]) {
+    const l = limit(s);
+    assert.match(l.open, /9:55 left to the block-in limit/);
+    assert.ok(!/Block in by|\d L|limit \d/.test(l.open + l.under), l.open + l.under);
+  }
+});
+
+test('block-in limit: a deadhead after the duty: the airport where the duty ended, named', () => {
+  const legs = ['1 JFK 1115 ATL 2.35', 'D20 ATL 1505 DEN 3.25'];
+  assert.match(lim('2027-02-10', '1015', '13.30/16.00', legs, { fdp: '3.35' }).open, /Block in at ATL by 23:45L · max 02:15L \+1 · 9:55 left/);
+  assert.match(lim('2027-02-10', '1015', '13.30/16.00', legs).open, /Block in by 21:45L · max 00:15L \+1 · /);
+});
+
+test('without limits in the text: no line, no limit; without a report: said, and no limits', () => {
   const t = JSON.parse(JSON.stringify(LONG));
   t.days.forEach((d) => { d.limits = null; });
   let h = c.RV.html(view(t));
-  assert.ok(!/rv-max|rv-ext|to limit/.test(h)); clean(h);
+  assert.ok(!/rv-max|rv-ext|limit/.test(h)); clean(h);
   const r = read(make(c, LONG).replace(/ACTUAL REPORT TIME 0700\/05/, ''));
   h = c.RV.html(c.RV.model({ trip: c.RC.fromText(r) }));
   assert.match(text(day(h, 1)), /report not read/);
@@ -89,11 +163,11 @@ test('rerouted: the line at the top, tags, planned bars, new airports, both time
   assert.deepStrictEqual(plain(v.days[1].fresh), ['RDU']);
   assert.match(day(h, 1), /class="rv-new">RDU/);
   const closed = text(day(h, 1).split('</summary>')[0].split('aria-hidden="true">')[1]);
-  assert.match(closed, /report 07:00 · release 18:00/, 'a rerouted day shows both when closed');
+  assert.match(closed, /report 07:00L · release 18:00L/, 'a rerouted day shows both when closed');
   assert.match(text(h), /RDU night 15:15 rest was 17:30/);
   assert.match(text(day(h, 1)), /Planned 877 ATL 15:50 → BNA 16:00/);
   assert.match(text(day(h, 1)), /Flown 912 ATL 16:10 → RDU 17:30/);
-  assert.match(text(day(h, 2)), /Report planned 10:00, flown 09:15/);
+  assert.match(text(day(h, 2)), /Report planned 10:00L, flown 09:15L/);
 });
 
 test('only moved times: the day stays quiet, the open day says what moved', () => {
@@ -167,9 +241,9 @@ test('odd case: past the scheduled and past the absolute max, in words too', () 
   const t = (limits) => { const v = view(one(['1 JFK 0700 LAX 6.00', '2 LAX 1100 SEA 2.50'], { limits })); return [v, c.RV.html(v)]; };
   let [v, h] = t('10.00/12.00');
   assert.deepStrictEqual(plain([v.days[0].bar.duty]), [650]);
-  assert.match(text(h), /0:50 past scheduled max/); assert.match(v.days[0].words, /0:50 past scheduled max/);
+  assert.match(text(h), /block-in limit 13:00L, 0:50 past/); assert.match(v.days[0].words, /0:50 past/);
   [v, h] = t('8.00/10.00');
-  assert.match(text(h), /0:50 past absolute max/);
+  assert.match(text(h), /absolute max 13:00L, 0:50 past/);
   assert.ok(v.scale >= 650, 'the bar goes on'); clean(h);
 });
 
