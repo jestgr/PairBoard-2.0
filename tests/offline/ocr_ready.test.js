@@ -33,21 +33,21 @@ function load({ disk = {}, noCaches, full, net = 'up', flags = {} } = {}) {
   vm.createContext(c); vm.runInContext(code, c);
   return { c, line, root, disk, fetched, modal, ids, flags, A: c.PB.offlineAssets, say: () => line.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() };
 }
-const all = (n = 'pb-shell-v2.0.28') => ({ [n]: Object.fromEntries(FILES.map((f) => [url(f), 1])) });
+const all = (n = 'pb-shell-v2.0.29') => ({ [n]: Object.fromEntries(FILES.map((f) => [url(f), 1])) });
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 test('ready only when all four files are there', async () => {
   const p = load({ disk: all() });
   await p.A.showOcrLines(p.root);
   assert.strictEqual(p.say(), 'Screenshot reading: ready');
-  const half = all(); delete half['pb-shell-v2.0.28'][url('eng.traineddata.gz')];
+  const half = all(); delete half['pb-shell-v2.0.29'][url('eng.traineddata.gz')];
   const q = load({ disk: half });
   await q.A.showOcrLines(q.root);
   assert.match(q.say(), /not on this phone yet Get it now \(15 MB\)/);
 });
 
 test('a remembered flag doesn\'t count, nor does a copy from another address', async () => {
-  const p = load({ flags: { pb_offline_bundle_tesseract: 'true' }, disk: { 'pb-runtime-v2.0.28': { 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js': 1 } } });
+  const p = load({ flags: { pb_offline_bundle_tesseract: 'true' }, disk: { 'pb-runtime-v2.0.29': { 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js': 1 } } });
   await p.A.showOcrLines(p.root);
   assert.match(p.say(), /not on this phone yet/);
 });
@@ -62,7 +62,7 @@ test('after an app update that dropped the files, or when the phone cleared them
 });
 
 test('nothing is downloaded without a tap; the tap gets what is missing, into the cache the update keeps', async () => {
-  const some = all(); delete some['pb-shell-v2.0.28'][url('worker.min.js')];
+  const some = all(); delete some['pb-shell-v2.0.29'][url('worker.min.js')];
   const p = load({ disk: some });
   await p.A.showOcrLines(p.root); await settle();
   assert.deepStrictEqual(p.fetched, []);
@@ -71,7 +71,7 @@ test('nothing is downloaded without a tap; the tap gets what is missing, into th
   await settle();
   assert.deepStrictEqual(p.fetched, [url('worker.min.js')]);
   assert.strictEqual(p.say(), 'Screenshot reading: ready');
-  assert.deepStrictEqual(Object.keys(p.disk), ['pb-shell-v2.0.28']);
+  assert.deepStrictEqual(Object.keys(p.disk), ['pb-shell-v2.0.29']);
 });
 
 for (const [name, opts, words] of [['no connection', { net: 'down' }, /didn't arrive.*No connection/], ['the server says no', { net: '404' }, /didn't arrive.*404/], ['the phone is full', { full: true }, /didn't arrive.*isn't enough room/]]) {

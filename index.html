@@ -174,6 +174,8 @@
   --text-on-accent: #FFFFFF;
 
   --accent:         #0B2545;
+  --accent-fill:    #0B2545;            /* behind --text-on-accent */
+  --accent-fill-hover: #163461;
   --accent-hover:   #163461;
   --accent-active:  #081a32;
   --accent-subtle:  rgba(11, 37, 69, 0.08);
@@ -233,6 +235,8 @@
     --text-on-accent: #FFFFFF;
 
     --accent:         #4A7FB8;
+    --accent-fill:    #3F72A8;          /* white text on it 5.0:1, on --accent 4.2:1 */
+    --accent-fill-hover: #4377AE;
     --accent-hover:   #5E93CC;
     --accent-active:  #3A6FA8;
     --accent-subtle:  rgba(74, 127, 184, 0.16);
@@ -291,6 +295,8 @@
 
   /* Primary — deep navy with aviation heritage, not obviously Delta */
   --accent:         #0B2545;
+  --accent-fill:    #0B2545;            /* behind --text-on-accent */
+  --accent-fill-hover: #163461;
   --accent-hover:   #163461;
   --accent-active:  #081a32;
   --accent-subtle:  rgba(11, 37, 69, 0.08);
@@ -334,6 +340,8 @@
 
   /* Lighter navy in dark mode for contrast */
   --accent:         #4A7FB8;
+  --accent-fill:    #3F72A8;            /* white text on it 5.0:1, on --accent 4.2:1 */
+  --accent-fill-hover: #4377AE;
   --accent-hover:   #5E93CC;
   --accent-active:  #3A6FA8;
   --accent-subtle:  rgba(74, 127, 184, 0.16);
@@ -448,11 +456,11 @@
 
 /* Buttons — old class aliases */
 .btn-primary {
-  background:var(--accent); color:var(--text-on-accent);
+  background:var(--accent-fill); color:var(--text-on-accent);
   padding:7px 14px; border-radius:var(--r-md); font-size:13px; font-weight:500;
   border:none; cursor:pointer;
 }
-.btn-primary:hover { background:var(--accent-hover); }
+.btn-primary:hover { background:var(--accent-fill-hover); }
 .btn-ghost {
   background:transparent; color:var(--text-primary);
   padding:7px 14px; border-radius:var(--r-md); font-size:13px;
@@ -755,7 +763,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sidebar__logo {
   width: 28px;
   height: 28px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
   border-radius: var(--r-sm);
   display: grid;
@@ -1339,10 +1347,10 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .btn svg { width: 16px; height: 16px; stroke-width: 2; }
 
 .btn--primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
 }
-.btn--primary:hover { background: var(--accent-hover); }
+.btn--primary:hover { background: var(--accent-fill-hover); }
 .btn--primary:active { background: var(--accent-active); }
 
 .btn--secondary {
@@ -1846,7 +1854,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 }
 
 .f117-table tr.active-row td.active-cell {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-on-accent);
   font-weight: var(--weight-bold);
 }
@@ -2564,8 +2572,8 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 }
 .btn-ghost    { background:none; border:1px solid var(--border-default); color:var(--text-secondary); padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
 .btn-ghost:hover { background:var(--bg-hover); }
-.btn-primary  { background:var(--accent); color:var(--text-on-accent); border:none; padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-weight:var(--weight-semibold); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
-.btn-primary:hover { background:var(--accent-hover); }
+.btn-primary  { background:var(--accent-fill); color:var(--text-on-accent); border:none; padding:0 var(--s-4); height:34px; border-radius:var(--r-md); cursor:pointer; font-size:var(--text-sm); font-weight:var(--weight-semibold); font-family:var(--font-ui); transition:background var(--dur-fast) var(--ease-out); }
+.btn-primary:hover { background:var(--accent-fill-hover); }
 .btn-primary:disabled { opacity:0.4; pointer-events:none; }
 .filter-input { background:var(--bg-app); border:1px solid var(--border-default); border-radius:var(--r-sm); padding:6px 10px; font-size:var(--text-sm); color:var(--text-primary); width:100%; box-sizing:border-box; font-family:var(--font-ui); }
 .filter-input:focus { border-color:var(--amber); outline:none; }
@@ -2818,7 +2826,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
     <div class="sidebar__brand">
       <div class="sidebar__logo" aria-hidden="true">PB</div>
       <div>
-        <div class="sidebar__title">PairBoard <span style="font-size:10px;padding:1px 5px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;margin-left:4px;vertical-align:middle;">v2.1.0</span></div>
+        <div class="sidebar__title">PairBoard <span style="font-size:10px;padding:1px 5px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;margin-left:4px;vertical-align:middle;" data-app-version></span></div>
         <div class="sidebar__subtitle">Tools</div>
       </div>
     </div>
@@ -2849,13 +2857,13 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
           <span data-icon="menu"></span>
         </button>
         <h1 class="topbar__title" id="pb-topbar-title">PairBoard Tools</h1>
-        <span id="pb-topbar-version" style="font-size:10px;padding:2px 6px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;line-height:1.2;flex-shrink:0;">v2.1.0</span>
+        <span id="pb-topbar-version" style="font-size:10px;padding:2px 6px;background:var(--amber,#f59e0b);color:#000;border-radius:4px;font-weight:bold;line-height:1.2;flex-shrink:0;" data-app-version></span>
       </div>
       <div class="topbar__right">
         <button class="btn btn--sm btn--secondary" onclick="openImportModal()" title="Import pairing PDF" style="margin-right:4px;">
           <span data-icon="upload"></span><span class="topbar__btn-label">Import PDF</span>
         </button>
-        <button class="icon-btn" id="pb-topbar-update-btn" type="button" aria-label="Force app update" title="Force update app build v2.1.0" style="margin-right:4px;" onclick="PB.forceUpdate()">
+        <button class="icon-btn" id="pb-topbar-update-btn" type="button" aria-label="Force app update" title="Force app update" style="margin-right:4px;" onclick="PB.forceUpdate()">
           <span data-icon="refresh"></span>
         </button>
         <button class="icon-btn" id="pb-reset-btn" type="button" aria-label="Reset data" title="Reset data" style="margin-right:4px;" onclick="openResetModal()">
@@ -3156,8 +3164,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 28,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
-  build: '2026.12.28',
+  patch: 29,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.29',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
@@ -3194,6 +3202,9 @@ PB.forceUpdate = function() {
     window.location.reload(true);
   }
 };
+
+// The version badges in the sidebar and the top bar
+[].forEach.call(document.querySelectorAll('[data-app-version]'), function(el) { el.textContent = 'v' + PB.version.toString(); });
 
 /* ============================================================
    PB.offlineAssets — Startup audit, downloader & cache manager
@@ -15564,7 +15575,7 @@ PB.rotationView = (function() {
         '</div>' +
         '<div class="pb-port-modal__body" style="padding:14px 18px;max-height:60vh;overflow-y:auto;">' +
           '<div style="margin-bottom:12px;">' +
-            '<button class="btn btn--primary btn--sm" style="width:100%;justify-content:center;background:var(--accent);color:#fff;font-weight:700;padding:8px 12px;" onclick="window.pbGeneratePBSReport()">' +
+            '<button class="btn btn--primary btn--sm" style="width:100%;justify-content:center;background:var(--accent-fill);color:#fff;font-weight:700;padding:8px 12px;" onclick="window.pbGeneratePBSReport()">' +
               '📋 PBS Bid: The Lines To Enter' +
             '</button>' +
           '</div>' +
@@ -16391,7 +16402,7 @@ PB.rotationView = (function() {
           var isSel = window._poSelectedDates.has(d.dateKey);
           var rank = isSel ? Array.from(window._poSelectedDates).indexOf(d.dateKey) + 1 : 0;
           var activeStyle = isSel
-            ? 'background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700;box-shadow:0 2px 6px rgba(37,99,235,0.3);'
+            ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;box-shadow:0 2px 6px rgba(37,99,235,0.3);'
             : 'background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-subtle);';
 
           gridHtml +=
@@ -16422,7 +16433,7 @@ PB.rotationView = (function() {
           var isSel = window._poSelectedDows.has(d.val);
           var rank = isSel ? Array.from(window._poSelectedDows).indexOf(d.val) + 1 : 0;
           var style = isSel
-            ? 'background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700;'
+            ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;'
             : 'background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-subtle);';
           return '<button type="button" class="pb-chip" style="flex:1;padding:10px 0;justify-content:center;font-weight:700;font-size:13px;border-radius:6px;cursor:pointer;' + style + '" onclick="window.pbTogglePODow(' + d.val + ')">' + d.label + (rank ? ' <span style="font-size:10px;opacity:0.8;">#' + rank + '</span>' : '') + '</button>';
         }).join('');
