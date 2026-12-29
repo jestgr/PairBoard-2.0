@@ -641,8 +641,15 @@
   color:var(--text-primary); text-align:center;
 }
 .pb-pdf-scroll { flex:1; overflow:auto; padding:12px; background:var(--bg-app); }
+.pb-pdf-toolbar { flex-wrap:wrap; }
+#pdfv-find { display:flex; align-items:center; gap:8px; flex:1 1 260px; }
+#pdfv-find input { flex:1; min-width:0; height:44px; font-size:16px; }
+#pdfv-find .btn { height:44px; }
+#pdfv-found { font-size:12px; color:var(--text-secondary); white-space:nowrap; }
+.pdf-hit { position:absolute; background:#FFD60A; mix-blend-mode:multiply; border-radius:2px; }
+.pb-pdf-scroll { position:relative; }
 .pb-pdf-page-wrap {
-  margin-bottom:8px; display:flex; justify-content:center;
+  margin:0 auto 8px; position:relative;
   background:#fff; border-radius:var(--r-sm); box-shadow:var(--shadow-sm);
 }
 
@@ -5188,6 +5195,8 @@ PB.legacy.far117 = (function() {
           '<div class="card__header"><h3 class="card__title">Data</h3></div>',
           '<div class="card__body card__body--flush">',
             row('Storage used', '<span class="u-mono u-muted" id="pb-storage-usage">' + formatBytes(PB.storage.usage()) + '</span>'),
+            row('Bid package PDF', '<span class="u-mono u-muted" id="pb-pdf-size">…</span> <button type="button" class="btn btn--sm btn--danger" id="pb-pdf-delete" style="height:44px;margin-left:8px;" hidden>Delete</button>',
+              'Kept on this device so you can open it without importing again. Your trips stay when you delete it.'),
             rowButton('Clear all preferences', 'btn--danger', 'pb-clear-prefs'),
           '</div>',
         '</div>',
@@ -5306,6 +5315,23 @@ PB.legacy.far117 = (function() {
       root.querySelector('#pref-short-rest').addEventListener('change', function(e) { var t = e.target.value.split(':'); s.set('shortRest', t[0] * 60 + +t[1]); });
       wireToggle('pref-latt', function(v) { s.set('defaultLATT', v); });
       wireToggle('pref-verbose', function(v) { s.set('verboseLogging', v); PB.log.setVerbose(v); });
+
+      var pdfSize = root.querySelector('#pb-pdf-size'), pdfDelete = root.querySelector('#pb-pdf-delete');
+      var showPdf = function() {
+        return PB.pdfStore.info().then(function(r) {
+          pdfSize.textContent = !r.ok ? 'can\'t be read' : r.value ? formatBytes(r.value.size) : 'none';
+          pdfDelete.hidden = !(r.ok && r.value);
+        });
+      };
+      showPdf();
+      pdfDelete.addEventListener('click', function() {
+        if (!PB.ui.confirm('Delete the bid package PDF from this device? Your trips stay.')) return;
+        PB.pdfStore.clear().then(function(r) {
+          if (r.ok && window._appStateRef) window._appStateRef.pdfBytes = null;
+          toast(r.ok ? 'The PDF is deleted' : 'The PDF could not be deleted: ' + r.reason, r.ok ? 'success' : 'warn');
+          showPdf();
+        });
+      });
 
       root.querySelector('#pb-clear-prefs').addEventListener('click', function() {
         if (!PB.ui.confirm('Clear all preferences and reset to defaults? This does not delete any bid package data.')) return;
@@ -12527,6 +12553,53 @@ PB.keptPackages = (function() {
 })();
 
 // ============================================================
+// THE BID PACKAGE'S PDF — kept on the device, so it can still be opened after a reload. One file, in a database of its
+// own ('pairboard_pdf'): the app's data and the kept trips are not touched, and losing this one only costs the viewer.
+// Every answer is { ok: true, value } or { ok: false, reason }, at the latest after WAIT_MS: an import never waits on it.
+// ============================================================
+PB.pdfStore = (function() {
+  var WAIT_MS = 8000;
+  function run(mode, work) {                       // work(store) → a function that gives the value once it's all done
+    return new Promise(function(resolve) {
+      var done = function(r) { clearTimeout(timer); resolve(r); };
+      var fail = function(e) { done({ ok: false, reason: e && e.name === 'QuotaExceededError' ? 'the storage is full' : String((e && (e.message || e.name)) || 'not allowed') }); };
+      var timer = setTimeout(function() { fail(new Error('no answer')); }, WAIT_MS), req;
+      try { req = indexedDB.open('pairboard_pdf', 1); } catch (e) { fail(e); return; }
+      req.onupgradeneeded = function(e) { e.target.result.createObjectStore('file', { keyPath: 'key' }); };   // 'info' and 'bytes'
+      req.onerror = function(e) { fail(e.target.error); };
+      req.onsuccess = function(e) {
+        var db = e.target.result, value, tx;
+        try {
+          tx = db.transaction(['file'], mode);
+          tx.oncomplete = function() { db.close(); done({ ok: true, value: value() }); };
+          tx.onabort = tx.onerror = function() { db.close(); fail(tx.error); };
+          value = work(tx.objectStore('file'));
+        } catch (err) { fail(err); if (tx) tx.abort(); else db.close(); }      // nothing half written
+      };
+    });
+  }
+  function read(key) {
+    return run('readonly', function(store) { var q = store.get(key); return function() { return q.result || null; }; });
+  }
+  return {
+    keep: function(name, bytes) {                  // takes the place of the one before
+      return run('readwrite', function(store) {
+        store.put({ key: 'info', name: name, size: bytes.length });
+        store.put({ key: 'bytes', name: name, bytes: bytes });
+        return function() { return true; };
+      });
+    },
+    info: function() { return read('info'); },     // { name, size } or null
+    // The bytes of the loaded package's file; null when there is none, or it belongs to another package
+    load: function(name) {
+      return read('bytes').then(function(r) { return r.ok ? { ok: true, value: r.value && r.value.name === name ? r.value.bytes : null } : r; });
+    },
+    clear: function() { return run('readwrite', function(store) { store.clear(); return function() { return true; }; }); }
+  };
+})();
+
+
+// ============================================================
 // ROTATION CHECK — reads a rotation as the crew site shows it (pasted text or OCR), checks its own reading, finds the
 // original in the bid packages and compares the two. No screen code here (that is the Rotation module below).
 // Times and totals are whole minutes everywhere: the text's "15.45" is 15 h 45 min, never a decimal number.
@@ -15285,7 +15358,8 @@ PB.rotationView = (function() {
 // Uses pdf.js (already loaded by import module).
 // ============================================================
 (function() {
-  var pdfDoc = null, pageNum = 1, scale = 1.1, scrollContainer = null, wraps = [];
+  var pdfDoc = null, pageNum = 1, scale = 1.1, scrollContainer = null, wraps = [], near = null;
+  var texts = {}, hit = null;                      // page → its text pieces; what was found last: { q, page }
 
   PB.modules.register({
     id: 'pdf',
@@ -15319,12 +15393,15 @@ PB.rotationView = (function() {
             '<button class="btn btn--ghost btn--sm" id="pdfv-zoom-out">−</button>' +
             '<span id="pdfv-zoom" class="u-mono" style="font-size:12px;min-width:44px;text-align:center;">110%</span>' +
             '<button class="btn btn--ghost btn--sm" id="pdfv-zoom-in">+</button>' +
+            '<form id="pdfv-find"><input type="search" class="input" id="pdfv-text" placeholder="Find in the PDF" aria-label="Find in the PDF" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+              '<button type="submit" class="btn btn--secondary">Find</button><span id="pdfv-found" role="status"></span></form>' +
           '</div>' +
           '<div class="pb-pdf-scroll" id="pdfv-scroll"><div style="text-align:center;padding:40px;color:var(--text-muted);">Loading…</div></div>' +
         '</div>';
 
       scrollContainer = root.querySelector('#pdfv-scroll');
       openPDF(root, s);
+      root.querySelector('#pdfv-find').onsubmit = function(e) { e.preventDefault(); find(root.querySelector('#pdfv-text').value); };
 
       root.querySelector('#pdfv-prev').onclick = function() { goTo(pageNum - 1); };
       root.querySelector('#pdfv-next').onclick = function() { goTo(pageNum + 1); };
@@ -15334,7 +15411,8 @@ PB.rotationView = (function() {
     },
     destroy: function() {
       if (pdfDoc && pdfDoc.destroy) try { pdfDoc.destroy(); } catch(e) {}
-      pdfDoc = null; wraps = []; scrollContainer = null;
+      if (near) near.disconnect();
+      pdfDoc = null; wraps = []; scrollContainer = null; near = null; texts = {}; hit = null;
     }
   });
 
@@ -15348,53 +15426,137 @@ PB.rotationView = (function() {
   }
 
   function openPDF(root, s) {
+    var here = scrollContainer;
     waitForPdfjs().then(function() {
-      // s.pdfBytes is the Uint8Array from processPDF
-      if (!s.pdfBytes) throw new Error('No PDF bytes in state');
-      return pdfjsLib.getDocument({ data: s.pdfBytes.slice(0) }).promise;
+      // s.pdfBytes is the Uint8Array from processPDF; after a reload it comes from the device
+      return s.pdfBytes ? { ok: true, value: s.pdfBytes } : PB.pdfStore.load(s.pdfName);
+    }).then(function(r) {
+      if (here !== scrollContainer) return null;   // another page was opened meanwhile
+      if (!r.ok || !r.value) {
+        here.innerHTML = '<div class="pb-empty"><div class="pb-empty__title">The PDF isn\'t on this device</div>' +
+          '<div class="pb-empty__sub">Your trips are. Import the same PDF again to see it here.</div>' +
+          '<div style="margin-top:14px;"><button class="btn btn--primary" onclick="openImportModal()">Import PDF</button></div></div>';
+        return null;
+      }
+      return pdfjsLib.getDocument({ data: r.value.slice(0) }).promise;
     }).then(function(doc) {
+      if (!doc) return;
+      if (here !== scrollContainer) { doc.destroy(); return; }
       pdfDoc = doc;
       root.querySelector('#pdfv-total').textContent = '/ ' + doc.numPages;
       root.querySelector('#pdfv-page').max = doc.numPages;
       return buildScroll(doc);
     }).catch(function(e) {
-      scrollContainer.innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger);">Failed to open PDF: ' + PB.escapeHtml(e.message || String(e)) + '</div>';
+      here.innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger);">Failed to open PDF: ' + PB.escapeHtml(e.message || String(e)) + '</div>';
     });
   }
 
+  // All pages have their place; only the ones near the screen are drawn (a phone has no room for all of them)
   function buildScroll(doc) {
-    scrollContainer.innerHTML = '';
-    wraps = [];
-    var promises = [];
-    for (var i = 1; i <= doc.numPages; i++) {
-      var w = document.createElement('div');
-      w.className = 'pb-pdf-page-wrap';
-      w.setAttribute('data-page', i);
-      scrollContainer.appendChild(w);
-      wraps.push(w);
-      promises.push(renderPage(i, w));
-    }
-    scrollContainer.onscroll = function() {
-      var st = scrollContainer.scrollTop;
-      for (var i = 0; i < wraps.length; i++) {
-        if (wraps[i].offsetTop + wraps[i].offsetHeight > st + 100) {
-          pageNum = i + 1;
-          document.getElementById('pdfv-page').value = pageNum;
-          break;
-        }
+    return doc.getPage(1).then(function(first) {
+      if (doc !== pdfDoc) return;
+      var vp = first.getViewport({ scale: scale }), at = pageNum;
+      if (near) near.disconnect();
+      near = new IntersectionObserver(function(list) {
+        list.forEach(function(x) {
+          if (x.isIntersecting) renderPage(+x.target.getAttribute('data-page'), x.target);
+          else { x.target._drawn = null; x.target.innerHTML = ''; }
+        });
+      }, { root: scrollContainer, rootMargin: '800px' });
+      scrollContainer.innerHTML = '';
+      wraps = [];
+      for (var i = 1; i <= doc.numPages; i++) {
+        var w = document.createElement('div');
+        w.className = 'pb-pdf-page-wrap';
+        w.setAttribute('data-page', i);
+        w.style.width = vp.width + 'px'; w.style.height = vp.height + 'px';
+        scrollContainer.appendChild(w);
+        wraps.push(w);
+        near.observe(w);
       }
-    };
-    return Promise.all(promises);
+      scrollContainer.onscroll = function() {
+        var st = scrollContainer.scrollTop;
+        for (var i = 0; i < wraps.length; i++) {
+          if (wraps[i].offsetTop + wraps[i].offsetHeight > st + 100) {
+            pageNum = i + 1;
+            document.getElementById('pdfv-page').value = pageNum;
+            break;
+          }
+        }
+      };
+      goTo(at);
+    });
   }
 
   function renderPage(n, wrap) {
-    return pdfDoc.getPage(n).then(function(page) {
-      var vp = page.getViewport({ scale: scale });
+    var doc = pdfDoc, mine = wrap._drawn = {};
+    return doc.getPage(n).then(function(page) {
+      if (wrap._drawn !== mine) return;
+      var vp = page.getViewport({ scale: scale }), sharp = Math.min(2, window.devicePixelRatio || 1);
       var canvas = document.createElement('canvas');
-      canvas.width = vp.width; canvas.height = vp.height;
+      canvas.width = vp.width * sharp; canvas.height = vp.height * sharp;
       canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
+      wrap.style.width = vp.width + 'px'; wrap.style.height = vp.height + 'px';
       wrap.innerHTML = ''; wrap.appendChild(canvas);
-      return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      markHits(n, wrap, vp);
+      return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: [sharp, 0, 0, sharp, 0, 0] }).promise;
+    }).catch(function(e) { if (doc === pdfDoc) PB.log.warn('PDF page not drawn', { page: n, error: String(e) }); });
+  }
+
+  // ── Find: the next page with the text, from the page shown on; the places are marked ──
+  function pageText(n) {
+    return texts[n] ? Promise.resolve(texts[n]) : pdfDoc.getPage(n).then(function(p) { return p.getTextContent(); }).then(function(t) {
+      return texts[n] = t.items.filter(function(i) { return i.str; });
+    });
+  }
+  function hasText(items, q) { return items.map(function(i) { return i.str; }).join(' ').replace(/\s+/g, ' ').toUpperCase().indexOf(q) >= 0; }
+  function find(text) {
+    var q = String(text || '').trim().replace(/\s+/g, ' ').toUpperCase(), doc = pdfDoc, out = document.getElementById('pdfv-found');
+    if (!doc || !out) return Promise.resolve(0);
+    if (!q) { hit = null; out.textContent = ''; markAll(); return Promise.resolve(0); }
+    var start = hit && hit.q === q && hit.page === pageNum ? pageNum + 1 : pageNum, last = doc.numPages;
+    out.textContent = 'Searching…';
+    function look(k) {                             // k pages looked at; after the last page on from the first
+      if (doc !== pdfDoc) return 0;
+      if (k === last) { hit = null; markAll(); out.textContent = 'Not found'; return 0; }
+      var n = (start - 1 + k) % last + 1;
+      return pageText(n).then(function(items) {
+        if (!hasText(items, q)) return look(k + 1);
+        if (doc !== pdfDoc) return 0;
+        hit = { q: q, page: n };
+        out.textContent = 'Page ' + n;
+        goTo(n);
+        return Promise.resolve(markAll()).then(function() { return n; });
+      });
+    }
+    return Promise.resolve(look(0));
+  }
+  function markAll() {
+    return Promise.all(wraps.map(function(w, i) {
+      [].forEach.call(w.querySelectorAll('.pdf-hit'), function(m) { m.remove(); });
+      return w.firstChild && pdfDoc.getPage(i + 1).then(function(p) { return markHits(i + 1, w, p.getViewport({ scale: scale })); });
+    }));
+  }
+  function markHits(n, wrap, vp) {
+    if (!hit) return null;
+    var q = hit.q, toFirst = hit.page === n && !hit.shown;
+    return pageText(n).then(function(items) {
+      if (!hit || hit.q !== q || wrap.querySelector('.pdf-hit')) return;
+      items.forEach(function(it) {
+        var at = it.str.toUpperCase().indexOf(q);
+        if (at < 0 || !it.width) return;
+        var x = it.transform[4] + it.width * at / it.str.length, h = it.height || 10;
+        var r = vp.convertToViewportRectangle([x, it.transform[5] - h * 0.25, x + it.width * q.length / it.str.length, it.transform[5] + h]);
+        var m = document.createElement('div');
+        m.className = 'pdf-hit';
+        m.style.cssText = 'left:' + Math.min(r[0], r[2]) + 'px;top:' + Math.min(r[1], r[3]) + 'px;width:' + Math.abs(r[2] - r[0]) + 'px;height:' + Math.abs(r[3] - r[1]) + 'px';
+        wrap.appendChild(m);
+        if (toFirst) {
+          toFirst = false; hit.shown = true;
+          scrollContainer.scrollTop = wrap.offsetTop + m.offsetTop - 80;
+          scrollContainer.scrollLeft = Math.max(0, wrap.offsetLeft + m.offsetLeft - 40);
+        }
+      });
     });
   }
 
@@ -20175,6 +20337,9 @@ async function processPDF(file) {
     const kept = await keepOldPackage();
     if (!kept.ok) log('The previous package could not be kept for the Rotation check (' + kept.reason + ')', 'var(--text-muted)');
 
+    // The old package's PDF goes first: its room is free for the new one
+    const pdfRoom = await PB.pdfStore.clear();
+
     // Save pairings
     const savePairings = async () => {
       await dbClear(STORE_PAIRINGS);
@@ -20207,6 +20372,10 @@ async function processPDF(file) {
     await dbPut(STORE_META, { key: 'resRule',        value: appState.resRule        || '' });
     await dbPut(STORE_META, { key: 'extraXDay',      value: appState.extraXDay ? 'true' : 'false' });
 
+    // Last, so it can never take the room of the trips
+    const pdfKept = pdfRoom.ok ? await PB.pdfStore.keep(file.name, appState.pdfBytes) : pdfRoom;
+    if (!pdfKept.ok) log('The PDF itself could not be kept (' + pdfKept.reason + ')', 'var(--amber)');
+
     appState.pairings = parsed.pairings;
     appState.filteredPairings = [...appState.pairings];
     appState.pdfName = file.name;
@@ -20227,6 +20396,7 @@ async function processPDF(file) {
       metaSummary
         ? `${appState.seat} · ${metaSummary}`
         : 'Go to Raw Data to inspect the PDF text and refine the parser together';
+    if (!pdfKept.ok) document.getElementById('parse-done-sub').textContent += '. The PDF itself could not be kept on this device: you can view it until you close the app.';
 
     document.getElementById('modal-next-btn').textContent = 'Finish →';
     document.getElementById('modal-next-btn').disabled = false;
@@ -20332,7 +20502,9 @@ function _postImportSync() {
     }
 
     try {
+      var pdfGone = sel.pairings ? await PB.pdfStore.clear() : null;
       if (sel.pairings) {
+        if (window._appStateRef) { window._appStateRef.pdfBytes = null; window._appStateRef.pdfName = null; }
         if (dbOk) {
           await _dbClear(db, 'pairings').catch(function(){});
           await Promise.all(PAIRING_META_KEYS.map(function(k) { return _dbDelete(db, 'meta', k).catch(function(){}); }));
@@ -20375,6 +20547,7 @@ function _postImportSync() {
         }
       }
 
+      if (pdfGone && !pdfGone.ok) throw new Error('the bid package PDF could not be deleted');
       if (keptGone && !keptGone.ok) throw new Error('the kept trips could not be deleted');
       var cleared = [sel.pairings && 'Pairings', keptGone && 'Kept trips', sel.favorites && 'Favorites', sel.far117 && 'FAR 117']
         .filter(Boolean).join(', ');

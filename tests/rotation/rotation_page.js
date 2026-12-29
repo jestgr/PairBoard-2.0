@@ -58,7 +58,7 @@ function fakeIndexedDB(disk, broken) {
             tx.objectStore = (n) => ({
               getAll: () => track(() => structuredClone([...d.stores[n].rows.values()])),
               get: (k) => track(() => structuredClone(d.stores[n].rows.get(k))),
-              put: (v) => track(() => { if (self.broken === 'full') failed = true; else d.stores[n].rows.set(v[d.stores[n].key], JSON.parse(JSON.stringify(v))); }),
+              put: (v) => track(() => { if (self.broken === 'full') failed = true; else d.stores[n].rows.set(v[d.stores[n].key], structuredClone(v)); }),
               delete: (k) => track(() => { d.stores[n].rows.delete(k); }),
               clear: () => track(() => { d.stores[n].rows.clear(); }),
             });
@@ -86,7 +86,7 @@ function load(opts = {}) {
   vm.runInContext(schedule + ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'bidPeriodRange', 'dateToKey', 'packageDate', 'tripDayRule', 'tripEffective',
     'computeOccurrences', 'packageMeta', 'parsePairings'].map(grab).join('\n') +
     '\nPB.pairings = { localDKey, packageDate, computeOccurrences, packageMeta };', c);
-  vm.runInContext(block('PB.keptPackages = (function') + '\n' + block('PB.rotationCheck = (function'), c, { filename: 'index.html#rotation' });
+  vm.runInContext(block('PB.keptPackages = (function') + '\n' + block('PB.pdfStore = (function') + '\n' + block('PB.rotationCheck = (function'), c, { filename: 'index.html#rotation' });
   vm.runInContext(html.slice(html.indexOf('PB.mapData = {'), html.indexOf('// </map-data>')) + '\n' + block('PB.rotationView = (function'), c, { filename: 'index.html#view' });
   c.RC = c.PB.rotationCheck;
   c.RV = c.PB.rotationView;
