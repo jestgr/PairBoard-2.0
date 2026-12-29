@@ -2222,7 +2222,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
   .tf-on > :first-child > :last-child > :last-child > :last-child { margin-left:4px !important; }
 }
 .tf button { display:block; width:100%; text-align:left; background:none; border:0; padding:0; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-.tf .tf-dates { position:relative; width:auto; max-width:100%; font-family:var(--font-mono); font-size:11px; line-height:18px; color:var(--pb-text-muted); }
+.tf .tf-dates { position:relative; width:auto; max-width:calc(100% - 34px); font-family:var(--font-mono); font-size:11px; line-height:18px; color:var(--pb-text-muted); }
 .tf .tf-dates::before { content:""; position:absolute; inset:-24px -12px -2px 0; }        /* a finger's 44 px */
 .tf-on > :first-child [data-tip], .tf-on > :first-child button { position:relative; z-index:1; }
 .tf-dates > span { margin-right:5px; }
@@ -2252,6 +2252,29 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
 .tf-hol { top:0; height:2px; background:var(--tf-hol); }
 .tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* The card's menu */
+.card-more { position:relative; background:none; border:0; padding:1px 5px; font-size:14px; line-height:1; font-weight:700; color:var(--text-secondary); cursor:pointer; }
+.card-more::before { content:""; position:absolute; inset:-14px -8px -14px 0; }
+.tf-on .pb-rating-group .card-more { position:absolute; z-index:2; right:2px; top:33px; width:44px; height:44px; padding:0 0 18px; font-size:18px; }
+.tf-on .pb-rating-group .card-more::before { content:none; }
+.cmp-cards .card-more { display:none; }
+.card-menu { display:flex; flex-direction:column; }
+.cm-item { display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:5px 0; border:0; background:none; color:var(--text-primary); text-align:left; font:inherit; }
+button.cm-item { cursor:pointer; }
+button.cm-item:hover b { text-decoration:underline; }
+.cm-item b { display:block; font-size:14px; font-weight:600; }
+.cm-item small { display:block; font-size:12px; color:var(--text-secondary); overflow-wrap:anywhere; }
+.cm-icon { width:24px; flex:none; text-align:center; font-size:16px; }
+.cm-row { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 6px 36px; }
+.cm-chip { min-height:44px; padding:0 12px; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-subtle); color:var(--text-primary); font-size:13px; cursor:pointer; }
+.cm-chip.cm-out { background:none; color:var(--text-secondary); text-decoration:line-through; }
+.cm-rate { padding-left:0; }
+.cm-rate .cm-chip { flex:1; font-weight:600; }
+.cm-rate .cm-best[aria-pressed="true"] { background:#17733A; border-color:#17733A; color:#FFF; }
+.cm-rate .cm-maybe[aria-pressed="true"] { background:#F5B030; border-color:#F5B030; color:#1C1C1E; }
+.cm-rate .cm-avoid[aria-pressed="true"] { background:#B3261E; border-color:#B3261E; color:#FFF; }
+.cm-said:empty { display:none; }
+.cm-said { padding:8px 10px; margin-bottom:4px; border-radius:6px; background:var(--bg-subtle); font-size:13px; }
 /* Notes */
 .trip-note { font-size:13px; line-height:1.4; font-style:italic; color:var(--text-secondary); overflow-wrap:anywhere; white-space:pre-wrap; }
 .trip-note:empty { display:none; }
@@ -5069,6 +5092,7 @@ PB.legacy.far117 = (function() {
     /* Trip cards */
     cardStrip:       { default: true },
     cardDots:        { default: true },
+    cardMenu:        { default: true },
     shortRest:       { default: 720 },              // minutes, 8:00–24:00 in half hours
 
     /* Diagnostics */
@@ -5163,6 +5187,8 @@ PB.legacy.far117 = (function() {
               'The trip drawn to time: duty days, layovers, start dates. Tap a mark to read what it is.'),
             row('Ranking dots', toggle('pref-card-dots', s.get('cardDots', s.schema.cardDots.default)),
               'A dot at each number: green is best for you, red is worst, among trips of the same length. Tap a number for the counts.'),
+            row('Menu button (⋯)', toggle('pref-card-menu', s.get('cardMenu', s.schema.cardMenu.default)),
+              'Best, maybe, avoid, leave out a date, show in the PDF, add to your bid, compare, share, note.'),
             row('Short rest: under', select('pref-short-rest', PB.pairings.shortRestChoices(), PB.pairings.shortRestText()),
               'A layover with less rest than this is amber on the strip. Default 12:00.'),
           '</div>',
@@ -5312,6 +5338,7 @@ PB.legacy.far117 = (function() {
 
       wireToggle('pref-card-strip', function(v) { s.set('cardStrip', v); });
       wireToggle('pref-card-dots', function(v) { s.set('cardDots', v); });
+      wireToggle('pref-card-menu', function(v) { s.set('cardMenu', v); });
       root.querySelector('#pref-short-rest').addEventListener('change', function(e) { var t = e.target.value.split(':'); s.set('shortRest', t[0] * 60 + +t[1]); });
       wireToggle('pref-latt', function(v) { s.set('defaultLATT', v); });
       wireToggle('pref-verbose', function(v) { s.set('verboseLogging', v); PB.log.setVerbose(v); });
@@ -9708,7 +9735,7 @@ function renderListNotes() {
     return '<div class="list-note"><span>' + text + '</span><button type="button" class="btn btn--secondary" data-off="' + what + '">' + off + '</button></div>';
   };
   el.innerHTML = (_similarTo ? note('Trips like <b>#' + escapeHtml(_similarTo) + '</b>: same length, shared layover cities', 'Show all again', 'similar') : '') +
-    (_compareWith ? note('<b>#' + escapeHtml(_compareWith) + '</b> is picked. Open the other trip and tap Compare', 'Cancel', 'compare') : '');
+    (_compareWith ? note('<b>#' + escapeHtml(_compareWith) + '</b> is picked. Now tap Compare on the other trip', 'Cancel', 'compare') : '');
   [].forEach.call(el.querySelectorAll('[data-off]'), function(b) {
     b.onclick = function() { if (b.getAttribute('data-off') === 'similar') _similarTo = null; else _compareWith = null; renderTripList(); };
   });
@@ -9785,6 +9812,115 @@ function editNote(p) {
   box.focus();
 }
 // ── end of NOTES ──
+
+// ============================================================
+// THE CARD'S MENU ("⋯") — what the Android app has under touch-and-hold (CardMenu.kt), behind a button: a long press or a
+// swipe would clash with the iPhone's own gestures. Every action goes through the function the rest of the app uses.
+// ============================================================
+// The trip as plain text, to share or copy (the Android app's TripText.kt)
+function tripText(p, occ) {
+  var f = tripFace(p, occ, appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), null);
+  var num = function(v) { return v > 0 ? decToHHMM(v) : '—'; };
+  var dates = f ? f.dates.filter(function(d) { return !d.excluded; }).map(function(d) { return faceDate(d.date); }).join(', ') : '';
+  var out = '#' + p.number + ' · ' + p.days + '-day · ' + (dates || [p.effectiveStart, p.effectiveOnly ? '' : p.effectiveEnd].filter(Boolean).join('–')) + '\n';
+  if (f) out += [f.from + ' ' + f.duties[0].startText].concat(f.layovers.map(function(l, i) {
+    return l.city + (l.rest != null ? ' (rest ' + faceHM(l.rest) + ')' : '') + (f.duties[i + 1] ? ' → ' + f.duties[i + 1].startText : '');
+  }), f.to + ' ' + f.release).join(' · ') + '\n';
+  return out + 'Pay ' + num(p.payTL) + ' · Credit ' + num(p.creditHours) + ' · ' + num(p.blockHours) + ' blk · TAFB ' + (p.tafbRaw || '—');
+}
+// Best / Maybe through the star's own steps: none → best → maybe → none
+function starAs(number, tier) {
+  for (var i = (tier - getFavoriteTier(number) + 3) % 3; i > 0; i--) cycleFavorite(number);
+}
+// A "Specific Pairing Numbers" line at the end of the bid's filters; false = it is there already
+function addToBid(number, mode) {
+  var list = appState.occurrenceFilters = appState.occurrenceFilters || [];
+  if (list.some(function(f) {
+    return f.type === 'pairing-number' && f.mode === mode && !(f.and && f.and.length) && f.params && (f.params.numbers || []).length === 1 && f.params.numbers[0] === number;
+  })) return false;
+  list.push({ type: 'pairing-number', mode: mode, params: { numbers: [number] } });
+  applyFilters();
+  return true;
+}
+function copyText(text) {                          // → a promise of true or false
+  var old = function() {                           // a page without https (the preview) has no clipboard
+    var box = document.createElement('textarea'), ok = false;
+    box.value = text; box.style.cssText = 'position:fixed;opacity:0;font-size:16px;';
+    document.body.appendChild(box); box.select();
+    try { ok = document.execCommand('copy'); } catch (e) { /* said by the caller */ }
+    box.remove();
+    return ok;
+  };
+  return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(function() { return true; }, old) : Promise.resolve(old());
+}
+function openCardMenu(p) {
+  var occ = computeOccurrences(p), said = '';
+  var modal = PB.ui.modal({ title: '#' + p.number + ' · ' + p.days + '-day', width: 480, body: '<div class="card-menu"></div>' }), box = modal.el.querySelector('.card-menu');
+  var item = function(act, icon, title, sub) {
+    return '<button type="button" class="cm-item" data-act="' + act + '"><span class="cm-icon" aria-hidden="true">' + icon + '</span><span><b>' + escapeHtml(title) + '</b><small>' + escapeHtml(sub) + '</small></span></button>';
+  };
+  var group = function(icon, title, sub, inner) {
+    return '<div class="cm-item"><span class="cm-icon" aria-hidden="true">' + icon + '</span><span><b>' + title + '</b><small>' + sub + '</small></span></div><div class="cm-row">' + inner + '</div>';
+  };
+  var chip = function(act, label, on, more) { return '<button type="button" class="cm-chip' + (more || '') + '" data-act="' + act + '"' + (on == null ? '' : ' aria-pressed="' + !!on + '"') + '>' + label + '</button>'; };
+  function draw() {
+    var tier = getFavoriteTier(p.number), left = appState.excludedOccurrences && appState.excludedOccurrences.get(p.number), note = tripNote(p.number);
+    box.innerHTML = '<div class="cm-row cm-rate">' + chip('best', '★ Best', tier === 1, ' cm-best') + chip('maybe', '★ Maybe', tier === 2, ' cm-maybe') + chip('avoid', '⊘ Avoid', isAvoided(p.number), ' cm-avoid') + '</div>' +
+      '<p class="cm-said" role="status">' + escapeHtml(said) + '</p>' +
+      item('open', '▦', 'Show every date on the calendar', 'The trip with its calendar') +
+      (occ.length ? group('✕', 'Leave out a date', 'Tap a date; tap again to bring it back', occ.map(function(d) {
+        var out = !!(left && left.has(d));
+        return '<button type="button" class="cm-chip' + (out ? ' cm-out' : '') + '" data-date="' + d + '" aria-pressed="' + out + '" aria-label="' + faceDate(d) + (out ? ', left out' : '') + '">' + faceDate(d) + '</button>';
+      }).join('')) : '') +
+      item('pdf', '▤', 'Show in bid package', 'Jumps to #' + p.number + ' in the PDF') +
+      group('＋', 'Add to my PBS bid', 'A “Specific Pairing Numbers” line in your filters', chip('award', 'Prefer (award)') + chip('refuse', 'Avoid')) +
+      item('compare', '⇄', _compareWith === p.number ? 'Picked for comparing' : _compareWith ? 'Compare with #' + _compareWith : 'Compare with…',
+        _compareWith === p.number ? 'Tap to cancel' : _compareWith ? 'Side by side; the better number is marked' : 'Pick this one, then the other trip') +
+      item('similar', '≈', 'Find similar trips', 'Same length, sharing layover cities; best pay first') +
+      (navigator.share ? item('share', '↗', 'Share', 'The trip as text, to Messages, mail…') : '') +
+      item('copy', '⧉', 'Copy', 'The trip as text, to paste anywhere') +
+      item('note', '✎', note ? 'Edit the note' : 'Add a note', note || 'Your own note, shown on the card');
+  }
+  var say = function(text) { said = text; draw(); };
+  var leave = function(then) { return function() { modal.close(); then(); }; };
+  var acts = {
+    best: function() { starAs(p.number, getFavoriteTier(p.number) === 1 ? 0 : 1); say(''); },
+    maybe: function() { starAs(p.number, getFavoriteTier(p.number) === 2 ? 0 : 2); say(''); },
+    avoid: function() { toggleAvoid(p.number); say(''); },
+    open: leave(function() { showPairingDetail(p, appState.survivingMap && appState.survivingMap.get(p.number)); }),
+    pdf: leave(function() { PB.pdfFind = ['#' + p.number, p.number]; PB.navigate('pdf'); }),
+    award: function() { say(addToBid(p.number, 'award') ? 'Added to your PBS bid: prefer #' + p.number + '.' : 'That line is in your PBS bid already.'); },
+    refuse: function() { say(addToBid(p.number, 'avoid') ? 'Added to your PBS bid: avoid #' + p.number + '.' : 'That line is in your PBS bid already.'); },
+    compare: leave(function() { pickCompare(p.number); }),
+    similar: leave(function() { findSimilar(p.number); }),
+    share: function() { navigator.share({ text: tripText(p, occ) }).catch(function(e) { if (!e || e.name !== 'AbortError') say('It could not be shared. Try Copy.'); }); },
+    copy: function() { copyText(tripText(p, occ)).then(function(ok) { say(ok ? 'Copied.' : 'It could not be copied.'); }); },
+    note: leave(function() { editNote(p); })
+  };
+  box.onclick = function(e) {
+    var b = e.target.closest('button'), date = b && b.getAttribute('data-date');
+    if (!b) return;
+    if (date) {
+      var set = appState.excludedOccurrences.get(p.number);
+      if (set && set.has(date)) window.pbRestoreOccurrence(p.number, date); else window.pbExcludeOccurrence(p.number, date);
+      say('');
+    } else acts[b.getAttribute('data-act')]();
+    var again = document.activeElement === document.body && (date ? box.querySelector('[data-date="' + date + '"]') : box.querySelector('[data-act="' + b.getAttribute('data-act') + '"]'));
+    if (again) again.focus({ preventScroll: true });       // redrawn: keep the place for a keyboard and a screen reader
+  };
+  draw();
+}
+function addMenu(card, p) {
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'card-more';
+  b.textContent = '⋯';
+  b.setAttribute('aria-label', 'More for #' + p.number);
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.onclick = function(e) { e.stopPropagation(); openCardMenu(p); };
+  card.querySelector('.pb-rating-group').appendChild(b);
+}
+// ── end of THE CARD'S MENU ──
 
 // ── Standalone card builder — shared by renderTripList and dashboard drill-down ──
 function buildPairingCard(p) {
@@ -9930,6 +10066,7 @@ function buildPairingCard(p) {
 
   if (cardShows('cardStrip')) addFace(card, p, allOccs);
   if (cardShows('cardDots')) addRanks(card, p, allOccs);
+  if (cardShows('cardMenu')) addMenu(card, p);
   addNote(card, p);
   return card;
 }
@@ -15445,7 +15582,13 @@ PB.rotationView = (function() {
       pdfDoc = doc;
       root.querySelector('#pdfv-total').textContent = '/ ' + doc.numPages;
       root.querySelector('#pdfv-page').max = doc.numPages;
-      return buildScroll(doc);
+      return buildScroll(doc).then(function() {
+        var ask = PB.pdfFind;                      // from a card's menu: '#1234', and just the number when that isn't printed
+        PB.pdfFind = null;
+        if (!ask || here !== scrollContainer) return;
+        root.querySelector('#pdfv-text').value = ask[0];
+        return find(ask[0]).then(function(page) { if (!page && here === scrollContainer) return find(ask[1]); });
+      });
     }).catch(function(e) {
       here.innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger);">Failed to open PDF: ' + PB.escapeHtml(e.message || String(e)) + '</div>';
     });
