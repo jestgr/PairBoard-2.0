@@ -22,7 +22,7 @@ function between(from, to) {
   return html.slice(a, b);
 }
 const code = ['dayAlertTip', 'occurrenceDate', 'dateToKey', 'localDKey', 'getUSHoliday', 'escapeHtml', 'decToHHMM', 'computeEfficiencyMetrics'].map(grab).join('\n') +
-  '\n// ' + between('// TRIP FACE — ', '// ── end of FIND SIMILAR and COMPARE ──');
+  '\n// ' + between('// TRIP FACE — ', '// ── end of NOTES ──');
 
 const plain = (x) => JSON.parse(JSON.stringify(x));      // out of the sandbox: the same kind of object
 function load(extra) {

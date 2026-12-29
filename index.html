@@ -2240,6 +2240,15 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .tf-bar.tf-alert { box-shadow:0 0 0 1.5px var(--tf-amber); }
 .tf-hol { top:0; height:2px; background:var(--tf-hol); }
 .tf-line { top:0; bottom:0; border-left:2px dashed var(--tf-amber); }
+/* Notes */
+.trip-note { font-size:13px; line-height:1.4; font-style:italic; color:var(--text-secondary); overflow-wrap:anywhere; white-space:pre-wrap; }
+.trip-note:empty { display:none; }
+.pb-trip-card > .trip-note { order:4; margin-top:6px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+#pb-pairing-modal-actions .trip-note { flex-basis:100%; margin:2px 0 0; }
+.note-text { width:100%; height:auto; padding:10px; font-size:16px; line-height:1.4; box-sizing:border-box; resize:vertical; }
+.note-where { margin:8px 0 12px; font-size:12px; color:var(--text-secondary); }
+.note-buttons { display:flex; gap:8px; }
+.note-buttons .btn { height:44px; min-width:88px; }
 /* FAR 117: what it read */
 .f117-read p { margin:8px 0; font-size:12px; line-height:1.45; color:var(--text-secondary); }
 .f117-read .f117-read-none { color:#8F5400; font-weight:600; }
@@ -9657,11 +9666,74 @@ function renderTripActions(p) {                    // in the trip window
   var el = document.getElementById('pb-pairing-modal-actions');
   if (!el) return;
   el.innerHTML = '<button type="button" class="btn btn--secondary">Find similar</button><button type="button" class="btn btn--secondary">' +
-    (_compareWith === p.number ? 'Picked for comparing (cancel)' : _compareWith ? 'Compare with #' + escapeHtml(_compareWith) : 'Compare with…') + '</button>';
+    (_compareWith === p.number ? 'Picked for comparing (cancel)' : _compareWith ? 'Compare with #' + escapeHtml(_compareWith) : 'Compare with…') + '</button>' +
+    '<button type="button" class="btn btn--secondary">✎ ' + (tripNote(p.number) ? 'Edit the note' : 'Add a note') + '</button><p class="trip-note"></p>';
   el.children[0].onclick = function() { findSimilar(p.number); };
   el.children[1].onclick = function() { pickCompare(p.number); };
+  el.children[2].onclick = function() { editNote(p); };
+  el.children[3].textContent = tripNote(p.number);
 }
 // ── end of FIND SIMILAR and COMPARE ──
+
+// ============================================================
+// NOTES — the pilot's own note on a trip (the Android app's NoteStore.kt). On this device only (localStorage), under the
+// package it belongs to: base, aircraft, month with its year, seat. The same number in the next package starts empty; the
+// same package imported again has its notes back. Always put on the page as text, never as HTML.
+// ============================================================
+function noteScope() {
+  var r = bidPeriodRange(), mid = r && new Date((r.start.getTime() + r.end.getTime()) / 2);   // the period's own month, as for kept trips
+  return [appState.baseCityCode || '', appState.aircraftCode || '', mid ? mid.getFullYear() + '-' + String(mid.getMonth() + 1).padStart(2, '0') : appState.bidMonth || '',
+    appState.seat || ''].join('|');
+}
+var _notes = null;                                 // { scope, all: number → text }
+function tripNotes(fresh) {
+  var scope = noteScope();
+  if (fresh || !_notes || _notes.scope !== scope) {
+    var all = PB.storage.get('notes.' + scope, null);
+    _notes = { scope: scope, all: all && typeof all === 'object' && !Array.isArray(all) ? all : {} };
+  }
+  return _notes.all;
+}
+function tripNote(number) {
+  var all = tripNotes(), t = Object.prototype.hasOwnProperty.call(all, number) ? all[number] : '';
+  return typeof t === 'string' ? t : '';
+}
+function setTripNote(number, text) {               // false = the device didn't keep it
+  var all = Object.assign({}, tripNotes(true));    // fresh: another tab may have added one
+  text = String(text || '').trim();
+  if (text) all[number] = text; else delete all[number];
+  if (!Object.keys(all).length) PB.storage.remove('notes.' + _notes.scope);
+  else if (!PB.storage.set('notes.' + _notes.scope, all)) return false;
+  _notes.all = all;
+  return true;
+}
+function addNote(card, p) {
+  var text = tripNote(p.number);
+  if (!text) return;
+  var el = document.createElement('div');
+  el.className = 'trip-note';
+  el.textContent = '✎ ' + text;
+  card.appendChild(el);
+}
+function editNote(p) {
+  var old = tripNote(p.number);
+  closePairingDetail();
+  var modal = PB.ui.modal({ title: 'Note on #' + p.number, width: 480, body:
+    '<textarea class="input note-text" rows="4" maxlength="2000" aria-label="Your note" placeholder="e.g. good layover hotel, avoid in Jan…"></textarea>' +
+    '<p class="note-where">Your notes stay on this device, with this bid package.</p>' +
+    '<div class="note-buttons"><button type="button" class="btn btn--primary">Save</button>' + (old ? '<button type="button" class="btn btn--ghost">Delete</button>' : '') + '</div>' });
+  var box = modal.el.querySelector('textarea'), buttons = modal.el.querySelectorAll('.note-buttons button');
+  var save = function(text) {
+    if (!setTripNote(p.number, text)) { toast('The note could not be saved: the storage of this device is full or blocked', 'warn'); return; }
+    modal.close();
+    renderTripList();
+  };
+  box.value = old;
+  buttons[0].onclick = function() { save(box.value); };
+  if (buttons[1]) buttons[1].onclick = function() { save(''); };
+  box.focus();
+}
+// ── end of NOTES ──
 
 // ── Standalone card builder — shared by renderTripList and dashboard drill-down ──
 function buildPairingCard(p) {
@@ -9807,6 +9879,7 @@ function buildPairingCard(p) {
 
   if (cardShows('cardStrip')) addFace(card, p, allOccs);
   if (cardShows('cardDots')) addRanks(card, p, allOccs);
+  addNote(card, p);
   return card;
 }
 
