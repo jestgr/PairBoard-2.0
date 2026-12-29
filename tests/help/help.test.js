@@ -60,7 +60,7 @@ test('every button, tab and setting the help names is still there under that nam
 const SETTINGS = {
   'pref-theme': null, 'pref-tf': null, 'pref-df': null, 'pref-fdow': null, 'pref-base': null, 'pref-seat': null, 'pref-equip': null,
   'pref-crew': null, 'pref-table': null, 'pref-latt': null, 'pref-commute-ci': null, 'pref-commute-co': null, 'pref-commute-early': null,
-  'pref-card-strip': 'pairings/Strip', 'pref-card-dots': 'pairings/Colour dots', 'pref-card-menu': 'pairings/☆ ⊘ ⋯',
+  'pref-card-strip': 'pairings/Strip', 'pref-card-dots': 'pairings/Ranking dots', 'pref-card-menu': 'pairings/☆ ⊘ ⋯',
   'pref-short-rest': null, 'pref-diag-badge': null, 'pref-verbose': null, 'pb-pdf-delete': null, 'pb-clear-prefs': null,
   'pb-force-update-btn': null, 'pb-btn-download-asset': 'good/Offline', 'pb-btn-clear-asset': null,
 };
