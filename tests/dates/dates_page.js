@@ -33,6 +33,21 @@ function between(from, to) {
   return html.slice(a, b);
 }
 
+// The code under test, cut out of the page once: it's the same for every load().
+let code = null;
+function source() {
+  if (code) return code;
+  const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
+    'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
+    'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'checkPairingPreAwardConflict',
+    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'renderPairingCalendar'];
+  code = between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +
+    names.map(grab).join('\n') + '\n// ' +
+    between('// FILTER MATCHING — does a pairing match', '// \'Dec 6\' for a') +
+    ['pbShowGreyReason', 'pbPreAwardsConflicts', 'pbLoadExcludedOccurrences'].map(grabWindow).join('\n');
+  return code;
+}
+
 // state: appState fields. Returns the sandbox: its functions and appState.
 function load(state) {
   const els = {};
@@ -52,15 +67,7 @@ function load(state) {
   };
   c.window = c;
   vm.createContext(c);
-  const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
-    'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
-    'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'checkPairingPreAwardConflict',
-    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'renderPairingCalendar'];
-  vm.runInContext(between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +
-    names.map(grab).join('\n') + '\n// ' +
-    between('// FILTER MATCHING — does a pairing match', '// \'Dec 6\' for a') +
-    ['pbShowGreyReason', 'pbPreAwardsConflicts', 'pbLoadExcludedOccurrences'].map(grabWindow).join('\n'),
-  c, { filename: 'index.html#dates' });
+  vm.runInContext(source(), c, { filename: 'index.html#dates' });
   return c;
 }
 
