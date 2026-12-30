@@ -4886,7 +4886,8 @@ PB.legacy.far117 = (function() {
     else if (mdy) { yr = +mdy[3]; mo = +mdy[1]-1; dy = +mdy[2]; }
     else return null;
     var d = new Date(yr, mo, dy, +tm[1], +tm[2], 0, 0);
-    return isNaN(d.getTime()) ? null : d;
+    // 30 Feb, 25:00 or a time the clock change skips: JavaScript moves on to another moment, so it is another one than was typed
+    return d.getFullYear() === yr && d.getMonth() === mo && d.getDate() === dy && d.getHours() === +tm[1] && d.getMinutes() === +tm[2] ? d : null;
   }
 
   // Given an anchor date and a mode ('started' means anchor IS restStart;
@@ -5051,8 +5052,12 @@ PB.legacy.far117 = (function() {
     var total = baseMins + addMins;
     var wrapped = ((total % 1440) + 1440) % 1440;
     var h = Math.floor(wrapped / 60), m = wrapped % 60;
-    var nextDay = total >= 1440;
-    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + (nextDay ? ' (+1)' : '');
+    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + dayMark(total);
+  }
+  // Which day minutes from 00:00 are on: '' the same, ' (+1)', ' (+2)', ' (prev)'
+  function dayMark(mins) {
+    var d = Math.floor(mins / 1440);
+    return d === 0 ? '' : d === -1 ? ' (prev)' : ' (' + (d > 0 ? '+' : '−') + Math.abs(d) + ')';
   }
 
   function isWOCL(startMins, durationMins) {
@@ -5067,6 +5072,7 @@ PB.legacy.far117 = (function() {
     maxFTFromReport: maxFTFromReport,
     formatTime: formatTime,
     clockTime: clockTime,
+    dayMark: dayMark,
     isWOCL: isWOCL,
     parseFlexMins: parseFlexMins,
     getLocalOffsetMins: getLocalOffsetMins,
@@ -5132,7 +5138,7 @@ PB.help = {
     ],
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
-      { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
+      { b: 'On RAP', t: 'start within 14 hours. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
       { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
@@ -5991,6 +5997,8 @@ PB.helpCard = (function() {
   function plannedBlock(leg) {
     return leg.depZ != null && leg.arrZ != null ? leg.arrZ - leg.depZ : leg.blockMins > 0 ? leg.blockMins : null;
   }
+  // Flight time of a leg: the printed block, else its times. null: not known.
+  function legBlock(leg) { return leg.blockMins || plannedBlock(leg); }
   // What the block box shows
   function lattBlockText() {
     if (!F.legs.length || F.latt.blockTyped) return F.latt.blockRaw;
@@ -6031,6 +6039,12 @@ PB.helpCard = (function() {
   function countSegments(legs) {
     for (var i = legs.length - 1; i >= 0; i--) if (!legs[i].isDH) return i + 1;
     return legs.length;
+  }
+
+  // Flight segments for the federal rules: operating legs only. A number the pilot typed, or only deadheads: that number.
+  function federalSegments() {
+    var ops = F.legs.filter(function(l) { return !l.isDH; }).length;
+    return F.segmentsTyped || !ops ? F.segments : ops;
   }
 
   // Called from DH toggle buttons in leg display
@@ -6951,6 +6965,10 @@ PB.helpCard = (function() {
     try {
       var missing = missingInput();
       if (missing) throw new Error(missing);
+      var segsFederal = federalSegments();
+      if (F.crewType !== '2pilot' && segsFederal > 3) {
+        throw new Error('With 3 or 4 pilots a duty may have at most 3 flight segments (117.17(d)). This one has ' + segsFederal + '. Check the crew and the segments.');
+      }
 
       var tzInfo = resolveTz();
 
@@ -6966,8 +6984,9 @@ PB.helpCard = (function() {
       var reportBase = APTTZ.zToLocal(reportZ, baseOffset);
 
       // ── Step 3: table lookup using base-adjusted report time ──
-      var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass);
-      if (F.notAcclimated) maxFDP -= 30;             // §117.13(b), §117.17(b)
+      var less = F.notAcclimated ? 30 : 0;           // §117.13(b), §117.17(b)
+      var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass) - less;     // the contract's segments: everything below uses it
+      var maxFDPFederal = legacy.maxFDP(reportBase, segsFederal, F.crewType, F.restClass) - less;
       var maxFT  = legacy.maxFTFromReport
         ? legacy.maxFTFromReport(F.crewType, reportBase)
         : legacy.maxFT(F.crewType);
@@ -7009,11 +7028,9 @@ PB.helpCard = (function() {
       }
       var trailingDH = lastOpIdx >= 0 && lastOpIdx < F.legs.length - 1;
 
-      // Block total:
-      // - front/middle DH counts toward block
-      // - trailing DH legs (after last operating leg) do NOT count
-      var blockLegs = trailingDH ? F.legs.slice(0, lastOpIdx + 1) : F.legs;
-      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||plannedBlock(l)||0);},0);
+      // Block total: flight time is what the pilot flies, so no deadhead counts, wherever it is
+      var blockLegs = F.legs.filter(function(l) { return !l.isDH; });
+      var totalBlockMins = blockLegs.reduce(function(sum, l) { return sum + (legBlock(l) || 0); }, 0);
 
       // Effective FDP end: if trailing DH, FDP ends at last operating leg arrival
       var effectiveLLBI = llbiZ;
@@ -7027,11 +7044,14 @@ PB.helpCard = (function() {
 
       F.result = {
         maxFDP: maxFDP,
+        maxFDPFederal: maxFDPFederal,
+        segsFederal: segsFederal,
+        rapLong: rapStartZ != null && reportZ - rapStartZ > 14*60,      // §117.21(b): a RAP is at most 14 hours
         notAcclimated: F.notAcclimated,
         maxFT:  maxFT,
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
-        noBlock: blockLegs.filter(function(l) { return !(l.blockMins || plannedBlock(l)); }).length,
+        noBlock: blockLegs.filter(function(l) { return !legBlock(l); }).length,
         day0: APTTZ.dayStart(F.dutyDate || todayISO()),
         endRead: !!lastOpLeg && lastOpLeg.arrZ != null,
         offsetMins: depOffset,
@@ -7179,6 +7199,12 @@ PB.helpCard = (function() {
         '</div>'
       : '';
 
+    var overBlock = r.totalBlock > r.maxBlock
+      ? noLegalNote('Too much flight time.', 'Planned ' + legacy.formatTime(r.totalBlock) + ', at most ' + legacy.formatTime(r.maxBlock) + ' (117.11).') : '';
+    // The contract counts a deadhead inside the duty as a segment, the federal table doesn't: both only when they differ
+    var twoFDP = r.maxFDPFederal !== r.maxFDP, twoSegs = r.segsFederal !== F.segments;
+    var fdpName = function(who) { return 'Max FDP' + (twoFDP || r.notAcclimated ? ' (' + (twoFDP ? who : '') + (twoFDP && r.notAcclimated ? ', ' : '') + (r.notAcclimated ? 'not acclimated, −0:30' : '') + ')' : ''); };
+
     var rapNote = r.rapLimitZ != null
       ? stat('RAP limit (§117.21)', fmtZ(r.rapLimitZ, r.baseAt, F.baseCity), r.rapLimitZ < r.reportZ + r.maxFDP ? 'warn' : null)
       : '';
@@ -7197,11 +7223,13 @@ PB.helpCard = (function() {
         unsureNote(r),
         r.legs.map(legMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
         '<div class="f117-summary">',
-          stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
+          stat(fdpName('contract'), legacy.formatTime(r.maxFDP)),
+          twoFDP ? stat(fdpName('federal'), legacy.formatTime(r.maxFDPFederal)) : '',
           stat('Max block',         legacy.formatTime(r.maxBlock)),
           stat('Report (Z/local)',  reportZStr),
-          r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
-          stat('Segments',          String(F.segments)),
+          r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit || r.rapLong ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
+          stat(twoSegs ? 'Segments (contract)' : 'Segments', String(F.segments)),
+          twoSegs ? stat('Segments (federal)', String(r.segsFederal)) : '',
           stat('Crew',              crewLabel(F.crewType)),
           rapNote,
           r.totalBlock > 0
@@ -7217,9 +7245,12 @@ PB.helpCard = (function() {
             : '',
         '</div>',
         overNote,
+        rapLongNote(r),
+        overBlock,
         woclNote,
         dhNote,
         renderTimeline(F, r),
+        '<div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">Not checked: hours of earlier days, extensions, rest.</div>',
       '</div>'
     ].join('');
     PB.renderIcons(resultsEl);
@@ -7236,6 +7267,11 @@ PB.helpCard = (function() {
     return '<div role="alert" style="margin-top:8px;padding:8px 10px;border-radius:4px;background:var(--danger-bg);' +
       'border-left:3px solid var(--danger);font-size:13px;color:var(--text-primary);">' +
       '<b>' + escapeHtml(title) + '</b> ' + escapeHtml(message) + '</div>';
+  }
+  // When the limit is gone already, rapOverText says it
+  function rapLongNote(r) {
+    return r.rapLong && !r.overAtReport ? noLegalNote('Check the RAP start.', 'A RAP is at most 14 hours (117.21). This one starts ' +
+      PB.legacy.far117.formatTime(r.reportZ - r.rapStartZ) + ' before the report.') : '';
   }
   function rapOverText(r) {
     var at = function(z) { return APTTZ.fmtHHMM(z + r.baseAt(z)) + (F.baseCity ? ' (' + F.baseCity + ')' : ' (base)'); };
@@ -7294,11 +7330,19 @@ PB.helpCard = (function() {
 
       // No takeoff possible any more: say why, and keep no time that looks normal
       r.noTakeoff = null;
+      var flown = flightTimeWith(leg, flightMins, txInMins, txOutMins, blockMins);
       if (r.overAtReport) {
         r.noTakeoff = rapOverText(r);
-      } else if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
-        r.noTakeoff = 'To block in by the limit (' + localAt(LLBI_Z, r.lattTo) + '), ' + (PUSH_Z != null ? 'pushback' : 'takeoff') + (leg ? ' of ' + legName(leg) : '') + ' would have to be at ' +
-          localAt(PUSH_Z != null ? PUSH_Z : LATT_Z, r.lattFrom) + ', not after the report (' + localAt(r.reportZ, r.lattFrom) + ').';
+      } else {
+        var why = [];
+        if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
+          why.push('To block in by the limit (' + localAt(LLBI_Z, r.lattTo) + '), ' + (PUSH_Z != null ? 'pushback' : 'takeoff') + (leg ? ' of ' + legName(leg) : '') + ' would have to be at ' +
+            localAt(PUSH_Z != null ? PUSH_Z : LATT_Z, r.lattFrom) + ', not after the report (' + localAt(r.reportZ, r.lattFrom) + ').');
+        }
+        if (flown > r.maxBlock) {
+          why.push('Flight time' + (leg ? ' up to and including ' + legName(leg) : '') + ' would be ' + legacy.formatTime(flown) + ', at most ' + legacy.formatTime(r.maxBlock) + ' is allowed (117.11).');
+        }
+        r.noTakeoff = why.join(' ') || null;
       }
       if (r.noTakeoff) { LATT_Z = null; PUSH_Z = null; }
 
@@ -7328,6 +7372,18 @@ PB.helpCard = (function() {
       showError(root.querySelector('#f117-latt-results'), 'No latest takeoff', e);
       if (!opts.silent) PB.log.error('FAR 117 LATT error', { error: String(e && e.message || e) });
     }
+  }
+
+  // Flight time (gate to gate) of the operating legs before this one, and of this one. Later legs don't count: LATT is for one leg.
+  function flightTimeWith(leg, flightMins, txInMins, txOutMins, blockMins) {
+    var before = 0, own = blockMins;
+    if (leg) F.legs.slice(0, F.legs.indexOf(leg)).forEach(function(l) { if (!l.isDH) before += legBlock(l) || 0; });
+    if (flightMins != null) {
+      own = flightMins + txInMins + (txOutMins || 0);
+      // taxi out not typed: the block, when it is longer, knows more
+      if (txOutMins == null) own = Math.max(own, (leg && !F.latt.blockTyped ? legBlock(leg) : PB.legacy.far117.parseFlexMins(F.latt.blockRaw, false)) || 0);
+    }
+    return before + (own || 0);
   }
 
   // '17:20L', with legs '17:20L MCO'
@@ -7360,6 +7416,7 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-latt-results');
     el.innerHTML = [
       r.unsure.limit ? unsureNote(r) + '<div style="height:10px;"></div>' : '',
+      rapLongNote(r) ? rapLongNote(r) + '<div style="height:10px;"></div>' : '',
       r.lattDoubt ? noLegalNote('Check the times.', r.lattDoubt) + '<div style="height:10px;"></div>' : '',
       '<div style="display:grid; gap:10px;">', rows.join(''), '</div>',
       '<div id="f117-countdown" class="u-mono" style="margin-top:14px; padding:12px 14px; background:var(--bg-subtle); border-radius:var(--r-lg); font-size:var(--text-footnote); color:var(--text-tertiary); display:flex; gap:24px; flex-wrap:wrap;"></div>'
@@ -7371,7 +7428,7 @@ PB.helpCard = (function() {
   function lattRow(code, label, zMins, place, tone, note) {
     var legacy = PB.legacy.far117;
     var zWrapped = ((zMins % 1440) + 1440) % 1440;
-    var dayNote = zMins < 0 ? ' (prev)' : zMins >= 1440 ? ' (+1)' : '';
+    var dayNote = legacy.dayMark(zMins);
     var zStr = pad2(Math.floor(zWrapped/60)) + ':' + pad2(zWrapped%60) + 'Z' + dayNote;
     var lStr = localAt(zMins, place);
     var toneClass = 'badge--' + (tone || 'default');
@@ -7475,12 +7532,6 @@ PB.helpCard = (function() {
   }
 
   function pad2(n) { return String(n).padStart(2, '0'); }
-
-  function clockFmt(mins) {
-    var w = ((mins % 1440) + 1440) % 1440;
-    var next = mins >= 1440 ? ' (+1)' : '';
-    return pad2(Math.floor(w / 60)) + ':' + pad2(w % 60) + next;
-  }
 
   function fmtElapsed(m) {
     var h = Math.floor(m / 60), mm = m % 60;
@@ -7759,7 +7810,7 @@ PB.helpCard = (function() {
     }
 
     var footnote = isAug
-      ? '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Rest class depends on the facility type available on layover. Class 1 = horizontal bunk in quiet area. Class 2 = horizontal bunk w/less isolation. Class 3 = reclining seat w/leg rest. Table C applies to all augmented ops; segments are not a factor.</p>'
+      ? '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Rest class depends on the facility type available on layover. Class 1 = horizontal bunk in quiet area. Class 2 = horizontal bunk w/less isolation. Class 3 = reclining seat w/leg rest. Table C applies to all augmented ops, with at most 3 flight segments.</p>'
       : '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Row is determined by scheduled report time at home base (local). Column is the number of flight segments in the duty period. Columns 8+ use the 7-segment limit.</p>';
 
     PB.ui.modal({
@@ -8086,7 +8137,7 @@ PB.helpCard = (function() {
       if (!R.anchorTime) throw new Error('Anchor time required (HH:MM).');
 
       var anchor = legacy.parseDateTime(R.anchorDate, normalizeTime(R.anchorTime) || R.anchorTime);
-      if (!anchor) throw new Error('Invalid date/time. Use HH:MM or HHMM.');
+      if (!anchor) throw new Error(normalizeTime(R.anchorTime) ? 'This date or time doesn\'t exist.' : 'Invalid date/time. Use HH:MM or HHMM.');
 
       var win = legacy.compute168(anchor, R.mode);
       if (!win) throw new Error('Could not compute window.');
@@ -8189,7 +8240,7 @@ PB.helpCard = (function() {
     } else if (R.proposedDate || R.proposedTime) {
       verdictHtml = '<div class="r168-verdict" data-tone="muted">' +
         '<span data-icon="info"></span>' +
-        '<div>' + (R.proposedDate && R.proposedTime ? 'The proposed time can\'t be read. Use HH:MM or HHMM.' : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
+        '<div>' + (R.proposedDate && R.proposedTime ? (normalizeTime(R.proposedTime) ? 'The proposed date or time doesn\'t exist.' : 'The proposed time can\'t be read. Use HH:MM or HHMM.') : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
       '</div>';
     }
 
