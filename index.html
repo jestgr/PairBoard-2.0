@@ -3323,8 +3323,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 32,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
-  build: '2026.12.29',
+  patch: 33,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
@@ -5928,7 +5928,7 @@ PB.helpCard = (function() {
     F.result = null;
     clearLATT(root);
     root.querySelector('#f117-results').innerHTML = '<div class="card"><div class="card__body" role="status" style="font-size:13px;color:var(--text-secondary);">' +
-      escapeHtml(F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div>';
+      '<div style="font-weight:600;">No limit yet</div><div>' + escapeHtml(F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div></div>';
   }
   // Block or taxi time changed: only the latest takeoff goes.
   function lattInputChanged(root) {
@@ -6876,7 +6876,7 @@ PB.helpCard = (function() {
         list.push({ code: code, text: 'Its takeoffs and landings have no Zulu time: whether they are inside the limit is not certain.' });
       }
     });
-    return { list: list, limit: limit, noBase: !F.baseCity ? label(clocks.base) : '' };
+    return { list: list, limit: limit, noBase: !F.baseCity ? label(clocks.base) : '', noDate: !F.dutyDate };
   }
   function unsureNote(r) {
     var u = r.unsure, box = function(border, bg, inner) {
@@ -6892,6 +6892,7 @@ PB.helpCard = (function() {
     if (u.noBase) {
       out += box('var(--info)', 'var(--bg-subtle)', 'No base city filled in: the table is read with the time of ' + escapeHtml(u.noBase) + '.');
     }
+    if (u.noDate) out += box('var(--info)', 'var(--bg-subtle)', 'No duty date filled in: today\'s date is used for summer or winter time.');
     return out;
   }
   function wireUnsure(host, root, r) {
@@ -14990,7 +14991,7 @@ PB.rotationView = (function() {
 
     function absField(label, id) {
       return '<div class="field"><div class="field__label">' + label + '</div>' +
-        '<input type="number" class="input u-mono" min="0" max="31" value="' + (simState.inputs[id] || 0) + '" id="res-input-' + id + '" style="width:90px;"></div>';
+        '<input type="number" class="input u-mono" min="0" max="31" value="' + (simState.inputs[id] == null ? '' : simState.inputs[id]) + '" id="res-input-' + id + '" style="width:90px;"></div>';
     }
   }
 
@@ -18565,11 +18566,13 @@ PB.rotationView = (function() {
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Dropped Days (Open Coverage Cost)</div>',
             '<div style="margin-bottom:6px;">' + dropChips + '</div>',
+            '<div class="rc-summary-box__value" style="color:var(--danger);">Days below 0 added up: ' + shown(evalResult.dropSum) + '</div>',
           '</div>',
 
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Picked Up Days (Relief Coverage)</div>',
             '<div style="margin-bottom:6px;">' + pickChips + '</div>',
+            '<div class="rc-summary-box__value" style="color:var(--success);">Days below 0 added up: ' + shown(evalResult.pickSum) + '</div>',
           '</div>',
         '</div>',
 

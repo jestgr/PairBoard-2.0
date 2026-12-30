@@ -160,3 +160,8 @@ test('the RAP start field shows only while RAP is on', () => {
   const shown = (on) => openPage(state({ rapEnabled: on, rapStartRaw: '0300' }), NOW).whole().match(/id="f117-rap-time-wrap" style="([^"]*)"/)[1];
   assert.deepStrictEqual([shown(false).match(/display:\w+/g), shown(true).match(/display:\w+/g)], [['display:none'], ['display:flex']]);
 });
+
+test('no duty date: said that today counts', () => {
+  assert.match(text(openPage(state({ dutyDate: null }), NOW).results()), /No duty date filled in: today's date is used/);
+  assert.doesNotMatch(text(openPage(state(), NOW).results()), /No duty date/);
+});
