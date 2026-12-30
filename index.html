@@ -11522,6 +11522,7 @@ PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
 window.applyFilters            = applyFilters;
 window._appStateRef            = appState;
+window._pbBidSchedule          = DELTA_BID_SCHEDULE;   // Res Coverage: which bid month today is
 PB.pairings.reload = function() {
   _dataLoaded = false;
   _dbFailed   = false; // allow one retry on explicit reload
@@ -17839,7 +17840,7 @@ PB.rotationView = (function() {
   // 31 Dec is already JAN. The loaded package has no say: next month's is often loaded early.
   function codeOf(idx) { return MONTH_CODES[idx % 12]; }
   function bidPeriodOf(idx) {
-    var y = Math.floor(idx / 12), cfg = DELTA_BID_SCHEDULE[codeOf(idx)];
+    var y = Math.floor(idx / 12), cfg = window._pbBidSchedule[codeOf(idx)];
     return {
       start: new Date(cfg.isPrevYearStart ? y - 1 : y, cfg.startMonth, cfg.startDay),
       end: new Date(y, cfg.endMonth, cfg.endDay)

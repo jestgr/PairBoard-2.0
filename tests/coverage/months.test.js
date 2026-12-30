@@ -11,6 +11,8 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(process.env.PB_HTML || path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const schedule = html.slice(html.indexOf('var DELTA_BID_SCHEDULE = {'), html.indexOf('function deriveBidPeriodFromMonth'));
+// the table lives inside the Pairings script's own closure: the module sees only what that hands out
+const exported = html.match(/^window\._pbBidSchedule\s*=[^\n]*/m)[0];
 const at = html.indexOf('Reserve requirements analyzer & trip trade validator');
 const from = html.indexOf('(function() {\n  "use strict";', at);
 const code = html.slice(from, html.indexOf('\n})();', from) + 6);
@@ -39,7 +41,7 @@ function app(today, disk = {}) {
     },
   };
   vm.createContext(box);
-  vm.runInContext(schedule + '\n' + code, box, { filename: 'index.html#coverage' });
+  vm.runInContext('(function() {' + schedule + exported + '\n})();\n' + code, box, { filename: 'index.html#coverage' });
   mod.init();
   const rc = box.PB.resCoverage;
   const draw = () => mod.render(root);
