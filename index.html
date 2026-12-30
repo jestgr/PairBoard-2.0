@@ -5133,7 +5133,7 @@ PB.help = {
     ],
     reserve: [
       { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
-      { b: 'Structure', t: 'X-days, on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
+      { b: 'Structure', t: 'X-days (CQ doesn\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
       { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
       { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
       { b: 'RAW', t: 'your score, rounded, and group; D is a full month.', at: [['RAW', 'data-v="raw"']] }
@@ -14896,9 +14896,9 @@ PB.rotationView = (function() {
 
     var vac = simState.inputs.vac, cq = simState.inputs.cq, qual = simState.inputs.qual,
         alp = simState.inputs.alp || 0, leave = simState.inputs.leave, other = simState.inputs.other;
-    // ALP days count as available work days for X-day proration (12.M)
+    // CQ and ALP days count as available for X-day proration: they don't cut X-days
     var nonCQAbsence = vac + qual + leave + other;
-    var daysFor12M = Math.max(0, bidDays - nonCQAbsence - cq);
+    var daysFor12M = Math.max(0, bidDays - nonCQAbsence);
 
     // Proration tables go up to 31 days; clamp the lookup index for
     // longer periods (e.g. month boundary + 1 carry day) but DO NOT
@@ -14915,9 +14915,9 @@ PB.rotationView = (function() {
     source = 'pwa';
     var xdays = xdaysFor(daysFor12M);
 
-    // CQ is already out of daysFor12M (it is a day not available); only ALP is still in there
-    var onCallDays = Math.max(0, daysFor12M - xdays - alp);
-    var scRow = SHORT_CALL_TABLE[lookupIdx];
+    // CQ and ALP days are still in daysFor12M: each comes off once here
+    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq);
+    var scRow = SHORT_CALL_TABLE[Math.min(Math.max(0, daysFor12M - cq), 31)];     // short calls are prorated for CQ, as training
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
     var calc = {
@@ -14937,7 +14937,7 @@ PB.rotationView = (function() {
       '<div class="card"><div class="card__header"><h3 class="card__title">Absence & Leave Days This Period</h3></div>' +
         '<div class="card__body">' +
           '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">' +
-            'Enter days where you are not available. ALP counts as work availability for X-day proration. ' +
+            'Enter days where you are not available. ALP and CQ days don\'t cut your X-days. ' +
             'Numbers persist while the app is open and feed the X-Day Simulator.</div>' +
           '<div class="field-row" style="display:flex;flex-wrap:wrap;gap:8px;">' +
             absField('Vacation','vac') + absField('CQ','cq') + absField('Qual','qual') +
