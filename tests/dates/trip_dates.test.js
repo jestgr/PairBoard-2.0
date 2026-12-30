@@ -122,15 +122,17 @@ test('P11: every bid month without dates follows the one before, no gap or overl
     const r = c.deriveBidPeriodFromMonth();
     return [key(r.start), key(r.end), r.days];
   };
-  const imp = {};                             // the importer's own copy of the table
+  const table = { appState: {} };
+  vm.runInNewContext(src, table);
+  const imp = { window: { _pbBidPeriods: table.BidPeriods } };   // the importer asks the same function
   vm.runInNewContext(between('function parseBidPeriod(', '// MONTHLY TIMELINE PARSING (page 2)'), imp);
-  let last = '2026-12-30';                    // the end of DEC 2026
+  let last = '2026-12-31';                    // the end of DEC 2026, as printed
   for (const year of [2027, 2028, 2029]) {    // 2028 is a leap year
     for (const mon of MON) {
       const [start, end, days] = app(mon, year);
       assert.strictEqual(start, plus(last, 1), `${mon} ${year} starts the day after the month before ends`);
       const r = imp.parseBidPeriod('', mon, year);
-      assert.deepStrictEqual([r.start, r.end, r.days], [start, end, days], `${mon} ${year}: both tables`);
+      assert.deepStrictEqual([r.start, r.end, r.days], [start, end, days], `${mon} ${year}: the importer too`);
       last = end;
     }
     assert.deepStrictEqual(app('FEB', year), [`${year}-01-31`, `${year}-03-01`, year === 2028 ? 31 : 30]);
