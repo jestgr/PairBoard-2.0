@@ -65,3 +65,11 @@
 - 2026-12-29 — Rotation: reading an original again after Clear or a new search no longer crashes (task/brief-pairboard-sit-periods) — roll back: git revert 125eb99
 - 2026-12-29 — Bid periods come from the packages' printed dates, then the table; December 2026 ends on the 31st; Res Coverage keeps a finished month 3 days; v2.0.32 (task/brief-pairboard-sit-periods) — roll back: git revert 2f140a6
 - 2026-12-29 — A duty limit printed with a space ("6.56/  9.30") is no longer read as a turn: no false "Turn 9.30 (long)", and a new import keeps the PWA maximum (task/brief-pairboard-sit-periods) — roll back: git revert fb7f7df
+- 2026-12-30 — FAR 117: RAP on without a usable start gives no limit; a changed input clears the result; an emptied or unreadable field no longer keeps the old value (task/brief-pairboard-safe-limits) — roll back: git revert f97152a
+- 2026-12-30 — one reader for typed times (`PB.readTime`): .45 is 0:45, minutes over 59 are refused; Reserve, RAW, filters and commute times mark what can't be read and give no result (task/brief-pairboard-safe-limits) — roll back: git revert 0fda95c
+- 2026-12-30 — Res Coverage: trade rules by dropped day, holiday periods, "may be refused", no verdict for a day without numbers (task/brief-pairboard-safe-limits) — roll back: git revert bc2d61a
+- 2026-12-30 — RAW: absent days at the reserve guarantee, on-call days of a full month, score rounded before the group (task/brief-pairboard-safe-limits) — roll back: git revert 663c2df
+- 2026-12-30 — Reserve Structure: CQ days no longer cut X-days (task/brief-pairboard-safe-limits) — roll back: git revert 5168a89
+- 2026-12-30 — bid periods as in the contract table; printed dates are marked and win; saved dates from the old table are ignored (task/brief-pairboard-safe-limits) — roll back: git revert d0d6f4a
+- 2026-12-30 — FAR 117: deadheads after the last operating leg don't count as segments, "Not acclimated" switch, latest takeoff = pushback + taxi out, Taxi in removed (task/brief-pairboard-safe-limits) — roll back: git revert b32c4c9
+- 2026-12-30 — v2.0.33: update tests from v2.0.32, an empty duty date says today counts, trade sums shown (task/brief-pairboard-safe-limits) — roll back: git revert d74c583

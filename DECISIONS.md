@@ -325,3 +325,16 @@
 - **Deadlines needed no change of its own**: it reads the loaded package's dates, which are corrected on loading.
 - **Split duty limits are joined only among a leg's trailing fields**, so the last-day "BLK/  MINREST" line and the hotel line are untouched. A duty's last leg has no turn: the parser clears it, and `legTurn` ignores it in saved packages.
 - **Saved packages keep their missing PWA maximum** until imported again: only the false turn is ignored. Alt: rebuild limits from saved lines (not asked).
+
+## 2026-12-30 — no wrong answer without a warning (task/brief-pairboard-safe-limits) (opus)
+- **A field that can't be read gives no result**, is marked, and is named. Alt: keep the last good value or a default: that is how a wrong limit looked right.
+- **A changed input clears the FAR 117 result** until Calculate. Alt: calculate on every key: half-typed times would flash limits.
+- **One time reader, `PB.readTime(text, kind)`** (clock, hours, minutes). Alt: fix the old readers one by one.
+- **A day without coverage numbers has null, not 0**, and a trade with one gets no verdict. Days seeded as 0/0 by v2.0.32 in a month never imported become null.
+- **`dropSum` / `pickSum` add only the days below 0**: positive days neither cost nor help.
+- **Bid dates carry a mark `bidPeriodPrinted`** when read from a package or typed. Unmarked dates that match the old wrong table are ignored. Not covered: a saved period with one printed end and one from the old table.
+- **Segments: all legs up to the last operating one.** Only deadheads: all count. A typed number stays (`segmentsTyped`); saved by v2.0.32, a number other than the legs is taken as typed.
+- **Not acclimated takes 30 minutes off Tables B and C**, not off flight time; the 72 h / 36 h rule is said, not worked out. Alt: work it out: the app doesn't know the pilot's last days.
+- **Latest pushback = block-in limit − block; takeoff = pushback + taxi out.** Block holds both taxis. Without a taxi-out time only the pushback is shown. The Taxi in box is gone: a box that counts for nothing misleads. `computeLATT` keeps its arguments.
+- **Not changed, open: a paste of several legs adds up all blocks without the ground time between them**, so the pushback shown is too late for the first leg. The Office Manager decides.
+- **Not changed: a pasted duty takes the current year** (a January duty pasted in December gets the wrong year; the clock-change offset depends on it).

@@ -7,8 +7,8 @@ Checked at the start: v2.0.32 is live.
 What is on the screen is what counts, or there is no result; reserve, trade and bid-period rules as in the contract.
 
 ## Done when
-- [ ] Sections 1-7 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
-- [ ] Report: LATT old and new for three examples; what Android must take over.
+- [x] Sections 1-7 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
+- [x] Report: LATT old and new for three examples; what Android must take over.
 
 ## Progress
 - [x] 1 RAP without a usable start, and the same pattern in other fields
@@ -18,7 +18,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] 5 CQ does not cut X-days
 - [x] 6 Bid periods
 - [x] 7 FAR 117: segments, not acclimated, LATT
-- [ ] Update test from v2.0.32, version, help, docs
+- [x] Update test from v2.0.32, version, help, docs
 
 ## Open questions
-None yet.
+1. Paste of several legs: block is the sum of all legs, without the ground time between them, so the latest pushback is too late for the first leg. Which leg should LATT be for? (Not changed.)
