@@ -93,3 +93,6 @@
 - 2026-12-30 — Reserve numbers are found with any file name; when they aren't, the Reserve screen says so (task/brief-pairboard-red-eye) — roll back: git revert 3aeefac
 - 2026-12-30 — v2.0.35: version, decisions (task/brief-pairboard-red-eye) — roll back: not on its own: it carries the version number
 - 2026-12-30 — Layover date and weekday filters count every night of the layover, from the landing to the day before the next departure (task/brief-pairboard-red-eye) — roll back: git revert 865450e
+- 2026-12-30 — PBS text: a layover's city, length and night on one line; a layover date range is a line now; lines the handbook doesn't show are marked (task/brief-pairboard-layover-on) — roll back: git revert 5672fbd
+- 2026-12-30 — "Layover On" in + Add Filter: night, city and length of the same layover; older layover filters can be edited; Award marks the departures that fit, also by date alone (task/brief-pairboard-layover-on) — roll back: git revert 81bec83, before the PBS text
+- 2026-12-30 — v2.0.36: filter lines are readable on a phone, version, decisions (task/brief-pairboard-layover-on) — roll back: not on its own: it carries the version number

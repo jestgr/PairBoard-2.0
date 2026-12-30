@@ -387,3 +387,14 @@
 - **Our own choice: a landing just after midnight counts on the date it lands**, not the evening before. **A layover without a midnight counts on its one date.** PBS doesn't say how it treats either.
 - **Not covered**: a first duty with check-in before and departure after midnight: its departure is taken to be on the trip's first day. None in the package here.
 - **The PBS text of these filters is unchanged.** "PBS has no such line" at the date range is doubtful: the handbook has a layover date as a part of a layover station. Reported.
+
+## 2026-12-30 — Layover On: city, length and night of one layover (task/brief-pairboard-layover-on) (opus)
+- **One new filter type, `layover-on`**: a night (`dates`, `start` + `end`, or `dows`), `cities`, `length`. `layoverAsks` turns it into two tests, `layoverOn` asks both of the same layover. At least a night, or a city and a length.
+- **`layover-dow` and `layover-range` stay as they are saved** and go through the same code; editing one saves it as `layover-on`. Alt: convert on reading: a bid file saved again would then no longer open in an older app or the Android app.
+- **Only layover filters have ✎.** The other filters can still only be removed and added again.
+- **Award with a date marks trips, by departure**: `p._awardDays`, a green "✓ Dec 5" on the card and a box in the trip's window. This also holds for the other filters by date in older bids (departure weekday, carry-out), which marked nothing either. Awards without a date still only move the trip to the top.
+- **Longer and shorter don't include the length itself**, Between does: as PBS writes it (`> 030:00`) and as the Layover Duration filter works.
+- **PBS text: `details` on a condition**, printed with "And" in the order length, night. Dates keep the app's style with the year. "and" between two dates is small, as in the brief; between two lengths it is "And", as in the other lines.
+- **A range of one night is written as that date.**
+- **`cautions`**, next to `differs`: a layover night without a city, weekdays for a layover (no example in the handbook), and two layover Ifs on one line. Not said when the city If is "Every". It never says that PBS lacks a line.
+- **The date picker goes on after the period's end** by the longest trip in the package: a trip can still be away then.

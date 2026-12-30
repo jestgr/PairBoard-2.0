@@ -2683,8 +2683,8 @@ button.cm-item:hover b { text-decoration:underline; }
 }
 .pb-why-box { background:rgba(245,158,11,0.08); border:1px solid #f59e0b; color:#b45309; padding:8px 12px;
   border-radius:6px; font-size:11px; margin-bottom:10px; min-width:0; }
-.pb-award-box { background:rgba(16,185,129,0.08); border-color:#10b981; color:#047857; }
-.award-days { background:rgba(16,185,129,0.15); border:1px solid #10b981; color:#047857; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; cursor:default; }
+.pb-award-box { background:rgba(16,185,129,0.08); border-color:#10b981; color:var(--pb-green); }
+.award-days { background:rgba(16,185,129,0.15); border:1px solid #10b981; color:var(--pb-green); font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; cursor:default; }
 .pb-why-line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; padding:1px 0; }
 .pb-why-line.open { white-space:normal; overflow-wrap:anywhere; }
 #pb-pairing-cal-reason { margin-top:6px; font-size:11px; color:#b45309; }
@@ -3344,7 +3344,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 35,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 36,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -17567,18 +17567,17 @@ PB.rotationView = (function() {
           var modeLabel = f.type === 'prefer-off' ? 'Off' : f.mode === 'award' ? 'Award' : (f.mode === 'set-condition' ? 'Set Cond' : 'Avoid');
           var modeClass = f.type === 'prefer-off' ? 'setcond' : f.mode === 'award' ? 'prefer' : (f.mode === 'set-condition' ? 'setcond' : 'avoid');
 
-          return '<div class="pb-occ-filter-card" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:var(--r-md);margin-bottom:6px;">' +
+          return '<div class="pb-occ-filter-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:var(--r-md);margin-bottom:6px;">' +
             '<span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--text-tertiary);min-width:24px;">#' + (idx + 1) + '</span>' +
             '<span class="pb-occ-filter-card__mode pb-occ-filter-card__mode--' + modeClass + '" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;background:' + (modeClass === 'prefer' ? 'rgba(16,185,129,0.15)' : modeClass === 'setcond' ? 'rgba(139,92,246,0.15)' : 'rgba(239,68,68,0.15)') + ';color:' + (modeClass === 'prefer' ? '#047857' : modeClass === 'setcond' ? '#6d28d9' : '#b91c1c') + ';">' + modeLabel + '</span>' +
-            '<span class="pb-occ-filter-card__text" style="flex:1;font-size:12px;font-weight:500;color:var(--text-primary);">' +
-              PB.escapeHtml(filterDescription({ type: f.type, subtype: f.subtype, mode: f.mode, params: f.params })) +
+            '<span class="pb-occ-filter-card__text" style="flex:1 1 170px;font-size:12px;font-weight:500;color:var(--text-primary);">' +
+              PB.escapeHtml(filterDescription({ type: f.type, subtype: f.subtype, mode: f.mode, params: f.params })) + (PB.bid.isLayoverNight(f.type) ? edit(idx, null) : '') +
               (f.and || []).map(function(c, j) {
                 return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) + (PB.bid.isLayoverNight(c.type) ? edit(idx, j) : '') +
                   ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;font-size:10px;" onclick="window.pbRemoveIf(' + idx + ', ' + j + ')" title="Remove this If">✕</button></div>';
               }).join('') +
             '</span>' +
-            '<div class="pb-occ-filter-card__actions" style="display:flex;gap:4px;align-items:center;">' +
-              (PB.bid.isLayoverNight(f.type) ? edit(idx, null) : '') +
+            '<div class="pb-occ-filter-card__actions" style="margin-left:auto;display:flex;gap:4px;align-items:center;">' +
               (f.type === 'prefer-off' ? '' : '<button class="btn btn--ghost btn--sm" style="font-size:11px;white-space:nowrap;" onclick="window.pbAddIf(' + idx + ')" title="Add another If to this line: the line then applies only when every If is true">+ If</button>') +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', -1)" title="Move Up in Priority Ladder" ' + (isFirst ? 'disabled style="opacity:0.3;"' : '') + '>▲</button>' +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', 1)" title="Move Down in Priority Ladder" ' + (isLast ? 'disabled style="opacity:0.3;"' : '') + '>▼</button>' +
