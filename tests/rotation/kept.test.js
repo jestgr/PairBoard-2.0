@@ -65,7 +65,7 @@ test('a package without printed dates gets the year nearest to today', () => {
   const day = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
   const c = load({ now: '2026-12-20T12:00:00' });
   const jan = c.packageMeta({ bidMonth: 'JAN' }), dec = c.packageMeta({ bidMonth: 'DEC', bidPeriodStart: '', bidPeriodEnd: '' });
-  assert.deepStrictEqual([day(jan.start), day(jan.end), day(dec.start)], [[2026, 12, 31], [2027, 1, 30], [2026, 11, 30]]);
+  assert.deepStrictEqual([day(jan.start), day(jan.end), day(dec.start)], [[2027, 1, 1], [2027, 1, 30], [2026, 12, 1]]);
   assert.deepStrictEqual(day(c.packageMeta({ bidMonth: 'DEC', bidPeriodStart: '2025-12-01', bidPeriodEnd: '2025-12-31' }).start), [2025, 12, 1]);
 });
 
