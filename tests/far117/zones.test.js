@@ -184,7 +184,7 @@ test('latest takeoff after the clock change is shown in the new time', () => {
   const page = openPage(state({ dutyDate: '2026-10-31', report: '2300', latt: { blockRaw: '0200', taxiOutRaw: '', taxiInRaw: '' } }));
   page.latt();
   assert.match(text(page.lattCard()), /Latest Legal Block-In 13:00Z \(\+1\) 08:00L/);      // EST
-  assert.match(text(page.lattCard()), /Latest Acceptable Takeoff .* 11:00Z \(\+1\) 06:00L/);
+  assert.match(text(page.lattCard()), /Latest Pushback .* 11:00Z \(\+1\) 06:00L/);
 });
 
 test('WOCL on the day of the change follows the base clock', () => {

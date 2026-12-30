@@ -17,7 +17,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] 4 RAW
 - [x] 5 CQ does not cut X-days
 - [x] 6 Bid periods
-- [ ] 7 FAR 117: segments, not acclimated, LATT
+- [x] 7 FAR 117: segments, not acclimated, LATT
 - [ ] Update test from v2.0.32, version, help, docs
 
 ## Open questions

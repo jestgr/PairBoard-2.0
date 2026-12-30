@@ -4849,14 +4849,14 @@ PB.legacy.far117 = (function() {
 
   // ── LATT math (§117.17 derivative) ──────────────────────────────
   // LLBI = Latest Legal Block-In      = reportMins + maxFDP
-  // LATT = Latest Acceptable Takeoff  = LLBI − block − taxiIn
-  // PUSH = Latest Pushback            = LATT − taxiOut
+  // PUSH = Latest Pushback            = LLBI − block     (block is out to in: both taxis are in it)
+  // LATT = Latest Acceptable Takeoff  = PUSH + taxi out  (null without a taxi-out time)
+  // taxiInMins is not used any more; it keeps its place for callers.
   function computeLATT(reportMins, maxFDP, blockMins, taxiInMins, taxiOutMins) {
     if (reportMins == null || maxFDP == null) return null;
     var LLBI = reportMins + maxFDP;
-    var LATT = blockMins != null ? LLBI - blockMins - (taxiInMins || 0) : null;
-    var PUSH = (LATT != null && taxiOutMins != null && taxiOutMins > 0) ? LATT - taxiOutMins : null;
-    return { LLBI: LLBI, LATT: LATT, PUSH: PUSH };
+    var PUSH = blockMins != null ? LLBI - blockMins : null;
+    return { LLBI: LLBI, LATT: PUSH != null && taxiOutMins != null ? PUSH + taxiOutMins : null, PUSH: PUSH };
   }
 
   function pad2(n) { return String(n).padStart(2, '0'); }
@@ -5120,8 +5120,8 @@ PB.help = {
       { b: 'Pre-Awards', t: 'booked days; Pairings can hide trips that clash.', at: [['📋 Pre-Awards', 'id="pb-cal-pa-btn" '], ['⊘ Pre-Awards', "'⊘ Pre-Awards' +"]] }
     ],
     far117: [
-      { b: 'FDP / LATT', t: 'duty limit and latest acceptable takeoff.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
-      { b: 'On RAP', t: 'fill in the RAP start, or there is no limit.', at: [['On RAP (§117.21)', 'id="f117-rap-on"']] },
+      { b: 'FDP / LATT', t: 'duty limit, latest pushback; with taxi out, latest takeoff.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
+      { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
       { b: '📸 📝', t: 'fill it in from a screenshot or pasted text.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
@@ -5672,6 +5672,8 @@ PB.helpCard = (function() {
       reportMins: null,        // local minutes (at departure airport)
       depApt: '',              // departure airport IATA (for Z conversion)
       segments: 1,
+      segmentsTyped: false,    // the pilot typed the number: marking a leg deadhead doesn't change it
+      notAcclimated: false,    // 30 minutes less (Tables B and C)
       crewType: '2pilot',
       restClass: '1',
       baseCity: '',
@@ -5687,7 +5689,7 @@ PB.helpCard = (function() {
       rapStartRaw: '',         // HHMM local at base (Z for calculations)
 
       // LATT inputs
-      latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' }
+      latt: { blockRaw: '', taxiOutRaw: '' }
     };
   }
 
@@ -5867,6 +5869,11 @@ PB.helpCard = (function() {
             '</div>',
           '</div>',
 
+          '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--text-secondary);margin-top:8px;">',
+            '<input type="checkbox" id="f117-not-acclimated"' + (F.notAcclimated ? ' checked' : '') + '> Not acclimated',
+          '</label>',
+          '<div class="field__hint">30 minutes less. 72 hours in the new theater or 36 hours free from duty makes you acclimated; until then base time counts.</div>',
+
           '<div id="f117-ocr-status" style="display:none;margin-top:10px;padding:8px 12px;border-radius:6px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);font-size:12px;color:var(--text-secondary);"></div>',
 
           F.legs.length ? renderLegsDisplay() : '',
@@ -5887,8 +5894,6 @@ PB.helpCard = (function() {
               '<input class="input input--mono" id="f117-latt-block" placeholder="H:MM" maxlength="6" value="' + escapeHtml(F.latt.blockRaw) + '">'),
             fieldHtml('Taxi out (mins)',
               '<input class="input input--mono" id="f117-latt-txout" placeholder="MM" maxlength="6" value="' + escapeHtml(F.latt.taxiOutRaw) + '">'),
-            fieldHtml('Taxi in (mins)',
-              '<input class="input input--mono" id="f117-latt-txin" placeholder="MM" maxlength="6" value="' + escapeHtml(F.latt.taxiInRaw) + '">'),
           '</div>',
           '<button class="btn btn--secondary btn--sm" id="f117-latt-calc" style="margin-top:4px;">Calculate LATT</button>',
           '<div id="f117-latt-results" style="margin-top:10px;"></div>',
@@ -5933,10 +5938,17 @@ PB.helpCard = (function() {
     renderResults(root);
   }
 
+  // Segments of the flight duty period: deadheads inside it count, those after the last operating leg don't
+  function countSegments(legs) {
+    for (var i = legs.length - 1; i >= 0; i--) if (!legs[i].isDH) return i + 1;
+    return legs.length;
+  }
+
   // Called from DH toggle buttons in leg display
   window._f117ToggleDH = function(idx) {
     if (!F.legs[idx]) return;
     F.legs[idx].isDH = !F.legs[idx].isDH;
+    if (!F.segmentsTyped) F.segments = countSegments(F.legs);
     saveState();
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
@@ -6037,6 +6049,7 @@ PB.helpCard = (function() {
     bind('f117-segs', 'input', function(e) {
       var n = /^\d+$/.test(e.target.value) ? +e.target.value : 0;
       F.segments = n >= 1 && n <= 10 ? n : null;
+      F.segmentsTyped = true;
       saveState();
       inputChanged(root);
     });
@@ -6074,7 +6087,7 @@ PB.helpCard = (function() {
 
     bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; saveState(); lattInputChanged(root); });
     bind('f117-latt-txout', 'input', function(e) { F.latt.taxiOutRaw = e.target.value; saveState(); lattInputChanged(root); });
-    bind('f117-latt-txin',  'input', function(e) { F.latt.taxiInRaw  = e.target.value; saveState(); lattInputChanged(root); });
+    bind('f117-not-acclimated', 'change', function(e) { F.notAcclimated = e.target.checked; saveState(); inputChanged(root); });
 
     bind('f117-calc', 'click', function() {
       doCalc(root);
@@ -6182,7 +6195,7 @@ PB.helpCard = (function() {
     if (parsed.legs && parsed.legs.length > 0) {
       F.legs = legsFrom(parsed);
       F.depApt = parsed.legs[0].depApt;
-      F.segments = parsed.legs.length;
+      F.segments = countSegments(F.legs);
       unknown = unknownAirports(F.legs);
 
       fillLattBlock(parsed);
@@ -6200,7 +6213,7 @@ PB.helpCard = (function() {
 
   // Before a new duty is read: nothing of the one before stays. Segments are unknown until flights are read.
   function clearDuty() {
-    F.reportRaw = ''; F.reportMins = null; F.depApt = ''; F.dutyDate = null; F.segments = null; F.legs = []; F.latt.blockRaw = '';
+    F.reportRaw = ''; F.reportMins = null; F.depApt = ''; F.dutyDate = null; F.segments = null; F.segmentsTyped = false; F.legs = []; F.latt.blockRaw = '';
   }
 
   // Pasted text also fills the block time for the latest takeoff
@@ -6506,7 +6519,7 @@ PB.helpCard = (function() {
       if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
         F.depApt = F.legs[0].depApt;
       }
-      F.segments = F.legs.length;
+      F.segments = countSegments(F.legs);
       applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
 
       // Check for unknown airports
@@ -6748,6 +6761,7 @@ PB.helpCard = (function() {
 
       // ── Step 3: table lookup using base-adjusted report time ──
       var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass);
+      if (F.notAcclimated) maxFDP -= 30;             // §117.13(b), §117.17(b)
       var maxFT  = legacy.maxFTFromReport
         ? legacy.maxFTFromReport(F.crewType, reportBase)
         : legacy.maxFT(F.crewType);
@@ -6807,6 +6821,7 @@ PB.helpCard = (function() {
 
       F.result = {
         maxFDP: maxFDP,
+        notAcclimated: F.notAcclimated,
         maxFT:  maxFT,
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
@@ -6971,7 +6986,7 @@ PB.helpCard = (function() {
         '</div>',
         unsureNote(r),
         '<div class="f117-summary">',
-          stat('Max FDP',           legacy.formatTime(r.maxFDP)),
+          stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
           stat('Max block',         legacy.formatTime(r.maxBlock)),
           stat('Report (Z/local)',  reportZStr),
           r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
@@ -7033,25 +7048,25 @@ PB.helpCard = (function() {
       if (blockMins == null || blockMins <= 0) {
         throw new Error('Block time required. Use HH:MM, HH.MM, or HHMM.');
       }
-      var txOutMins = F.latt.taxiOutRaw ? legacy.parseFlexMins(F.latt.taxiOutRaw, true) : 0;
-      var txInMins  = F.latt.taxiInRaw  ? legacy.parseFlexMins(F.latt.taxiInRaw,  true) : 0;
-      if (F.latt.taxiOutRaw && txOutMins == null) throw new Error('Invalid taxi out.');
-      if (F.latt.taxiInRaw  && txInMins  == null) throw new Error('Invalid taxi in.');
+      var txOutMins = null;                          // not filled in: only the pushback time is known
+      if (F.latt.taxiOutRaw.trim()) {
+        txOutMins = legacy.parseFlexMins(F.latt.taxiOutRaw, true);
+        if (txOutMins == null) throw new Error('The taxi-out time can\'t be read. Use minutes, like 20.');
+        if (txOutMins >= blockMins) throw new Error('Taxi out can\'t be as long as the block time: block already holds both taxis.');
+      }
 
       // From the legal limit: report + max FDP, or the RAP limit when that is earlier. All in Zulu.
       var r = F.result;
       var atDep = function(z) { return legacy.zuluMinsToLocal(z, r.depAt(z)) + 'L'; };
-      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, txInMins, txOutMins);
+      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, null, txOutMins);
       var LLBI_Z = calc.LLBI, LATT_Z = calc.LATT, PUSH_Z = calc.PUSH;
 
       // No takeoff possible any more: say why, and keep no time that looks normal
       r.noTakeoff = null;
       if (r.overAtReport) {
         r.noTakeoff = rapOverText(r);
-      } else if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
-        r.noTakeoff = 'To block in by the limit (' + atDep(LLBI_Z) + '), ' +
-          (PUSH_Z != null ? 'pushback' : 'takeoff') + ' would have to be at ' +
-          atDep(PUSH_Z != null ? PUSH_Z : LATT_Z) + ', not after the report (' + atDep(r.reportZ) + ').';
+      } else if (PUSH_Z <= r.reportZ) {
+        r.noTakeoff = 'To block in by the limit (' + atDep(LLBI_Z) + '), pushback would have to be at ' + atDep(PUSH_Z) + ', not after the report (' + atDep(r.reportZ) + ').';
       }
       if (r.noTakeoff) { LATT_Z = null; PUSH_Z = null; }
 
@@ -7062,7 +7077,6 @@ PB.helpCard = (function() {
       r.LATT_Z = LATT_Z;
       r.PUSH_Z = PUSH_Z;
       F.result.blockMins = blockMins;
-      F.result.txInMins = txInMins;
       F.result.txOutMins = txOutMins;
 
       renderResults(root); // re-render main result card so timeline picks up LATT marker
@@ -7070,7 +7084,7 @@ PB.helpCard = (function() {
       startCountdown(root);
       updateRawDump(root);
       if (!opts.silent) PB.log.info('FAR 117 LATT calculated', {
-        blockMins: blockMins, txIn: txInMins, txOut: txOutMins,
+        blockMins: blockMins, txOut: txOutMins,
         LLBI_Z: LLBI_Z, LATT_Z: LATT_Z, PUSH_Z: PUSH_Z
       });
     } catch (e) {
@@ -7087,16 +7101,15 @@ PB.helpCard = (function() {
       wireUnsure(root.querySelector('#f117-latt-results'), root, r);
       return;
     }
-    if (!r || r.LATT_Z == null) return;
+    if (!r || r.PUSH_Z == null) return;
     var legacy = PB.legacy.far117;
     var rows = [];
     rows.push(lattRow('LLBI',  'Latest Legal Block-In',  r.LLBI_Z, r.depAt(r.LLBI_Z), 'success'));
-    rows.push(lattRow('LATT',  'Latest Acceptable Takeoff', r.LATT_Z, r.depAt(r.LATT_Z), 'warning',
-      'LLBI − ' + legacy.formatTime(r.blockMins) + ' block' +
-      (r.txInMins > 0 ? ' − ' + legacy.formatTime(r.txInMins) + ' taxi-in' : '')));
-    if (r.PUSH_Z != null) {
-      rows.push(lattRow('PUSH', 'Latest Pushback', r.PUSH_Z, r.depAt(r.PUSH_Z), 'info',
-        'LATT − ' + legacy.formatTime(r.txOutMins) + ' taxi-out'));
+    rows.push(lattRow('PUSH', 'Latest Pushback', r.PUSH_Z, r.depAt(r.PUSH_Z), r.LATT_Z == null ? 'warning' : 'info',
+      'LLBI − ' + legacy.formatTime(r.blockMins) + ' block' + (r.LATT_Z == null ? '. No taxi-out time: this is the pushback time, not the takeoff.' : '')));
+    if (r.LATT_Z != null) {
+      rows.push(lattRow('LATT', 'Latest Acceptable Takeoff', r.LATT_Z, r.depAt(r.LATT_Z), 'warning',
+        'Pushback + ' + legacy.formatTime(r.txOutMins) + ' taxi-out'));
     }
 
     var el = root.querySelector('#f117-latt-results');
@@ -7141,7 +7154,7 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-countdown');
     if (!el) return;
     var r = F.result;
-    if (!r || r.LATT_Z == null) return;
+    if (!r || r.PUSH_Z == null) return;
     var legacy = PB.legacy.far117;
 
     var nowZ = new Date();
@@ -7164,9 +7177,9 @@ PB.helpCard = (function() {
 
     var parts = [
       '<span>Now: <b>' + pad2(nowZ.getUTCHours()) + ':' + pad2(nowZ.getUTCMinutes()) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>',
-      '<span>To LATT: ' + cd(r.LATT_Z) + '</span>'
+      '<span>To pushback: ' + cd(r.PUSH_Z) + '</span>'
     ];
-    if (r.PUSH_Z != null) parts.push('<span>To pushback: ' + cd(r.PUSH_Z) + '</span>');
+    if (r.LATT_Z != null) parts.push('<span>To LATT: ' + cd(r.LATT_Z) + '</span>');
     el.innerHTML = parts.join('');
   }
 
@@ -7403,12 +7416,13 @@ PB.helpCard = (function() {
 
     // LATT marker if computed
     var lattHtml = '';
-    if (r.LATT_Z != null) {
-      var lx = xOf(r.LATT_Z);
-      var lStr = APTTZ.fmtHHMM(r.LATT_Z) + 'Z';
+    var latest = r.LATT_Z != null ? r.LATT_Z : r.PUSH_Z;
+    if (latest != null) {
+      var lx = xOf(latest);
+      var lStr = APTTZ.fmtHHMM(latest) + 'Z';
       lattHtml = '<line x1="' + lx.toFixed(1) + '" y1="' + (barY-8) + '" x2="' + lx.toFixed(1) +
         '" y2="' + (barY+barH+8) + '" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="4,2"/>' +
-        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">LATT</text>' +
+        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">' + (r.LATT_Z != null ? 'LATT' : 'PUSH') + '</text>' +
         '<text x="' + lx.toFixed(1) + '" y="' + (barY-13) + '" text-anchor="middle" fill="var(--warning)" font-size="8">' + lStr + '</text>';
     }
 
@@ -7511,7 +7525,8 @@ PB.helpCard = (function() {
     PB.ui.modal({
       title: title,
       width: 780,
-      body: '<div style="max-height:60vh; overflow-y:auto;">' + body + '</div>' + footnote
+      body: (r.notAcclimated ? '<p style="margin-bottom:10px;font-size:13px;"><b>Not acclimated:</b> 30 minutes less than the marked value.</p>' : '') +
+        '<div style="max-height:60vh; overflow-y:auto;">' + body + '</div>' + footnote
     });
     // On a phone the table is wider than the window: bring the used cell into view
     var used = document.querySelector('.f117-table td.active-cell');
@@ -7585,6 +7600,9 @@ PB.helpCard = (function() {
     if (!saved) return;
     Object.assign(F, saved);
     if (!F.aptZones) F.aptZones = {};
+    F.latt = { blockRaw: (saved.latt && saved.latt.blockRaw) || '', taxiOutRaw: (saved.latt && saved.latt.taxiOutRaw) || '' };
+    // Saved before v2.0.33: another number than the legs is one the pilot typed
+    if (saved.segmentsTyped == null) F.segmentsTyped = !!(F.legs && F.legs.length && F.segments !== F.legs.length);
     if (!saved.aptZones) {
       // Saved before v2.0.26: the pilot's answer for an airport the app doesn't know is only in the legs
       (F.legs || []).forEach(function(l) {
