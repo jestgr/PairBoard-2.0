@@ -111,7 +111,8 @@ test('any change takes the old result away until Calculate', () => {
 test('a paste never mixes with the duty before it', () => {
   const p = openPage(state({ reportRaw: '1100', reportMins: 660, segments: 2, latt: { blockRaw: '0500', taxiOutRaw: '', taxiInRaw: '' } }), NOW);
   p.paste(LEGS);                                    // no report time in it
-  assert.deepStrictEqual([p.saved().reportRaw, p.saved().latt.blockRaw], ['', '4:15']);
+  assert.deepStrictEqual([p.saved().reportRaw, p.saved().latt.blockRaw], ['', '']);
+  assert.match(p.whole(), /id="f117-latt-block"[^>]*value="2:45"/);          // the last leg's, not the typed 5:00
   noLimit(p, /Report time must be/);
   p.paste('Rpt- 0800 24DEC');                       // no flights in it: how many segments is not known
   assert.deepStrictEqual([p.saved().depApt, p.saved().legs.length, p.saved().latt.blockRaw], ['', 0, '']);

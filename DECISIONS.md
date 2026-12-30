@@ -336,5 +336,9 @@
 - **Segments: all legs up to the last operating one.** Only deadheads: all count. A typed number stays (`segmentsTyped`); saved by v2.0.32, a number other than the legs is taken as typed.
 - **Not acclimated takes 30 minutes off Tables B and C**, not off flight time; the 72 h / 36 h rule is said, not worked out. Alt: work it out: the app doesn't know the pilot's last days.
 - **Latest pushback = block-in limit − block; takeoff = pushback + taxi out.** Block holds both taxis. Without a taxi-out time only the pushback is shown. The Taxi in box is gone: a box that counts for nothing misleads. `computeLATT` keeps its arguments.
-- **Not changed, open: a paste of several legs adds up all blocks without the ground time between them**, so the pushback shown is too late for the first leg. The Office Manager decides.
+- **LATT is for one leg** (Office Manager, 30 Dec): the pilot chooses an operating leg, first the last one. Pushback = limit − (planned block-in of the last operating leg − planned block-out of the chosen leg). Alt: the sum of all blocks: too late for the first leg, too early for the last.
 - **Not changed: a pasted duty takes the current year** (a January duty pasted in December gets the wrong year; the clock-change offset depends on it).
+- **A typed block belongs to the chosen leg only** (`latt.blockTyped`, `latt.leg`) and goes when another leg is chosen or that leg becomes a deadhead. The read block is not saved: it comes from the leg each time.
+- **Saved by v2.0.32 with several legs: its block is dropped**, summed or typed, as nobody knows which leg it was for. With one leg a typed one stays. Not covered: legs cleared there first; the block left in the box then counts as typed.
+- **Printed block and times that don't fit together: the times count, and it is said.** If only a time zone is missing, the last leg goes by its printed block.
+- **Local times in the LATT card are those of the airport the leg leaves**, with its code; the limit's of the last landing.

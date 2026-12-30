@@ -7,7 +7,7 @@ Checked at the start: v2.0.32 is live.
 What is on the screen is what counts, or there is no result; reserve, trade and bid-period rules as in the contract.
 
 ## Done when
-- [x] Sections 1-7 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
+- [x] Sections 1-8 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
 - [x] Report: LATT old and new for three examples; what Android must take over.
 
 ## Progress
@@ -19,6 +19,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] 6 Bid periods
 - [x] 7 FAR 117: segments, not acclimated, LATT
 - [x] Update test from v2.0.32, version, help, docs
+- [x] 8 LATT for a duty with several legs
 
 ## Open questions
-1. Paste of several legs: block is the sum of all legs, without the ground time between them, so the latest pushback is too late for the first leg. Which leg should LATT be for? (Not changed.)
+None. Several legs: answered by the Office Manager, done as section 8.
