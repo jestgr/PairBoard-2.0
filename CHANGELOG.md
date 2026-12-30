@@ -85,3 +85,11 @@
 - 2026-12-30 — A trip released after midnight is one day longer, in filters, calendars, clashes and carry-out, saved packages too (task/brief-pairboard-audit-2) — roll back: git revert 3684fb9
 - 2026-12-30 — v2.0.34: version, help, decisions (task/brief-pairboard-audit-2) — roll back: not on its own: it carries the version number
 - 2026-12-30 — X-Day Simulator: no short on-call run beside any absence, PTP / PVPP days are X-days (PVPP two); Res Coverage import: dates that don't exist are left out and named, a date read twice with different numbers has none (task/brief-pairboard-audit-2) — roll back: git revert f811fd2
+- 2026-12-30 — Airports BED, CLL, CPS and PTK have a time zone and a place on the map (task/brief-pairboard-red-eye) — roll back: git revert 5f11d9d
+- 2026-12-30 — Red-eye by the PBS meaning: eastbound, two pilots or a deadhead, at night there or over 02:00 base time; saved packages are read again from their own text on load (task/brief-pairboard-red-eye) — roll back: git revert ee5c55a
+- 2026-12-30 — A duty printed without a day letter after a hotel is its own day, so its layover shows and is filtered; AT PILOT REQUEST is a sit (task/brief-pairboard-red-eye) — roll back: git revert 1f2467d
+- 2026-12-30 — A duty past midnight is one duty: limit, legs per duty, sits, day bar (task/brief-pairboard-red-eye) — roll back: git revert 799e472
+- 2026-12-30 — DH LIMO lines are shown as ground deadheads, without block and not as a flight (task/brief-pairboard-red-eye) — roll back: git revert fe47956
+- 2026-12-30 — Reserve numbers are found with any file name; when they aren't, the Reserve screen says so (task/brief-pairboard-red-eye) — roll back: git revert 3aeefac
+- 2026-12-30 — v2.0.35: version, decisions (task/brief-pairboard-red-eye) — roll back: not on its own: it carries the version number
+- 2026-12-30 — Layover date and weekday filters count every night of the layover, from the landing to the day before the next departure (task/brief-pairboard-red-eye) — roll back: git revert 865450e

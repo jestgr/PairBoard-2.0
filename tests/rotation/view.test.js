@@ -295,7 +295,8 @@ test('map data: small, both sources named, positions where they should be', () =
   for (let i = 0; i < s.length; i += 9) at[s.substr(i, 3)] = [parseInt(s.substr(i + 3, 3), 36) / 100 - 90, parseInt(s.substr(i + 6, 3), 36) / 100 - 180];
   assert.ok(Object.keys(at).length > 1000);
   // from the FAA's and the countries' own airport pages, rounded
-  for (const [code, lat, lon] of [['ATL', 33.64, -84.43], ['JFK', 40.64, -73.78], ['SEA', 47.45, -122.31], ['HNL', 21.32, -157.92], ['ANC', 61.17, -150], ['LHR', 51.47, -0.45], ['HND', 35.55, 139.78], ['SYD', -33.95, 151.18], ['PBI', 26.68, -80.1], ['DJT', 26.68, -80.1]]) {
+  for (const [code, lat, lon] of [['ATL', 33.64, -84.43], ['JFK', 40.64, -73.78], ['SEA', 47.45, -122.31], ['HNL', 21.32, -157.92], ['ANC', 61.17, -150], ['LHR', 51.47, -0.45], ['HND', 35.55, 139.78], ['SYD', -33.95, 151.18], ['PBI', 26.68, -80.1], ['DJT', 26.68, -80.1],
+    ['BED', 42.47, -71.29], ['CLL', 30.59, -96.36], ['CPS', 38.57, -90.16], ['PTK', 42.67, -83.42]]) {
     assert.ok(Math.abs(at[code][0] - lat) < 0.03 && Math.abs(at[code][1] - lon) < 0.03, code + ' ' + at[code]);
   }
 });

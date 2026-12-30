@@ -51,6 +51,7 @@ test('carry-out, pre-awards and the calendar count the release day', () => {
 });
 
 test('every package gets its lengths on import and on loading', () => {
-  assert.match(html, /appState\.pairings = results\[7\] \|\| \[\];\s*appState\.pairings\.forEach\(function\(p\) \{ p\.days = tripLength\(p\); \}\)/);
-  assert.match(html, /parsed\.pairings\.forEach\(p => \{ p\.days = PB\.pairings\.tripLength\(p\); \}\)/);
+  assert.match(html, /appState\.pairings = appState\.pairings\.map\(function\(p\) \{ return rereadTrip\(p, range\); \}\)/);
+  assert.match(html, /parsed\.pairings\.forEach\(p => PB\.pairings\.settleTrip\(p, /);
+  assert.match(html, /function settleTrip\(p, range\) \{\s*p\.days = tripLength\(p\);/);
 });
