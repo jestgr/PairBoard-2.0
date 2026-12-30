@@ -11,7 +11,7 @@ No usable FAR 117 limit when another limit is broken; reserve simulator by the A
 - [ ] Report: every 73N trip old against new; what Android must take over.
 
 ## Progress
-- [ ] 1 FAR 117
+- [x] 1 FAR 117
 - [ ] 2 Reserve: numbers that can't be
 - [ ] 3 Reserve simulator
 - [ ] 4 PBS text

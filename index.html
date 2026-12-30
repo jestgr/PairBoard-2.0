@@ -14829,6 +14829,7 @@ PB.rotationView = (function() {
       }
     };
   }
+  function noResult(why) { return '<p role="alert" style="color:var(--danger);font-size:13px;">No result: ' + why + '</p>'; }
   function decToHHMM(d) { if (!d && d!==0) return '—'; var t=Math.round(Math.abs(d)*60); return (d<0&&t?'-':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }   // whole minutes first: never 'x:60'
 
   function parseResRule(rule) {
@@ -14988,6 +14989,8 @@ PB.rotationView = (function() {
       // Pull manual overrides from PB.storage if no bid package data is set
       var s = window._appStateRef || {};
       loadManualOverrides(s);
+      // Up to v2.0.33 an ALV over 82:00 gave, and saved, more than 80:00
+      if (hoursOf(s.resGuarantee) > GUARANTEE_MAX && hoursOf(s.resGuarantee) === hoursOf(s.categoryALV) - 2) s.resGuarantee = deriveGuaranteeFromALV(s.categoryALV);
 
       root.innerHTML = [
         '<div class="page-header">',
@@ -15059,15 +15062,29 @@ PB.rotationView = (function() {
     });
   }
 
-  // ALV − 2:00, minimum 72:00 → "HH:MM"
+  // The reserve guarantee is ALV − 2:00, never under 72:00 or over 80:00. Hours as decimals; the one place for setup, Pay, simulator and RAW.
+  var GUARANTEE_MIN = 72, GUARANTEE_MAX = 80;
+  function guaranteeOfALV(alvDec) { return Math.min(GUARANTEE_MAX, Math.max(GUARANTEE_MIN, alvDec - 2)); }
+  // '' or why these hours can't be a guarantee (0: not filled in)
+  function guaranteeWrong(dec) {
+    return dec && (dec < GUARANTEE_MIN || dec > GUARANTEE_MAX) ? 'The reserve guarantee is 72:00 at least and 80:00 at most.' : '';
+  }
+  // As text, "HH:MM"; null when the ALV can't be read
   function deriveGuaranteeFromALV(alvStr) {
-    if (!alvStr) return null;
-    var totalMin = PB.readTime(alvStr, 'hours');
-    if (totalMin == null) return null;
-    var derivedMin = Math.max(72 * 60, totalMin - 120);
-    var hh = Math.floor(derivedMin / 60);
-    var mm = derivedMin % 60;
-    return hh + ':' + String(mm).padStart(2, '0');
+    var alv = alvStr ? hoursOf(alvStr) : null;
+    return alv == null ? null : decimalToDisplay(guaranteeOfALV(alv));
+  }
+  // '' or why these absent days can't be
+  function absencesWrong(absent, bidDays) {
+    return absent > bidDays ? absent + ' absent days don\'t fit in a period of ' + bidDays + ' days.' : '';
+  }
+  // '' or what is wrong with the guarantee or the days on the Structure tab
+  function structureWrong(s) {
+    var typed = Object.keys(simState.inputs).map(function(k) { return simState.inputs[k]; });
+    if (typed.some(function(n) { return n == null; })) return 'Days are whole numbers from 0 to 31.';
+    var guar = hoursOf(s.resGuarantee);
+    if (guar == null) return 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.';
+    return guaranteeWrong(guar) || absencesWrong(typed.reduce(function(a, b) { return a + b; }, 0), bidPeriodDays(s));
   }
 
   function renderCategoryCard(root) {
@@ -15215,8 +15232,7 @@ PB.rotationView = (function() {
   function calcReserveStructure(s) {
     simState.calc = null;                    // never one from before
     var bidDays = bidPeriodDays(s), guarDec = hoursOf(s.resGuarantee);
-    if (!guarDec || !bidDays) return null;
-    if (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; })) return null;   // marked at the field
+    if (!guarDec || !bidDays || structureWrong(s)) return null;
     var bracket72 = guarDec < 75;
     var is31 = bidDays >= 31;
     var prorationCol = bracket72 ? (is31 ? 1 : 0) : (is31 ? 3 : 2);
@@ -15299,7 +15315,7 @@ PB.rotationView = (function() {
     if (!body) return;
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; }) ? 'Days are whole numbers from 0 to 31.' : hoursOf(s.resGuarantee) == null ? 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
+      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (structureWrong(s) || 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
       return;
     }
     var brackets = ['30-day/72', '31-day/72', '30-day/75', '31-day/75'];
@@ -15337,7 +15353,7 @@ PB.rotationView = (function() {
     }
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">Go to the Structure tab and enter your absence days.</div></div></div></div>';
+      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">' + (structureWrong(s) || 'Go to the Structure tab and enter your absence days.') + '</div></div></div></div>';
       return;
     }
 
@@ -15717,6 +15733,8 @@ PB.rotationView = (function() {
     var overrideDays = read.days('pay-override-days', 'Override (days)');
     var overrideRate = read.hours('pay-override-rate', 'Override (HH:MM)', overrideDays > 0);
     var carryIn = read.hours('pay-carryin', 'Carry-In Credit');
+    var tooMany = absencesWrong(vacDays + cqDays + qualDays + parentalDays + alpDays + proAlvDays + leaveDays + other1Days + other2Days, bidDays);
+    if (tooMany) { resultsEl.innerHTML = noResult(tooMany); return; }
     if (read.bad()) { resultsEl.innerHTML = read.bad(); return; }
 
     if (!bidDays || !decALV || decALV < 1) {
@@ -15724,7 +15742,7 @@ PB.rotationView = (function() {
       return;
     }
 
-    var decGuar = Math.min(80, Math.max(72, decALV - 2));
+    var decGuar = guaranteeOfALV(decALV);
     var decProRataALV = decALV / bidDays;
     var decProRataGuar = decGuar / bidDays;
 
@@ -16029,8 +16047,9 @@ PB.rotationView = (function() {
     var resultEl = body.querySelector('#rr-result');
     var mathEl   = body.querySelector('#rr-math');
 
-    if (!C || !D || read.bad()) {
-      resultEl.innerHTML = read.bad() || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
+    var wrong = guaranteeWrong(C) || absencesWrong(Math.max(a2Days, b2Days), bidDays) || (!D && structureWrong(s || {}));
+    if (!C || !D || read.bad() || wrong) {
+      resultEl.innerHTML = read.bad() || (wrong && noResult(wrong)) || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
       mathEl.innerHTML   = '—';
       return;
     }
