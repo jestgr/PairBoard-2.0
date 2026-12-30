@@ -11,7 +11,7 @@ One layover filter whose details (city, length, night) all belong to the same la
 - [ ] 3 Tests, 73N counts, help, version, CHANGELOG, DECISIONS, report.
 
 ## Progress
-- [ ] 1 Filter
+- [x] 1 Filter
 - [x] 2 PBS text (first: section 1 needs it)
 - [ ] 3 Check
 
