@@ -8221,6 +8221,12 @@ function decToHHMM(dec) {
   return (dec < 0 && t ? '-' : '') + Math.floor(t / 60) + '.' + String(t % 60).padStart(2, '0');
 }
 
+// A pay extra as the package prints it (.42SIT → 0.42 = 0:42): hours.minutes, not decimal hours.
+function payHM(v) {
+  var t = Math.round(v * 100);
+  return Math.floor(t / 100) + ':' + String(t % 100).padStart(2, '0');
+}
+
 function parseBPDate(str) {
   if (!str) return null;
   var s = String(str).trim();
@@ -10152,10 +10158,10 @@ function buildPairingCard(p) {
     badges.push('<span style="color:var(--pb-blue);font-size:10px;cursor:default;" data-tip="' + dhTip + '" tabindex="0" onclick="event.stopPropagation()">DH</span>');
   }
   var pBS = 'color:var(--pb-green);font-family:var(--font-mono);font-size:10px;cursor:default;font-weight:600;';
-  if (p.sitPay   > 0) badges.push('<span style="' + pBS + '" data-tip="SIT pay: '            + decToHHMM(p.sitPay)             + '" tabindex="0" onclick="event.stopPropagation()">S</span>');
-  if (p.edpPay   > 0) badges.push('<span style="' + pBS + '" data-tip="Extended duty pay: '  + p.edpPay.toFixed(2)             + '" tabindex="0" onclick="event.stopPropagation()">E</span>');
-  if (p.holPay   > 0) badges.push('<span style="' + pBS + '" data-tip="Holiday pay: '        + p.holPay.toFixed(2)             + '" tabindex="0" onclick="event.stopPropagation()">H</span>');
-  if (p.carvePay > 0) badges.push('<span style="' + pBS + '" data-tip="Carve pay: '          + p.carvePay.toFixed(2)           + '" tabindex="0" onclick="event.stopPropagation()">C</span>');
+  if (p.sitPay   > 0) badges.push('<span style="' + pBS + '" data-tip="SIT pay: '            + payHM(p.sitPay)                 + '" tabindex="0" onclick="event.stopPropagation()">S</span>');
+  if (p.edpPay   > 0) badges.push('<span style="' + pBS + '" data-tip="Extended duty pay: '  + payHM(p.edpPay) + '" tabindex="0" onclick="event.stopPropagation()">E</span>');
+  if (p.holPay   > 0) badges.push('<span style="' + pBS + '" data-tip="Holiday pay: '        + payHM(p.holPay) + '" tabindex="0" onclick="event.stopPropagation()">H</span>');
+  if (p.carvePay > 0) badges.push('<span style="' + pBS + '" data-tip="Carve pay: '          + payHM(p.carvePay) + '" tabindex="0" onclick="event.stopPropagation()">C</span>');
 
   // Occurrence Filtering Badge
   var allOccs = computeOccurrences(p);
@@ -14265,10 +14271,10 @@ PB.rotationView = (function() {
       q('-read').onclick = function() {
         var text = q('-paste').value;
         if (!text.trim()) { toast('Nothing to read yet', 'warning'); return; }
-        var fix = S.correcting === side;
-        take(root, side, text, fix, fix ? S[side].image : null, fix);
+        var fix = S.correcting === side;      // the original may be gone meanwhile (a new search), its text still in the box
+        take(root, side, text, fix, fix && S[side] ? S[side].image : null, fix);
       };
-      q('-clear').onclick = function() { _job++; if (side === 'flown') forget(); else { S.orig = null; S.picked = null; if (S.paste) S.paste.orig = ''; } draw(root); };
+      q('-clear').onclick = function() { _job++; if (side === 'flown') forget(); else { S.orig = null; S.picked = null; S.correcting = null; if (S.paste) S.paste.orig = ''; } draw(root); };
       q('-drop').onclick = function() { q('-file').click(); };
       q('-file').onchange = function(e) { readImage(root, side, e.target.files[0]); };
       if (!q('-number')) return;
