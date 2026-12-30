@@ -206,6 +206,10 @@
   --sim-leave-bg:   rgba(220, 38, 38, 0.14);
   --sim-other:      #64748B;
   --sim-other-bg:   rgba(100, 116, 139, 0.16);
+  --sim-carry:      #BE185D;
+  --sim-carry-bg:   rgba(190, 24, 93, 0.12);
+  --sim-pre:        #92400E;
+  --sim-pre-bg:     rgba(146, 64, 14, 0.14);
 
   --shadow-sm:      0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px rgba(0,0,0,0.03);
   --shadow-md:      0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);
@@ -266,6 +270,10 @@
     --sim-leave-bg:   rgba(248, 113, 113, 0.20);
     --sim-other:      #94A3B8;
     --sim-other-bg:   rgba(148, 163, 184, 0.22);
+    --sim-carry:      #F472B6;
+    --sim-carry-bg:   rgba(244, 114, 182, 0.20);
+    --sim-pre:        #D6A77A;
+    --sim-pre-bg:     rgba(214, 167, 122, 0.20);
 
     --shadow-sm:      0 1px 2px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04);
     --shadow-md:      0 4px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
@@ -371,6 +379,10 @@
   --sim-leave-bg:   rgba(248, 113, 113, 0.20);
   --sim-other:      #94A3B8;
   --sim-other-bg:   rgba(148, 163, 184, 0.22);
+  --sim-carry:      #F472B6;
+  --sim-carry-bg:   rgba(244, 114, 182, 0.20);
+  --sim-pre:        #D6A77A;
+  --sim-pre-bg:     rgba(214, 167, 122, 0.20);
 
   --shadow-sm:      0 1px 2px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04);
   --shadow-md:      0 4px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
@@ -591,6 +603,7 @@
 }
 .pb-sim-rule-row--ok  { background: var(--success-bg); color: var(--success); }
 .pb-sim-rule-row--err { background: var(--danger-bg);  color: var(--danger);  }
+.pb-sim-rule-row--note { background: var(--warning-bg); color: var(--text-primary); }
 .pb-sim-rule-list {
   margin: 4px 0 0 0; padding-left: 18px;
   font-size: 11px; color: var(--text-tertiary);
@@ -3329,7 +3342,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 33,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 34,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -4886,7 +4899,8 @@ PB.legacy.far117 = (function() {
     else if (mdy) { yr = +mdy[3]; mo = +mdy[1]-1; dy = +mdy[2]; }
     else return null;
     var d = new Date(yr, mo, dy, +tm[1], +tm[2], 0, 0);
-    return isNaN(d.getTime()) ? null : d;
+    // 30 Feb, 25:00 or a time the clock change skips: JavaScript moves on to another moment, so it is another one than was typed
+    return d.getFullYear() === yr && d.getMonth() === mo && d.getDate() === dy && d.getHours() === +tm[1] && d.getMinutes() === +tm[2] ? d : null;
   }
 
   // Given an anchor date and a mode ('started' means anchor IS restStart;
@@ -5051,8 +5065,12 @@ PB.legacy.far117 = (function() {
     var total = baseMins + addMins;
     var wrapped = ((total % 1440) + 1440) % 1440;
     var h = Math.floor(wrapped / 60), m = wrapped % 60;
-    var nextDay = total >= 1440;
-    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + (nextDay ? ' (+1)' : '');
+    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + dayMark(total);
+  }
+  // Which day minutes from 00:00 are on: '' the same, ' (+1)', ' (+2)', ' (prev)'
+  function dayMark(mins) {
+    var d = Math.floor(mins / 1440);
+    return d === 0 ? '' : d === -1 ? ' (prev)' : ' (' + (d > 0 ? '+' : '−') + Math.abs(d) + ')';
   }
 
   function isWOCL(startMins, durationMins) {
@@ -5067,6 +5085,7 @@ PB.legacy.far117 = (function() {
     maxFTFromReport: maxFTFromReport,
     formatTime: formatTime,
     clockTime: clockTime,
+    dayMark: dayMark,
     isWOCL: isWOCL,
     parseFlexMins: parseFlexMins,
     getLocalOffsetMins: getLocalOffsetMins,
@@ -5127,12 +5146,12 @@ PB.help = {
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
       { b: '☆ Favs, Filtered', t: 'show just those trips.', at: [['☆ Favs', 'id="pb-cal-fav-btn" '], ['Filtered', 'id="pb-cal-filtered-btn"']] },
-      { b: 'Tap a day', t: 'trips starting or flying then; mark pre-awards.', at: [['Starts this day (', "{ id: 'starts',"], ['Touches this day (', "{ id: 'touches',"]] },
+      { b: 'Tap a day', t: 'trips starting then or away until release; mark pre-awards.', at: [['Starts this day (', "{ id: 'starts',"], ['Touches this day (', "{ id: 'touches',"]] },
       { b: 'Pre-Awards', t: 'booked days; Pairings can hide trips that clash.', at: [['📋 Pre-Awards', 'id="pb-cal-pa-btn" '], ['⊘ Pre-Awards', "'⊘ Pre-Awards' +"]] }
     ],
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
-      { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
+      { b: 'On RAP', t: 'start within 14 hours. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
       { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
@@ -5144,16 +5163,16 @@ PB.help = {
     ],
     reserve: [
       { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
-      { b: 'Structure', t: 'X-days (CQ doesn\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
+      { b: 'Structure', t: 'X-days (CQ and carry-in don\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
       { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
-      { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
+      { b: 'X-Day Sim', t: 'place X-days; checks rule A-B-C, with your work days before.', at: [['X-Day Sim', 'data-v="sim"']] },
       { b: 'RAW', t: 'your score, rounded, and group; D is a full month.', at: [['RAW', 'data-v="raw"']] }
     ],
     pdf: [
       { b: 'The PDF', t: 'read it and find text, offline too.', at: [['Find', 'id="pdfv-found"']] }
     ],
     res_coverage: [
-      { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
+      { b: 'Coverage', t: 'Import Screenshot or Paste Text; type numbers where it shows ?.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
       { b: 'Trades', t: 'tap days: will the trade go through, and by which rule?' },
       { b: 'Released after midnight', t: 'select that next day too.' },
       { b: 'Days you work either way', t: 'don\'t select them.' },
@@ -5991,6 +6010,8 @@ PB.helpCard = (function() {
   function plannedBlock(leg) {
     return leg.depZ != null && leg.arrZ != null ? leg.arrZ - leg.depZ : leg.blockMins > 0 ? leg.blockMins : null;
   }
+  // Flight time of a leg: the printed block, else its times. null: not known.
+  function legBlock(leg) { return leg.blockMins || plannedBlock(leg); }
   // What the block box shows
   function lattBlockText() {
     if (!F.legs.length || F.latt.blockTyped) return F.latt.blockRaw;
@@ -6031,6 +6052,12 @@ PB.helpCard = (function() {
   function countSegments(legs) {
     for (var i = legs.length - 1; i >= 0; i--) if (!legs[i].isDH) return i + 1;
     return legs.length;
+  }
+
+  // Flight segments for the federal rules: operating legs only. A number the pilot typed, or only deadheads: that number.
+  function federalSegments() {
+    var ops = F.legs.filter(function(l) { return !l.isDH; }).length;
+    return F.segmentsTyped || !ops ? F.segments : ops;
   }
 
   // Called from DH toggle buttons in leg display
@@ -6951,6 +6978,10 @@ PB.helpCard = (function() {
     try {
       var missing = missingInput();
       if (missing) throw new Error(missing);
+      var segsFederal = federalSegments();
+      if (F.crewType !== '2pilot' && segsFederal > 3) {
+        throw new Error('With 3 or 4 pilots a duty may have at most 3 flight segments (117.17(d)). This one has ' + segsFederal + '. Check the crew and the segments.');
+      }
 
       var tzInfo = resolveTz();
 
@@ -6966,8 +6997,9 @@ PB.helpCard = (function() {
       var reportBase = APTTZ.zToLocal(reportZ, baseOffset);
 
       // ── Step 3: table lookup using base-adjusted report time ──
-      var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass);
-      if (F.notAcclimated) maxFDP -= 30;             // §117.13(b), §117.17(b)
+      var less = F.notAcclimated ? 30 : 0;           // §117.13(b), §117.17(b)
+      var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass) - less;     // the contract's segments: everything below uses it
+      var maxFDPFederal = legacy.maxFDP(reportBase, segsFederal, F.crewType, F.restClass) - less;
       var maxFT  = legacy.maxFTFromReport
         ? legacy.maxFTFromReport(F.crewType, reportBase)
         : legacy.maxFT(F.crewType);
@@ -7009,11 +7041,9 @@ PB.helpCard = (function() {
       }
       var trailingDH = lastOpIdx >= 0 && lastOpIdx < F.legs.length - 1;
 
-      // Block total:
-      // - front/middle DH counts toward block
-      // - trailing DH legs (after last operating leg) do NOT count
-      var blockLegs = trailingDH ? F.legs.slice(0, lastOpIdx + 1) : F.legs;
-      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||plannedBlock(l)||0);},0);
+      // Block total: flight time is what the pilot flies, so no deadhead counts, wherever it is
+      var blockLegs = F.legs.filter(function(l) { return !l.isDH; });
+      var totalBlockMins = blockLegs.reduce(function(sum, l) { return sum + (legBlock(l) || 0); }, 0);
 
       // Effective FDP end: if trailing DH, FDP ends at last operating leg arrival
       var effectiveLLBI = llbiZ;
@@ -7027,11 +7057,14 @@ PB.helpCard = (function() {
 
       F.result = {
         maxFDP: maxFDP,
+        maxFDPFederal: maxFDPFederal,
+        segsFederal: segsFederal,
+        rapLong: rapStartZ != null && reportZ - rapStartZ > 14*60,      // §117.21(b): a RAP is at most 14 hours
         notAcclimated: F.notAcclimated,
         maxFT:  maxFT,
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
-        noBlock: blockLegs.filter(function(l) { return !(l.blockMins || plannedBlock(l)); }).length,
+        noBlock: blockLegs.filter(function(l) { return !legBlock(l); }).length,
         day0: APTTZ.dayStart(F.dutyDate || todayISO()),
         endRead: !!lastOpLeg && lastOpLeg.arrZ != null,
         offsetMins: depOffset,
@@ -7179,6 +7212,12 @@ PB.helpCard = (function() {
         '</div>'
       : '';
 
+    var overBlock = r.totalBlock > r.maxBlock
+      ? noLegalNote('Too much flight time.', 'Planned ' + legacy.formatTime(r.totalBlock) + ', at most ' + legacy.formatTime(r.maxBlock) + ' (117.11).') : '';
+    // The contract counts a deadhead inside the duty as a segment, the federal table doesn't: both only when they differ
+    var twoFDP = r.maxFDPFederal !== r.maxFDP, twoSegs = r.segsFederal !== F.segments;
+    var fdpName = function(who) { return 'Max FDP' + (twoFDP || r.notAcclimated ? ' (' + (twoFDP ? who : '') + (twoFDP && r.notAcclimated ? ', ' : '') + (r.notAcclimated ? 'not acclimated, −0:30' : '') + ')' : ''); };
+
     var rapNote = r.rapLimitZ != null
       ? stat('RAP limit (§117.21)', fmtZ(r.rapLimitZ, r.baseAt, F.baseCity), r.rapLimitZ < r.reportZ + r.maxFDP ? 'warn' : null)
       : '';
@@ -7197,11 +7236,13 @@ PB.helpCard = (function() {
         unsureNote(r),
         r.legs.map(legMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
         '<div class="f117-summary">',
-          stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
+          stat(fdpName('contract'), legacy.formatTime(r.maxFDP)),
+          twoFDP ? stat(fdpName('federal'), legacy.formatTime(r.maxFDPFederal)) : '',
           stat('Max block',         legacy.formatTime(r.maxBlock)),
           stat('Report (Z/local)',  reportZStr),
-          r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
-          stat('Segments',          String(F.segments)),
+          r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit || r.rapLong ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
+          stat(twoSegs ? 'Segments (contract)' : 'Segments', String(F.segments)),
+          twoSegs ? stat('Segments (federal)', String(r.segsFederal)) : '',
           stat('Crew',              crewLabel(F.crewType)),
           rapNote,
           r.totalBlock > 0
@@ -7217,9 +7258,12 @@ PB.helpCard = (function() {
             : '',
         '</div>',
         overNote,
+        rapLongNote(r),
+        overBlock,
         woclNote,
         dhNote,
         renderTimeline(F, r),
+        '<div style="padding:8px 16px 14px;font-size:12px;color:var(--text-secondary);">Not checked: hours of earlier days, extensions, rest.</div>',
       '</div>'
     ].join('');
     PB.renderIcons(resultsEl);
@@ -7236,6 +7280,11 @@ PB.helpCard = (function() {
     return '<div role="alert" style="margin-top:8px;padding:8px 10px;border-radius:4px;background:var(--danger-bg);' +
       'border-left:3px solid var(--danger);font-size:13px;color:var(--text-primary);">' +
       '<b>' + escapeHtml(title) + '</b> ' + escapeHtml(message) + '</div>';
+  }
+  // When the limit is gone already, rapOverText says it
+  function rapLongNote(r) {
+    return r.rapLong && !r.overAtReport ? noLegalNote('Check the RAP start.', 'A RAP is at most 14 hours (117.21). This one starts ' +
+      PB.legacy.far117.formatTime(r.reportZ - r.rapStartZ) + ' before the report.') : '';
   }
   function rapOverText(r) {
     var at = function(z) { return APTTZ.fmtHHMM(z + r.baseAt(z)) + (F.baseCity ? ' (' + F.baseCity + ')' : ' (base)'); };
@@ -7294,11 +7343,19 @@ PB.helpCard = (function() {
 
       // No takeoff possible any more: say why, and keep no time that looks normal
       r.noTakeoff = null;
+      var flown = flightTimeWith(leg, flightMins, txInMins, txOutMins, blockMins);
       if (r.overAtReport) {
         r.noTakeoff = rapOverText(r);
-      } else if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
-        r.noTakeoff = 'To block in by the limit (' + localAt(LLBI_Z, r.lattTo) + '), ' + (PUSH_Z != null ? 'pushback' : 'takeoff') + (leg ? ' of ' + legName(leg) : '') + ' would have to be at ' +
-          localAt(PUSH_Z != null ? PUSH_Z : LATT_Z, r.lattFrom) + ', not after the report (' + localAt(r.reportZ, r.lattFrom) + ').';
+      } else {
+        var why = [];
+        if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
+          why.push('To block in by the limit (' + localAt(LLBI_Z, r.lattTo) + '), ' + (PUSH_Z != null ? 'pushback' : 'takeoff') + (leg ? ' of ' + legName(leg) : '') + ' would have to be at ' +
+            localAt(PUSH_Z != null ? PUSH_Z : LATT_Z, r.lattFrom) + ', not after the report (' + localAt(r.reportZ, r.lattFrom) + ').');
+        }
+        if (flown > r.maxBlock) {
+          why.push('Flight time' + (leg ? ' up to and including ' + legName(leg) : '') + ' would be ' + legacy.formatTime(flown) + ', at most ' + legacy.formatTime(r.maxBlock) + ' is allowed (117.11).');
+        }
+        r.noTakeoff = why.join(' ') || null;
       }
       if (r.noTakeoff) { LATT_Z = null; PUSH_Z = null; }
 
@@ -7328,6 +7385,18 @@ PB.helpCard = (function() {
       showError(root.querySelector('#f117-latt-results'), 'No latest takeoff', e);
       if (!opts.silent) PB.log.error('FAR 117 LATT error', { error: String(e && e.message || e) });
     }
+  }
+
+  // Flight time (gate to gate) of the operating legs before this one, and of this one. Later legs don't count: LATT is for one leg.
+  function flightTimeWith(leg, flightMins, txInMins, txOutMins, blockMins) {
+    var before = 0, own = blockMins;
+    if (leg) F.legs.slice(0, F.legs.indexOf(leg)).forEach(function(l) { if (!l.isDH) before += legBlock(l) || 0; });
+    if (flightMins != null) {
+      own = flightMins + txInMins + (txOutMins || 0);
+      // taxi out not typed: the block, when it is longer, knows more
+      if (txOutMins == null) own = Math.max(own, (leg && !F.latt.blockTyped ? legBlock(leg) : PB.legacy.far117.parseFlexMins(F.latt.blockRaw, false)) || 0);
+    }
+    return before + (own || 0);
   }
 
   // '17:20L', with legs '17:20L MCO'
@@ -7360,6 +7429,7 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-latt-results');
     el.innerHTML = [
       r.unsure.limit ? unsureNote(r) + '<div style="height:10px;"></div>' : '',
+      rapLongNote(r) ? rapLongNote(r) + '<div style="height:10px;"></div>' : '',
       r.lattDoubt ? noLegalNote('Check the times.', r.lattDoubt) + '<div style="height:10px;"></div>' : '',
       '<div style="display:grid; gap:10px;">', rows.join(''), '</div>',
       '<div id="f117-countdown" class="u-mono" style="margin-top:14px; padding:12px 14px; background:var(--bg-subtle); border-radius:var(--r-lg); font-size:var(--text-footnote); color:var(--text-tertiary); display:flex; gap:24px; flex-wrap:wrap;"></div>'
@@ -7371,7 +7441,7 @@ PB.helpCard = (function() {
   function lattRow(code, label, zMins, place, tone, note) {
     var legacy = PB.legacy.far117;
     var zWrapped = ((zMins % 1440) + 1440) % 1440;
-    var dayNote = zMins < 0 ? ' (prev)' : zMins >= 1440 ? ' (+1)' : '';
+    var dayNote = legacy.dayMark(zMins);
     var zStr = pad2(Math.floor(zWrapped/60)) + ':' + pad2(zWrapped%60) + 'Z' + dayNote;
     var lStr = localAt(zMins, place);
     var toneClass = 'badge--' + (tone || 'default');
@@ -7475,12 +7545,6 @@ PB.helpCard = (function() {
   }
 
   function pad2(n) { return String(n).padStart(2, '0'); }
-
-  function clockFmt(mins) {
-    var w = ((mins % 1440) + 1440) % 1440;
-    var next = mins >= 1440 ? ' (+1)' : '';
-    return pad2(Math.floor(w / 60)) + ':' + pad2(w % 60) + next;
-  }
 
   function fmtElapsed(m) {
     var h = Math.floor(m / 60), mm = m % 60;
@@ -7759,7 +7823,7 @@ PB.helpCard = (function() {
     }
 
     var footnote = isAug
-      ? '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Rest class depends on the facility type available on layover. Class 1 = horizontal bunk in quiet area. Class 2 = horizontal bunk w/less isolation. Class 3 = reclining seat w/leg rest. Table C applies to all augmented ops; segments are not a factor.</p>'
+      ? '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Rest class depends on the facility type available on layover. Class 1 = horizontal bunk in quiet area. Class 2 = horizontal bunk w/less isolation. Class 3 = reclining seat w/leg rest. Table C applies to all augmented ops, with at most 3 flight segments.</p>'
       : '<p style="margin-top:16px;font-size:11px;color:var(--text-tertiary);line-height:1.55;">Row is determined by scheduled report time at home base (local). Column is the number of flight segments in the duty period. Columns 8+ use the 7-segment limit.</p>';
 
     PB.ui.modal({
@@ -8086,7 +8150,7 @@ PB.helpCard = (function() {
       if (!R.anchorTime) throw new Error('Anchor time required (HH:MM).');
 
       var anchor = legacy.parseDateTime(R.anchorDate, normalizeTime(R.anchorTime) || R.anchorTime);
-      if (!anchor) throw new Error('Invalid date/time. Use HH:MM or HHMM.');
+      if (!anchor) throw new Error(normalizeTime(R.anchorTime) ? 'This date or time doesn\'t exist.' : 'Invalid date/time. Use HH:MM or HHMM.');
 
       var win = legacy.compute168(anchor, R.mode);
       if (!win) throw new Error('Could not compute window.');
@@ -8189,7 +8253,7 @@ PB.helpCard = (function() {
     } else if (R.proposedDate || R.proposedTime) {
       verdictHtml = '<div class="r168-verdict" data-tone="muted">' +
         '<span data-icon="info"></span>' +
-        '<div>' + (R.proposedDate && R.proposedTime ? 'The proposed time can\'t be read. Use HH:MM or HHMM.' : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
+        '<div>' + (R.proposedDate && R.proposedTime ? (normalizeTime(R.proposedTime) ? 'The proposed date or time doesn\'t exist.' : 'The proposed time can\'t be read. Use HH:MM or HHMM.') : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
       '</div>';
     }
 
@@ -8708,6 +8772,15 @@ function lateNightMins(mins, earlyFrom) {
 // departures, the filters, the calendars, crossed-out dates and pre-awards. Never a bare day number: a bid
 // period can hold two 30ths (30 Nov – 30 Dec), and "day 10" needs a month.
 // ============================================================
+
+// The calendar days a trip touches, as PBS counts them: from check-in to release (check-in + TAFB, base time). A release
+// after midnight is one more day; at 00:00 exactly it isn't. The one place for a trip's length: it is written to p.days on
+// import and on loading, so the filters, calendars, clashes and carry-out all have it, saved packages too. Without a
+// check-in or TAFB: what the package's day letters say.
+function tripLength(p) {
+  var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
+  return from == null || !(away > 0) ? p.days : Math.ceil((from + away) / 1440);
+}
 
 // The bid period's first and last day (local midnight), from the package or the bid month; null when unknown.
 function bidPeriodRange() {
@@ -11733,6 +11806,7 @@ function loadAllData() {
         } catch (e) { PB.log.warn('Failed to parse avoided', { error: String(e) }); }
       }
       appState.pairings = results[7] || [];
+      appState.pairings.forEach(function(p) { p.days = tripLength(p); });      // saved before v2.0.34: by the day letters
       if (results[8])  appState.categoryALV  = results[8].value;
       if (results[9])  appState.resGuarantee = results[9].value;
       if (results[10]) appState.resRule      = results[10].value;
@@ -11843,6 +11917,7 @@ PB.pairings.renderCalendar     = renderCalendar;
 PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
 PB.pairings.tripDayRule        = tripDayRule;
+PB.pairings.tripLength         = tripLength;
 PB.pairings.pairingLayovers    = pairingLayovers;
 PB.pairings.fbParseTimeInput   = fbParseTimeInput;
 PB.pairings.fmtFilterMins      = fmtFilterMins;
@@ -14727,24 +14802,28 @@ PB.rotationView = (function() {
   var activeTab = 'structure';
   var simState = {
     // Day-type Sets (key = YYYY-MM-DD)
-    days: { xday: new Set(), vac: new Set(), cq: new Set(), qual: new Set(), alp: new Set(), leave: new Set(), other: new Set() },
+    days: { xday: new Set(), vac: new Set(), cq: new Set(), qual: new Set(), alp: new Set(), leave: new Set(), other: new Set(), carry: new Set(), pre: new Set() },
     // Absence-day input values from Structure tab (persisted while module mounted)
-    inputs: { vac: 0, cq: 0, qual: 0, alp: 0, leave: 0, other: 0 },
+    inputs: { vac: 0, cq: 0, qual: 0, alp: 0, leave: 0, other: 0, carry: 0, pre: 0 },
+    // Work days in a row up to the period's first day. null: the pilot hasn't said; 'bad': can't be read
+    before: null,
     // Calculated values (populated by calcReserveStructure)
     calc: null,
     // Active placement mode
     simMode: 'xday'
   };
 
-  // Day-type config: label, color (CSS var), allowance source
+  // Day-type config: label, color (CSS var), allowance source; work: a day on for the A-B-C rule, like on call
   var DAY_TYPES = [
     { k: 'xday',  label: 'X-Day',    color: 'var(--sim-xday)',  bg: 'var(--sim-xday-bg)',  source: 'xdays' },
     { k: 'vac',   label: 'Vacation', color: 'var(--sim-vac)',   bg: 'var(--sim-vac-bg)',   source: 'vac'   },
-    { k: 'cq',    label: 'CQ',       color: 'var(--sim-cq)',    bg: 'var(--sim-cq-bg)',    source: 'cq'    },
-    { k: 'qual',  label: 'Qual',     color: 'var(--sim-qual)',  bg: 'var(--sim-qual-bg)',  source: 'qual'  },
+    { k: 'cq',    label: 'CQ',       color: 'var(--sim-cq)',    bg: 'var(--sim-cq-bg)',    source: 'cq',   work: true },
+    { k: 'qual',  label: 'Qual',     color: 'var(--sim-qual)',  bg: 'var(--sim-qual-bg)',  source: 'qual', work: true },
     { k: 'alp',   label: 'ALP',      color: 'var(--sim-alp)',   bg: 'var(--sim-alp-bg)',   source: 'alp'   },
     { k: 'leave', label: 'Leave',    color: 'var(--sim-leave)', bg: 'var(--sim-leave-bg)', source: 'leave' },
-    { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' }
+    { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' },
+    { k: 'carry', label: 'Carry-in', color: 'var(--sim-carry)', bg: 'var(--sim-carry-bg)', source: 'carry', work: true },
+    { k: 'pre',   label: 'PTP / PVPP', color: 'var(--sim-pre)', bg: 'var(--sim-pre-bg)',   source: 'pre'   }
   ];
 
   // Hours as a decimal; 0 when empty, null when it can't be read
@@ -14778,12 +14857,13 @@ PB.rotationView = (function() {
       }
     };
   }
+  function noResult(why) { return '<p role="alert" style="color:var(--danger);font-size:13px;">No result: ' + why + '</p>'; }
   function decToHHMM(d) { if (!d && d!==0) return '—'; var t=Math.round(Math.abs(d)*60); return (d<0&&t?'-':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }   // whole minutes first: never 'x:60'
 
   function parseResRule(rule) {
     // Delta format "A-B-C": A = min work days in a row,
-    // B = max work days per period (often 99 = unlimited),
-    // C = max X-day groupings.
+    // B = max work days in a row (often 99 = unlimited),
+    // C = max X-day blocks.
     if (!rule) return null;
     var parts = String(rule).split(/[\/·\-\s]+/).filter(Boolean);
     if (parts.length < 3) return null;
@@ -14794,93 +14874,68 @@ PB.rotationView = (function() {
     };
   }
 
-  // Validate placed days against res rule. Returns { ok, errors[] }
+  // Validate placed days against res rule. Returns { ok, errors[], notes[] }: notes = what can't be judged.
+  // Rules in our own words: DECISIONS.md, 2026-12-30.
   function validateReserveRules(s) {
+    var errors = [], notes = [];
     var rule = parseResRule(s.resRule);
-    if (!rule) return { ok: true, errors: [] };
-    var list = buildDayList(s);
-    if (list.length === 0) return { ok: true, errors: [] };
+    var list = rule ? buildDayList(s) : [];
+    if (list.length === 0) return { ok: true, errors: errors, notes: notes };
+    var ruleName = 'rule ' + String(s.resRule).split(/[\/·\-\s]+/).filter(Boolean).join('-');
 
-    // Build per-day schedule code: 'X' = X-day, 'ALP' = ALP, 'A' = absence (vac/cq/qual/leave/other/pre-award), 'W' = work
+    // Per day: 'R' on call, 'W' other work (CQ, training, a carry-in trip), 'X' X-day (PTP and PVPP days too), 'A' absence
     var preAwards = (window._appStateRef && window._appStateRef.preAwards) || new Map();
     var sched = list.map(function(d) {
-      if (simState.days.xday.has(d.key)) return 'X';
-      if (simState.days.alp && simState.days.alp.has(d.key)) return 'ALP';
-      for (var i = 0; i < DAY_TYPES.length; i++) {
-        if (DAY_TYPES[i].k !== 'xday' && DAY_TYPES[i].k !== 'alp' && simState.days[DAY_TYPES[i].k] && simState.days[DAY_TYPES[i].k].has(d.key)) return 'A';
-      }
-      if (preAwards.has(d.key)) {
-        var paType = preAwards.get(d.key);
-        if (paType === 'ALP') return 'ALP';
-        return 'A'; // pre-award counts as absence
-      }
-      return 'W';
+      var t = dayTypeAt(d.key);
+      if (t) return t.k === 'xday' || t.k === 'pre' ? 'X' : t.work ? 'W' : 'A';
+      if (!preAwards.has(d.key)) return 'R';
+      return preAwards.get(d.key) === 'TRAINING' ? 'W' : 'A';
     });
+    var isWork = function(c) { return c === 'R' || c === 'W'; };
+    var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function day(i) { return MONTHS[list[i].date.getMonth()] + ' ' + list[i].date.getDate(); }
+    function span(r) { return r.start === r.end ? day(r.start) : day(r.start) + '–' + (list[r.start].date.getMonth() === list[r.end].date.getMonth() ? list[r.end].date.getDate() : day(r.end)); }
+    function workDays(n) { return n + ' work day' + (n !== 1 ? 's' : ''); }
 
-    var errors = [];
+    // Runs of days that are (or aren't) work
+    function runs(wanted) {
+      var out = [], cur = null;
+      sched.forEach(function(c, i) {
+        if (!wanted(c)) { cur = null; return; }
+        if (!cur) out.push(cur = { start: i, end: i });
+        cur.end = i;
+      });
+      return out;
+    }
 
-    // Find consecutive work runs
-    var workRuns = [];
-    var run = 0, runStart = -1;
-    for (var i = 0; i <= sched.length; i++) {
-      if (i < sched.length && sched[i] === 'W') {
-        if (run === 0) runStart = i;
-        run++;
-      } else if (run > 0) {
-        workRuns.push({ start: runStart, end: i - 1, length: run });
-        run = 0;
+    // A and B, for each run of work days. The first one goes on from the month before.
+    runs(isWork).forEach(function(r) {
+      var first = r.start === 0, last = r.end === sched.length - 1;
+      var known = !first || typeof simState.before === 'number';
+      var before = first && known ? simState.before : 0;
+      var length = r.end - r.start + 1 + before;
+      var name = span(r) + (before ? ' with the ' + workDays(before) + ' before' : '') + ': ' + workDays(length) + ' in a row';
+
+      if (length > rule.maxWork) errors.push(name + '; ' + ruleName + ' allows at most ' + rule.maxWork + '.');
+
+      // Too short is allowed for a run that goes on after the period and for work alone (CQ, a carry-in trip), whatever
+      // stands beside it. On-call days next to other work count together with it.
+      var mustBeLong = !last && sched.slice(r.start, r.end + 1).indexOf('R') >= 0;
+      var tooShort = mustBeLong && length < rule.minWorkRow;
+      if (tooShort && known) errors.push(name + '; ' + ruleName + ' needs at least ' + rule.minWorkRow + '.');
+      if (!known && (tooShort || (length <= rule.maxWork && length + 31 > rule.maxWork))) {
+        notes.push('The first run (' + span(r) + ', ' + ruleName + ') can\'t be judged: enter the work days in a row just before it.');
       }
-    }
-
-    // Min work-row check:
-    // - Beginning of period (start === 0): CANNOT have fewer than minWorkRow if bounded on right by X or ALP.
-    // - End of period (end === sched.length - 1): permitted to have fewer than minWorkRow days (end of month exempt / can orphan).
-    // - Interior runs: Any boundary touching ALP or X-days on both sides must satisfy minWorkRow.
-    //   Any run adjacent to ALP must be at least minWorkRow (ALP does not excuse short work runs).
-    workRuns.forEach(function(r) {
-      if (r.length >= rule.minWorkRow) return;
-      var isFirst = (r.start === 0);
-      var isLast  = (r.end === sched.length - 1);
-      if (isLast) return; // End of bid period is exempt (can orphan at end)
-
-      var left = isFirst ? 'START' : sched[r.start - 1];
-      var right = sched[r.end + 1];
-
-      var bordersAlp = (left === 'ALP' || right === 'ALP');
-      var bordersXorStart = (right === 'X' && (left === 'X' || left === 'START'));
-
-      if (!bordersAlp && !bordersXorStart) return;
-
-      var dayStart = list[r.start].date.getDate();
-      var dayEnd   = list[r.end].date.getDate();
-      var reason = bordersAlp
-        ? 'Work days adjacent to ALP must meet minimum grouping of ' + rule.minWorkRow + '.'
-        : (isFirst ? 'Work run starting the bid period must meet minimum grouping of ' + rule.minWorkRow + '.' : 'Surround it with absences/X-days or extend it.');
-
-      errors.push('Work run on days ' + dayStart + '–' + dayEnd +
-        ' is ' + r.length + ' day' + (r.length !== 1 ? 's' : '') +
-        ', minimum is ' + rule.minWorkRow + '. ' + reason);
     });
+    if (simState.before === 'bad') notes.push('The work days before the period can\'t be read. Use a whole number from 0 to 31.');
 
-    // Count X-day groupings
-    var xBlocks = 0, inX = false;
-    for (var j = 0; j < sched.length; j++) {
-      if (sched[j] === 'X') {
-        if (!inX) { xBlocks++; inX = true; }
-      } else { inX = false; }
-    }
-    if (xBlocks > rule.maxXBlocks) {
-      errors.push('Used ' + xBlocks + ' X-day grouping' + (xBlocks !== 1 ? 's' : '') +
-        ', max allowed is ' + rule.maxXBlocks + '. Combine adjacent X-days into fewer blocks.');
+    // C: X-days with the absences they touch are one block; an absence without X-days is none
+    var blocks = runs(function(c) { return !isWork(c); }).filter(function(r) { return sched.slice(r.start, r.end + 1).indexOf('X') >= 0; });
+    if (blocks.length > rule.maxXBlocks) {
+      errors.push(blocks.length + ' X-day blocks (' + blocks.map(span).join(', ') + '); ' + ruleName + ' allows at most ' + rule.maxXBlocks + ' X-day block' + (rule.maxXBlocks !== 1 ? 's' : '') + '.');
     }
 
-    // Total work days (rarely violated, max usually 99)
-    var workCount = sched.filter(function(c) { return c === 'W'; }).length;
-    if (workCount > rule.maxWork) {
-      errors.push('Total work days ' + workCount + ' exceeds maximum ' + rule.maxWork + '.');
-    }
-
-    return { ok: errors.length === 0, errors: errors };
+    return { ok: errors.length === 0, errors: errors, notes: notes };
   }
 
   // Parse "YYYY-MM-DD" (or other ISO/date strings) as a LOCAL date so
@@ -14937,6 +14992,8 @@ PB.rotationView = (function() {
       // Pull manual overrides from PB.storage if no bid package data is set
       var s = window._appStateRef || {};
       loadManualOverrides(s);
+      // Up to v2.0.33 an ALV over 82:00 gave, and saved, more than 80:00
+      if (hoursOf(s.resGuarantee) > GUARANTEE_MAX && hoursOf(s.resGuarantee) === hoursOf(s.categoryALV) - 2) s.resGuarantee = deriveGuaranteeFromALV(s.categoryALV);
 
       root.innerHTML = [
         '<div class="page-header">',
@@ -15008,15 +15065,29 @@ PB.rotationView = (function() {
     });
   }
 
-  // ALV − 2:00, minimum 72:00 → "HH:MM"
+  // The reserve guarantee is ALV − 2:00, never under 72:00 or over 80:00. Hours as decimals; the one place for setup, Pay, simulator and RAW.
+  var GUARANTEE_MIN = 72, GUARANTEE_MAX = 80;
+  function guaranteeOfALV(alvDec) { return Math.min(GUARANTEE_MAX, Math.max(GUARANTEE_MIN, alvDec - 2)); }
+  // '' or why these hours can't be a guarantee (0: not filled in)
+  function guaranteeWrong(dec) {
+    return dec && (dec < GUARANTEE_MIN || dec > GUARANTEE_MAX) ? 'The reserve guarantee is 72:00 at least and 80:00 at most.' : '';
+  }
+  // As text, "HH:MM"; null when the ALV can't be read
   function deriveGuaranteeFromALV(alvStr) {
-    if (!alvStr) return null;
-    var totalMin = PB.readTime(alvStr, 'hours');
-    if (totalMin == null) return null;
-    var derivedMin = Math.max(72 * 60, totalMin - 120);
-    var hh = Math.floor(derivedMin / 60);
-    var mm = derivedMin % 60;
-    return hh + ':' + String(mm).padStart(2, '0');
+    var alv = alvStr ? hoursOf(alvStr) : null;
+    return alv == null ? null : decimalToDisplay(guaranteeOfALV(alv));
+  }
+  // '' or why these absent days can't be
+  function absencesWrong(absent, bidDays) {
+    return absent > bidDays ? absent + ' absent days don\'t fit in a period of ' + bidDays + ' days.' : '';
+  }
+  // '' or what is wrong with the guarantee or the days on the Structure tab
+  function structureWrong(s) {
+    var typed = Object.keys(simState.inputs).map(function(k) { return simState.inputs[k]; });
+    if (typed.some(function(n) { return n == null; })) return 'Days are whole numbers from 0 to 31.';
+    var guar = hoursOf(s.resGuarantee);
+    if (guar == null) return 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.';
+    return guaranteeWrong(guar) || absencesWrong(typed.reduce(function(a, b) { return a + b; }, 0) - simState.inputs.pre, bidPeriodDays(s));      // PTP / PVPP are X-days
   }
 
   function renderCategoryCard(root) {
@@ -15164,8 +15235,7 @@ PB.rotationView = (function() {
   function calcReserveStructure(s) {
     simState.calc = null;                    // never one from before
     var bidDays = bidPeriodDays(s), guarDec = hoursOf(s.resGuarantee);
-    if (!guarDec || !bidDays) return null;
-    if (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; })) return null;   // marked at the field
+    if (!guarDec || !bidDays || structureWrong(s)) return null;
     var bracket72 = guarDec < 75;
     var is31 = bidDays >= 31;
     var prorationCol = bracket72 ? (is31 ? 1 : 0) : (is31 ? 3 : 2);
@@ -15191,8 +15261,10 @@ PB.rotationView = (function() {
     source = 'pwa';
     var xdays = xdaysFor(daysFor12M);
 
-    // CQ and ALP days are still in daysFor12M: each comes off once here
-    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq);
+    var carry = simState.inputs.carry, pre = simState.inputs.pre;
+    if (pre > xdays) return null;            // renderStructureBody says it
+    // CQ, ALP and carry-in days are still in daysFor12M: each comes off once here
+    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq - carry);
     var scRow = SHORT_CALL_TABLE[Math.min(Math.max(0, daysFor12M - cq), 31)];     // short calls are prorated for CQ, as training
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
@@ -15201,7 +15273,7 @@ PB.rotationView = (function() {
       shortCallDays: shortCallDays, bracket72: bracket72, prorationCol: prorationCol,
       source: source,
       // Allowances for sim — number of cells you can place per type
-      allow: { xday: xdays, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other },
+      allow: { xday: xdays - pre, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other, carry: carry, pre: pre },      // each PTP day uses one X-day, a PVPP two (48 hours)
       guarDec: guarDec
     };
     simState.calc = calc;
@@ -15213,11 +15285,12 @@ PB.rotationView = (function() {
       '<div class="card"><div class="card__header"><h3 class="card__title">Absence & Leave Days This Period</h3></div>' +
         '<div class="card__body">' +
           '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">' +
-            'Enter days where you are not available. ALP and CQ days don\'t cut your X-days. ' +
+            'Enter days where you are not available. ALP, CQ and carry-in days don\'t cut your X-days. PTP / PVPP: 1 for each pre-training day, 2 for the 48 hours right before a vacation; only days in this period. Each uses one X-day. ' +
             'Numbers persist while the app is open and feed the X-Day Simulator.</div>' +
           '<div class="field-row" style="display:flex;flex-wrap:wrap;gap:8px;">' +
             absField('Vacation','vac') + absField('CQ','cq') + absField('Qual','qual') +
             absField('ALP','alp') + absField('Unpaid Leave','leave') + absField('Other','other') +
+            absField('Carry-in','carry') + absField('PTP / PVPP','pre') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -15248,7 +15321,7 @@ PB.rotationView = (function() {
     if (!body) return;
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; }) ? 'Days are whole numbers from 0 to 31.' : hoursOf(s.resGuarantee) == null ? 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
+      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (structureWrong(s) || (hoursOf(s.resGuarantee) ? 'PTP / PVPP use more X-days than you have.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.')) + '</div></div>';
       return;
     }
     var brackets = ['30-day/72', '31-day/72', '30-day/75', '31-day/75'];
@@ -15260,8 +15333,10 @@ PB.rotationView = (function() {
       row('Bid period length', calc.bidDays + ' days') +
       (calc.allow.alp ? row('ALP days (paid leave)', calc.allow.alp + ' days') : '') +
       row('Total non-work days', totalAbs + ' days') +
+      (calc.allow.carry ? row('Carry-in days', calc.allow.carry) : '') +
       row('Days available (12.M)', calc.daysFor12M) +
       row('X-days allowed', calc.xdays + (s.extraXDay ? ' (+1 from 20% rule)' : '') + ' ' + srcLabel) +
+      (calc.allow.pre ? row('X-days left after PTP / PVPP', calc.allow.xday) : '') +
       row('Target on-call days', calc.onCallDays) +
       row('Short-call days', calc.shortCallDays) +
       row('Guarantee bracket', calc.bracket72 ? '72:00–74:59' : '75:00–80:00') +
@@ -15286,7 +15361,7 @@ PB.rotationView = (function() {
     }
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">Go to the Structure tab and enter your absence days.</div></div></div></div>';
+      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">' + (structureWrong(s) || (hoursOf(s.resGuarantee) ? 'PTP / PVPP use more X-days than you have.' : 'Go to the Structure tab and enter your absence days.')) + '</div></div></div></div>';
       return;
     }
 
@@ -15329,11 +15404,13 @@ PB.rotationView = (function() {
       '<div class="card__body">' +
         '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;">' +
           'Pick a day-type, then tap calendar dates to place. Tap again to remove.</div>' +
+        '<div class="field" style="margin-bottom:10px;"><div class="field__label">Work days in a row just before the period</div>' +
+          '<input type="number" class="input u-mono" id="sim-before" min="0" max="31" placeholder="unknown" value="' + (typeof simState.before === 'number' ? simState.before : '') + '" style="width:110px;"></div>' +
         '<div class="pb-sim-pills" id="sim-modes">' + modePills + '</div>' +
         '<div id="sim-flash" class="pb-sim-flash" style="display:none;"></div>' +
         '<div class="pb-sim-cal">' + dowLabels + cells.join('') + '</div>' +
         '<div class="pb-sim-summary">' + summaryHtml(calc) + '</div>' +
-        '<div id="sim-rules" class="pb-sim-rules">' + rulesHtml(s) + '</div>' +
+        '<div id="sim-rules" class="pb-sim-rules"></div>' +
       '</div></div>';
 
     function flash(msg) {
@@ -15351,6 +15428,15 @@ PB.rotationView = (function() {
         el.classList.remove('pb-sim-flash--show');
       }, 3500);
     }
+
+    if (simState.before === 'bad') simState.before = null;       // the box is drawn empty
+    body.querySelector('#sim-rules').innerHTML = rulesHtml(s);
+    body.querySelector('#sim-before').addEventListener('input', function(e) {
+      var el = e.target, empty = !el.value.trim() && !(el.validity && el.validity.badInput);
+      var bad = !empty && !(/^\d+$/.test(el.value) && +el.value <= 31);
+      simState.before = mark(el, bad) ? 'bad' : empty ? null : +el.value;
+      body.querySelector('#sim-rules').innerHTML = rulesHtml(s);
+    });
 
     // Wire mode pills
     body.querySelector('#sim-modes').onclick = function(e) {
@@ -15403,18 +15489,19 @@ PB.rotationView = (function() {
     }
     var V = validateReserveRules(s);
     var head = '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Rule check (' + s.resRule + ')</div>';
+    var notes = V.notes.map(function(n) { return '<div class="pb-sim-rule-row pb-sim-rule-row--note">' + n + '</div>'; }).join('');
     if (V.ok) {
       return head +
-        '<div class="pb-sim-rule-row pb-sim-rule-row--ok">✓ All rules satisfied</div>' +
+        (notes || '<div class="pb-sim-rule-row pb-sim-rule-row--ok">✓ All rules satisfied</div>') +
         '<ul class="pb-sim-rule-list">' +
           '<li>Min ' + rule.minWorkRow + ' consecutive work day' + (rule.minWorkRow !== 1 ? 's' : '') + ' (end of month exempt)</li>' +
-          '<li>Max ' + rule.maxXBlocks + ' X-day grouping' + (rule.maxXBlocks !== 1 ? 's' : '') + '</li>' +
-          (rule.maxWork < 999 ? '<li>Max ' + rule.maxWork + ' work days</li>' : '') +
+          '<li>Max ' + rule.maxXBlocks + ' X-day block' + (rule.maxXBlocks !== 1 ? 's' : '') + '</li>' +
+          (rule.maxWork < 99 ? '<li>Max ' + rule.maxWork + ' work days in a row</li>' : '') +
         '</ul>';
     }
     return head + V.errors.map(function(e) {
       return '<div class="pb-sim-rule-row pb-sim-rule-row--err">⚠ ' + e + '</div>';
-    }).join('');
+    }).join('') + notes;
   }
 
   function summaryHtml(calc) {
@@ -15427,11 +15514,16 @@ PB.rotationView = (function() {
     var unplacedCq    = (calc.allow.cq     || 0) - simState.days.cq.size;
     var unplacedAlp   = (calc.allow.alp    || 0) - (simState.days.alp ? simState.days.alp.size : 0);
 
+    var unplacedCarry = (calc.allow.carry  || 0) - simState.days.carry.size;
+    var unplacedPre   = (calc.allow.pre    || 0) - simState.days.pre.size;
+
     var bits = [];
     if (unplacedXdays > 0) bits.push(unplacedXdays + ' X-day' + (unplacedXdays !== 1 ? 's' : '') + ' left');
     if (unplacedVac > 0)   bits.push(unplacedVac   + ' vacation left');
     if (unplacedCq > 0)    bits.push(unplacedCq    + ' CQ left');
     if (unplacedAlp > 0)   bits.push(unplacedAlp   + ' ALP left');
+    if (unplacedCarry > 0) bits.push(unplacedCarry + ' carry-in left');
+    if (unplacedPre > 0)   bits.push(unplacedPre   + ' PTP / PVPP left');
 
     var status = bits.length === 0
       ? '<span style="color:var(--success);">✓ All required days placed</span>'
@@ -15440,7 +15532,7 @@ PB.rotationView = (function() {
     var onCallColor = remainingOnCall === targetOnCall ? 'var(--success)' : (remainingOnCall < targetOnCall ? 'var(--danger)' : 'var(--accent)');
 
     return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--font-mono);font-size:12px;">' +
-      '<span>Non-Work Placed: <b>' + totalPlaced + '</b>/' + (calc.bidDays - targetOnCall) + ' · On-Call: <b style="color:' + onCallColor + ';">' + remainingOnCall + '</b> (target ' + targetOnCall + ')</span>' +
+      '<span>Placed: <b>' + totalPlaced + '</b>/' + (calc.bidDays - targetOnCall) + ' · On-Call: <b style="color:' + onCallColor + ';">' + remainingOnCall + '</b> (target ' + targetOnCall + ')</span>' +
       status +
     '</div>';
   }
@@ -15666,6 +15758,8 @@ PB.rotationView = (function() {
     var overrideDays = read.days('pay-override-days', 'Override (days)');
     var overrideRate = read.hours('pay-override-rate', 'Override (HH:MM)', overrideDays > 0);
     var carryIn = read.hours('pay-carryin', 'Carry-In Credit');
+    var tooMany = absencesWrong(vacDays + cqDays + qualDays + parentalDays + alpDays + proAlvDays + leaveDays + other1Days + other2Days, bidDays);
+    if (tooMany) { resultsEl.innerHTML = noResult(tooMany); return; }
     if (read.bad()) { resultsEl.innerHTML = read.bad(); return; }
 
     if (!bidDays || !decALV || decALV < 1) {
@@ -15673,7 +15767,7 @@ PB.rotationView = (function() {
       return;
     }
 
-    var decGuar = Math.min(80, Math.max(72, decALV - 2));
+    var decGuar = guaranteeOfALV(decALV);
     var decProRataALV = decALV / bidDays;
     var decProRataGuar = decGuar / bidDays;
 
@@ -15978,8 +16072,9 @@ PB.rotationView = (function() {
     var resultEl = body.querySelector('#rr-result');
     var mathEl   = body.querySelector('#rr-math');
 
-    if (!C || !D || read.bad()) {
-      resultEl.innerHTML = read.bad() || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
+    var wrong = guaranteeWrong(C) || absencesWrong(Math.max(a2Days, b2Days), bidDays) || (!D && structureWrong(s || {}));
+    if (!C || !D || read.bad() || wrong) {
+      resultEl.innerHTML = read.bad() || (wrong && noResult(wrong)) || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
       mathEl.innerHTML   = '—';
       return;
     }
@@ -16816,7 +16911,15 @@ PB.rotationView = (function() {
     return year + '-' + pad(mi + 1, 2) + '-' + pad(+m[2], 2);
   }
 
-  // A filter → { lines: [bid lines], notes: [why something could not be written] }. Usually one line.
+  // Conditions whose PBS words don't mean exactly what the filter does here. Said next to the filter and in the report.
+  var DIFFERS = {
+    'carry-out': 'PairBoard goes by dates (the trip ends after the bid period), PBS by credit (more than one minute in the next period). They can differ.'
+  };
+  function differsFrom(f) {
+    return [f].concat(f.and || []).map(function(c) { return DIFFERS[c.type]; }).filter(function(t, i, all) { return t && all.indexOf(t) === i; });
+  }
+
+  // A filter → { lines: [bid lines], notes: [why something could not be written], differs: [where the line means something else] }. Usually one line.
   // ctx = { periodStart: 'YYYY-MM-DD' } (only needed for Prefer Off dates saved without a year).
   function linesFromFilter(f, ctx) {
     var p = f.params || {};
@@ -16847,11 +16950,11 @@ PB.rotationView = (function() {
       var got = c.type === 'commutable'
         ? commutableConditions(c.params || {})
         : conditionsFromFilter(c);
-      if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing.');
+      if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing, so PBS can still award what it hides here.');
       else conds = conds.concat(got);
     });
     if (notes.length) return { lines: [], notes: notes };
-    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [] };
+    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [], differs: differsFrom(f) };
   }
 
   // ---- a whole bid from the filter list + the report options ------------------------------------------
@@ -16881,7 +16984,7 @@ PB.rotationView = (function() {
     var made = [];
     (filters || []).forEach(function(f, i) {
       var r = linesFromFilter(f, ctx);
-      r.notes.forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
+      r.notes.concat(r.differs || []).forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
       r.lines.forEach(function(l) { made.push(l); });
     });
     var copy = function(l) { return JSON.parse(JSON.stringify(l)); };
@@ -17003,7 +17106,7 @@ PB.rotationView = (function() {
     VERSION: VERSION, MAX_LINES: MAX_LINES, PROPS: PROPS, SET_CONDITIONS: SET_CONDITIONS,
     render: render, validate: validate, lineText: lineText, conditionText: conditionText,
     parse: parse, parseLine: parseLine, catalog: catalog,
-    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, conditionsFromFilter: conditionsFromFilter,
+    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, differsFrom: differsFrom, conditionsFromFilter: conditionsFromFilter,
     fromFilters: fromFilters, defaultOptions: defaultOptions, isoFromKey: isoFromKey,
     savedForm: savedForm, readSaved: readSaved,
     mins: mins, clock: clock, duration: duration, pbsDate: pbsDate, isoDate: isoDate, dayName: dayName,
@@ -17188,7 +17291,7 @@ PB.rotationView = (function() {
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', 1)" title="Move Down in Priority Ladder" ' + (isLast ? 'disabled style="opacity:0.3;"' : '') + '>▼</button>' +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbRemoveFilter(' + idx + ')" title="Remove Filter">✕</button>' +
             '</div>' +
-          '</div>';
+          '</div>' + PB.bid.differsFrom(f).map(function(t) { return '<div style="margin:-2px 0 8px;padding:0 12px;font-size:12px;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('');
         }).join('');
 
     mo.innerHTML =
@@ -18132,6 +18235,7 @@ PB.rotationView = (function() {
   // Carry-out
   function carryOutBody() {
     return '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Drop pairings whose last day extends past the bid period end.</div>' +
+      '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">⚠ ' + PB.bid.differsFrom({ type: 'carry-out' })[0] + '</div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitCarry()">Add Filter</button>';
   }
   window.pbCommitCarry = function() { commit({ type: 'carry-out', mode: 'avoid', params: {} }); };
@@ -18309,7 +18413,9 @@ PB.rotationView = (function() {
       position: null,
       bidPeriod: null,
       asOf: null,
-      days: []
+      days: [],
+      noDate: [],     // dates that don't exist, left out
+      unclear: []     // dates read twice with different numbers: kept without numbers
     };
 
     // Header patterns
@@ -18330,9 +18436,9 @@ PB.rotationView = (function() {
     cleaned = cleaned.replace(/\b[l|I]([0-9][A-Za-z]{3})\b/g, '1$1');
 
     // Day tuples: Date (DDMMM), Reqd (integer), Avail (integer)
-    var dayRegex = /\b([0-3]?[0-9])\s*([A-Za-z]{3})\b[|\s]+(\d+)[|\s]+(\d+)\b/g;
+    var dayRegex = /\b([0-9]{1,2})\s*([A-Za-z]{3})\b[|\s]+(\d+)[|\s]+(\d+)\b/g;
     var m;
-    var seenDates = {};
+    var seenDates = {}, now = todayIdx();
     var monthCounts = {};
     var validMonths = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
@@ -18343,15 +18449,25 @@ PB.rotationView = (function() {
       var avail = parseInt(m[4], 10);
 
       if (validMonths.indexOf(mon) === -1) continue;
-      if (dayNum < 1 || dayNum > 31) continue;
 
       var dateStr = (dayNum < 10 ? '0' + dayNum : '' + dayNum) + mon;
-      if (seenDates[dateStr]) continue;
-      seenDates[dateStr] = true;
+      var cal = nearIdx(mon, now);
+      if (dayNum < 1 || dayNum > new Date(Math.floor(cal / 12), cal % 12 + 1, 0).getDate()) {
+        if (res.noDate.indexOf(dateStr) < 0) res.noDate.push(dateStr);
+        continue;
+      }
+      var seen = seenDates[dateStr];
+      if (seen) {
+        if (seen.reqd !== null && (seen.reqd !== reqd || seen.avail !== avail)) {
+          seen.reqd = seen.avail = seen.margin = null;
+          res.unclear.push(dateStr);
+        }
+        continue;
+      }
 
       monthCounts[mon] = (monthCounts[mon] || 0) + 1;
 
-      res.days.push({
+      res.days.push(seenDates[dateStr] = {
         date: dateStr,
         dayNum: dayNum,
         month: mon,
@@ -18555,8 +18671,19 @@ PB.rotationView = (function() {
     });
   }
 
+  // What an import left out or couldn't decide, for its message
+  function importDoubts(parsed) {
+    var noDate = parsed.noDate || [], unclear = parsed.unclear || [];
+    return (noDate.length ? ' Left out, no such date: ' + noDate.join(', ') + '.' : '') +
+      (unclear.length ? ' Read twice with different numbers: ' + unclear.join(', ') + '. No numbers there until you type them in (Edit Values).' : '');
+  }
+
   function applyParsedText(text, targetMonthKey) {
     var parsed = parseCoverageText(text);
+    if (parsed && !parsed.days.length && parsed.noDate.length) {
+      toast('Nothing imported.' + importDoubts(parsed), 'warning');
+      return;
+    }
     if (!parsed || parsed.days.length === 0) {
       toast('Could not find Reserve table columns in text/screenshot', 'warning');
       return;
@@ -18608,7 +18735,7 @@ PB.rotationView = (function() {
     pruneTrades();
     saveState();
     renderModule(_root);
-    toast('Imported ' + parsed.days.length + ' days for ' + mon + ' coverage.' + replaced, 'success');
+    toast('Imported ' + parsed.days.length + ' days for ' + mon + ' coverage.' + replaced + importDoubts(parsed), importDoubts(parsed) ? 'warning' : 'success');
   }
 
   // A month stands in one place only.
@@ -21166,6 +21293,7 @@ async function processPDF(file) {
     // Run the parser
     const parsed = parsePairings(appState.pdfPages.join('\n\n--- PAGE BREAK ---\n\n'), appState.seat);
     log(`Parser found ${parsed.pairings.length} pairings`, parsed.pairings.length > 0 ? 'var(--green)' : 'var(--amber)');
+    parsed.pairings.forEach(p => { p.days = PB.pairings.tripLength(p); });
     if (parsed.bidPeriod) log('Bid period: ' + parsed.bidPeriod, 'var(--text-secondary)');
     log(parsed.pairings.length === 0 ? 'Parser needs calibration — view Raw Data tab to inspect the PDF' : 'Pairings stored to database');
 
@@ -21838,6 +21966,7 @@ function parsePairings(fullText, seat) {
       p.days = lastCode - firstCode + 1;
       // Trip ends in a redeye: final leg lands on an unlettered next calendar
       // day, so it impacts one more day than the letter span shows.
+      // Only a first guess: tripLength() counts by check-in and TAFB.
       var _lastDay = p.tripDays[p.tripDays.length - 1];
       var _lastLeg = _lastDay.legs.length ? _lastDay.legs[_lastDay.legs.length - 1] : null;
       if (_lastLeg && _lastLeg.isRedeye) p.days += 1;
