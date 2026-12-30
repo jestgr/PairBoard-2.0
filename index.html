@@ -8797,7 +8797,7 @@ function tripLength(p) {
 // true, false, or null: not known, because an airport or the crew figure is missing and the rest doesn't rule it out.
 // base: the airport the trip starts at. date: the leg's own, 'YYYY-MM-DD', for the clocks.
 function legIsRedeye(leg, base, date) {
-  if (!leg.isDH && leg.crew > 2) return false;
+  if (leg.isGround || (!leg.isDH && leg.crew > 2)) return false;
   var at = PB.airportsAt(), a = at[leg.depCity], b = at[leg.arrCity];
   var east = a && b ? ((b[0] - a[0] + 540) % 360) - 180 > 0 : null;
   if (east === false) return false;
@@ -9378,21 +9378,30 @@ function pairingWorkEndStation(p) {
   return pairingCheckOutStation(p);
 }
 
+// A duty's flight segments: flown and deadhead, without the ones by car
+function flightLegs(day) { return ((day && day.legs) || []).filter(function(l) { return !l.isGround; }); }
+
 function pairingMaxDutyLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var maxL = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    var cnt = (p.tripDays[i].legs || []).length;
+    var cnt = flightLegs(p.tripDays[i]).length;
     if (cnt > maxL) maxL = cnt;
   }
   return maxL;
+}
+
+// Does the first / last day begin / end with a deadhead flight?
+function deadheadEnds(p) {
+  var a = flightLegs(p.tripDays[0])[0], z = flightLegs(p.tripDays[p.tripDays.length - 1]).pop();
+  return { front: !!(a && a.isDH), back: !!(z && z.isDH) };
 }
 
 function pairingTotalLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var tot = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    tot += (p.tripDays[i].legs || []).length;
+    tot += flightLegs(p.tripDays[i]).length;
   }
   return tot;
 }
@@ -9441,7 +9450,7 @@ function pairingFilterMatch(p, f) {
   }
   if (f.type === 'landings-in') {
     var stations = new Set(pr.stations.map(function(c) { return c.toUpperCase(); }));
-    return p.tripDays.some(function(d) { return d.legs.some(function(l) { return l.arrCity && stations.has(l.arrCity.toUpperCase()); }); });
+    return p.tripDays.some(function(d) { return flightLegs(d).some(function(l) { return l.arrCity && stations.has(l.arrCity.toUpperCase()); }); });
   }
   if (f.type === 'commutable') {
     var ci = pairingCheckInMins(p), co = lateNightMins(pairingCheckOutMins(p), commuteEarlyFrom(pr)), ok = true;
@@ -9509,13 +9518,11 @@ function pairingFilterMatch(p, f) {
   if (f.type === 'pairing' && f.subtype === 'has-dh')     return pr.value ? !!p.containsDH : !p.containsDH;
   if (f.type === 'pairing' && f.subtype === 'has-redeye') return pr.value ? !!p.containsRedeye : !p.containsRedeye;
   if (f.type === 'pairing' && f.subtype === 'has-dh-position') {
-    var d0 = p.tripDays[0], dN = p.tripDays[p.tripDays.length - 1];
-    var front = !!(d0 && d0.legs.length > 0 && d0.legs[0].isDH);
-    var back  = !!(dN && dN.legs.length > 0 && dN.legs[dN.legs.length - 1].isDH);
+    var dh = deadheadEnds(p), front = dh.front, back = dh.back;
     if (pr.pos === 'front') return front;
     if (pr.pos === 'back')  return back;
     if (pr.pos === 'front-back') return pr.logic === 'and' ? (front && back) : (front || back);
-    return p.tripDays.some(function(d) { return d.legs.some(function(l) { return l.isDH; }); });
+    return p.tripDays.some(function(d) { return flightLegs(d).some(function(l) { return l.isDH; }); });
   }
   if (f.type === 'layover' && f.subtype === 'duration') {
     return pairingLayovers(p).some(function(l) {
@@ -9947,8 +9954,8 @@ function faceDuties(p) {
         t = Math.max(faceNextAt(end - 240, dep), end);
       }
       var block = faceMins(l.block), arr = faceClock(l.arrTime);
-      end = block != null ? t + block : arr != null ? faceNextAt(t, arr) : t;
-      legs.push(l.isDH ? 'dh' : l.isRedeye ? 'redeye' : 'flown');
+      end = block != null && !l.isGround ? t + block : arr != null ? faceNextAt(t, arr) : t;
+      if (!l.isGround) legs.push(l.isDH ? 'dh' : l.isRedeye ? 'redeye' : 'flown');
     }
     end += 30;
     var w = faceWarn(d);
@@ -10589,7 +10596,7 @@ function buildPairingCard(p) {
   var cr     = p.creditHours  > 0 ? decToHHMM(p.creditHours)  : '—';
   var tafb   = p.tafbRaw || '—';
   var ciTime = p.checkIn ? p.checkIn.replace('.', ':') : '—';
-  var day0Legs = p.tripDays.length > 0 ? p.tripDays[0].legs.length : 0;
+  var day0Legs = flightLegs(p.tripDays[0]).length;
   var dot = '<span style="color:var(--pb-text-muted);margin:0 5px;">·</span>';
   var sep = '<span style="color:var(--pb-text-muted);">/</span>';
 
@@ -10610,7 +10617,7 @@ function buildPairingCard(p) {
     var startT = '—';
     var nextLegs = 0;
     if (nextDay) {
-      nextLegs = nextDay.legs.length;
+      nextLegs = flightLegs(nextDay).length;
       if (nextDay.legs.length > 0 && nextDay.legs[0].depTime)
         startT = dayStartTime(nextDay.legs[0].depTime);
     }
@@ -10641,8 +10648,7 @@ function buildPairingCard(p) {
 
   var badges = [];
   if (p.containsRedeye) badges.push('<span style="color:#e05555;font-size:13px;cursor:default;" data-tip="Redeye leg" tabindex="0" onclick="event.stopPropagation()">◉</span>');
-  var _dhFront = (function(){ var d0 = p.tripDays[0]; return !!(d0 && d0.legs.length > 0 && d0.legs[0].isDH); })();
-  var _dhBack  = (function(){ var dN = p.tripDays[p.tripDays.length-1]; return !!(dN && dN.legs.length > 0 && dN.legs[dN.legs.length-1].isDH); })();
+  var _dh = deadheadEnds(p), _dhFront = _dh.front, _dhBack = _dh.back;
   if (_dhFront || _dhBack) {
     var dhTip = (_dhFront && _dhBack) ? 'Front & back DH' : _dhFront ? 'Front DH' : 'Back DH';
     badges.push('<span style="color:var(--pb-blue);font-size:10px;cursor:default;" data-tip="' + dhTip + '" tabindex="0" onclick="event.stopPropagation()">DH</span>');
@@ -10771,12 +10777,12 @@ function formatPairingDisplay(p) {
       var dep  = c(leg.depCity + ' ' + leg.depTime, 9);
       var arrStr = leg.arrCity + ' ' + leg.arrTime + (leg.hasContinuation ? '*' : '');
       var arr  = c(leg.isRedeye ? 'RDEYE_ON' + arrStr + 'RDEYE_OFF' : arrStr, 9);
-      var blk  = c(leg.block || '', 5);
+      var blk  = c(leg.isGround ? '' : leg.block || '', 5);
       var turn = legTurn(day, legIdx) ? c(leg.turn, 5) : '     ';
       var ac   = c(leg.aircraft || '', 5);
       var mf   = leg.isMeal ? 'M' : ' ';
       var warn = leg.anomalyFlags && leg.anomalyFlags.length ? ' ⚠' : '';
-      var dayTotals = (legIdx === lastLegIdx && leg.blkMax)
+      var dayTotals = (leg.blkMax && (legIdx === lastLegIdx || day.legs[lastLegIdx].isGround))
         ? '  ' + leg.blkMax + (leg.fdpMax ? '  ' + leg.fdpMax : '')
         : '';
       out.push(dayCol + '  ' + flt + '   ' + dep + '  ' + arr + '  ' + blk + '  ' + turn + '  ' + ac + ' ' + mf + dayTotals + warn);
@@ -13895,7 +13901,7 @@ PB.rotationCheck = (function() {
     var parts = [];
     (p.tripDays || []).forEach(function(d) {
       var at = d.offset != null ? d.offset : d.letter.charCodeAt(0) - first, part = null, letter = d.letter;
-      d.legs.forEach(function(l) {
+      d.legs.filter(function(l) { return !l.isGround; }).forEach(function(l) {
         if (part && l.dayLetter && l.dayLetter !== letter) { at = l.dayLetter.charCodeAt(0) - first; part = null; }
         if (l.dayLetter) letter = l.dayLetter;
         if (!part) parts.push(part = { at: at, legs: [] });
@@ -21814,6 +21820,7 @@ function parsePairings(fullText, seat) {
       depCity: null, depTime: null, arrCity: null, arrTime: null,
       block: null, turn: null, aircraft: null,
       blkMax: null, fdpMax: null,
+      isGround: false,     // by car between two airports ("DH LIMO … GND"): shown, but no flight segment and no block
       crew: null,          // pilots on this leg: the figure at the end of the line ("2", "4*"); a deadhead has none
       isMeal: false, isRedeye: false, hasContinuation: false,       // isRedeye: settleTrip()
       anomalyFlags: [],
@@ -21835,6 +21842,7 @@ function parsePairings(fullText, seat) {
         r.anomalyFlags.push('star-prefix-flight'); tok = tok.slice(1);
       }
       if (isFlight(tok)) { r.flightNum = tok; i++; }
+      else if (tok === 'LIMO') { r.flightNum = tok; r.isDH = r.isGround = true; i++; }
     }
 
     // Dep city (may have leading * anomaly)
@@ -21869,6 +21877,7 @@ function parsePairings(fullText, seat) {
       if (tok === 'M') r.isMeal = true;
       else if (/^[1-9]\*?$/.test(tok)) r.crew = parseInt(tok, 10);
       else if (isBLKMX(tok)) { if (!r.blkMax) r.blkMax = tok; else r.fdpMax = tok; }
+      else if (tok === 'GND' && r.isGround) r.aircraft = tok;
       else if (isBlock(tok)  && !r.turn)    r.turn    = tok;
       else if (isAircft(tok) && !r.aircraft) r.aircraft = tok;
     }
@@ -22023,7 +22032,7 @@ function parsePairings(fullText, seat) {
 
       // Tokenize by 2+ spaces for structured line parsing
       const cells = (line) => line.split(/\s{2,}/).map(t => t.trim()).filter(Boolean);
-      let tokens = cells(raw);
+      let tokens = cells(raw.replace(/\bDH LIMO\b/, 'DH  LIMO'));
 
       // "AT PILOT REQUEST" after a time is a long sit inside the duty: no hotel, the duty goes on. On a line of its own it
       // is the turn of the leg before it; on a leg's line the leg is read as usual.
@@ -22096,11 +22105,13 @@ function parsePairings(fullText, seat) {
             creditTag: null, tl: null, dhd: null };
           p.tripDays.push(curDay);
         }
-        if (legData.flightNum) carryFlt  = legData.flightNum;
-        else                   legData.flightNum = carryFlt;
-        if (legData.aircraft)  carryAcft = legData.aircraft;
-        else                   legData.aircraft  = carryAcft;
-        if (legData.isDH)     p.containsDH     = true;
+        if (!legData.isGround) {
+          if (legData.flightNum) carryFlt  = legData.flightNum;
+          else                   legData.flightNum = carryFlt;
+          if (legData.aircraft)  carryAcft = legData.aircraft;
+          else                   legData.aircraft  = carryAcft;
+          if (legData.isDH)     p.containsDH     = true;
+        }
         if (curDay) { curDay.legs.push(legData); dutyOver = false; }
       }
     }
