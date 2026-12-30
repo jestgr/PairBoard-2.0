@@ -272,3 +272,7 @@ test('a time zone the pilot chose by hand still counts for a base without one', 
   assert.strictEqual(page.calc().maxFDP, H(10));                    // 06:00 ATL = 04:00 Denver
   assert.doesNotMatch(text(page.results()), /unknown/);
 });
+
+test('the charter airports of the bid packages have a zone', () => {
+  for (const [code, zone] of [['BED', 'America/New_York'], ['PTK', 'America/New_York'], ['CLL', 'America/Chicago'], ['CPS', 'America/Chicago']]) assert.strictEqual(airports[code], zone, code);
+});

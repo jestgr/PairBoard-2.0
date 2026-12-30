@@ -1,23 +1,23 @@
-# Task: FAR 117 warnings and the reserve simulator (v2.0.34)
+# Task: red-eye by the PBS meaning, and small finds from four Atlanta packages (v2.0.35)
 
-Brief: BRIEF-pairboard-audit-2 (Office Manager, 2026-12-30). Branch `task/brief-pairboard-audit-2`. No push, no merge.
-Checked at the start: v2.0.33 is live, 463 tests pass.
+Brief: BRIEF-pairboard-red-eye (Office Manager, 2026-12-30). Branch `task/brief-pairboard-red-eye`. No push, no merge. One commit per section.
 
 ## Goal
-No usable FAR 117 limit when another limit is broken; reserve simulator by the A-B-C rule and the PBS handbook; a trip's days run to its release.
+A red-eye is what PBS calls one; every layover, duty, airport and ground leg of the Atlanta packages is read right; the reserve numbers don't depend on the file name.
 
 ## Done when
-- [x] Sections 1-5 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
-- [x] Report: every 73N trip old against new; what Android must take over.
+- [ ] Sections 1-6 done, one commit each, with tests; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
+- [ ] NYC 73N old against new: only what the brief allows changes.
+- [ ] Report: final numbers, open questions, what Android must take over.
 
 ## Progress
-- [x] 1 FAR 117
-- [x] 2 Reserve: numbers that can't be
-- [x] 3 Reserve simulator
-- [x] 4 PBS text
-- [x] 5 Trips that end after midnight
-- [x] Version v2.0.34, help, docs
-- [x] 6 Answers: PVPP two days, no short run beside an absence; Res Coverage import dates
+- [ ] 4 Four airports (first: section 1 needs them)
+- [ ] 1 Red-eye
+- [ ] 2 Working day without a letter
+- [ ] 3 Duty past midnight
+- [ ] 5 Ground legs
+- [ ] 6 Reserve numbers with any file name
+- [ ] v2.0.35, help, docs
 
 ## Open questions
-None. PVPP and the short run were answered in section 6 of the brief.
+1. The four ATL packages and NYC 320 are not on this machine: only 73N can be checked here. The Office Manager must run the other five.
