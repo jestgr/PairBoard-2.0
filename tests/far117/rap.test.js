@@ -54,15 +54,15 @@ test('16-hour cap: 2 pilots only', () => {
   assert.strictEqual(limit({ crewType: '3pilot', rap: '1300', report: '1400' }), '06:00 (+1)');            // the FDP limit is earlier
 });
 
-// [latest takeoff (from the block alone the same as the pushback), latest pushback]
+// [latest takeoff (null from the block alone), latest pushback]
 const takeoff = (o) => { const l = openPage(state(o)).latt(); return [l.LATT_Z == null ? null : local(l.LATT_Z, ATL), local(l.PUSH_Z, ATL)]; };
 
 test('latest takeoff and pushback start from the RAP limit when that is earlier', () => {
-  assert.deepStrictEqual(takeoff({ rap: '0500', report: '1400', block: '0200' }), ['19:00', '19:00']);        // limit 21:00
-  assert.deepStrictEqual(takeoff({ rap: '0500', report: '1400', block: '0200', out: '20', in: '10' }), ['19:00', '19:00']);   // block holds both taxis
-  assert.deepStrictEqual(takeoff({ report: '1400', block: '0200' }), ['00:00 (+1)', '00:00 (+1)']);                // no RAP: 14:00 + 12 - 2
-  assert.deepStrictEqual(takeoff({ rap: '1300', report: '1400', block: '0200' }), ['00:00 (+1)', '00:00 (+1)']);   // RAP limit later than the FDP limit
-  assert.deepStrictEqual(takeoff({ rap: '1500', report: '0030', block: '0200' }), ['02:00', '02:00']);        // limit 04:00
+  assert.deepStrictEqual(takeoff({ rap: '0500', report: '1400', block: '0200' }), [null, '19:00']);        // limit 21:00
+  assert.deepStrictEqual(takeoff({ rap: '0500', report: '1400', block: '0200', out: '20', in: '10' }), [null, '19:00']);   // block holds both taxis
+  assert.deepStrictEqual(takeoff({ report: '1400', block: '0200' }), [null, '00:00 (+1)']);                // no RAP: 14:00 + 12 - 2
+  assert.deepStrictEqual(takeoff({ rap: '1300', report: '1400', block: '0200' }), [null, '00:00 (+1)']);   // RAP limit later than the FDP limit
+  assert.deepStrictEqual(takeoff({ rap: '1500', report: '0030', block: '0200' }), [null, '02:00']);        // limit 04:00
 });
 
 test('the LATT card and the countdown show the RAP-limited time', () => {
@@ -70,8 +70,7 @@ test('the LATT card and the countdown show the RAP-limited time', () => {
   page.latt();
   assert.match(text(page.lattCard()), /Latest Legal Block-In 02:00Z \(\+1\) 21:00L/);
   assert.match(text(page.lattCard()), /Latest Pushback .* 00:00Z \(\+1\) 19:00L/);
-  assert.match(text(page.lattCard()), /Cautious Takeoff .* 00:00Z \(\+1\) 19:00L/);
-  assert.match(text(page.countdown()), /To pushback: 2h 00m To LATT: 2h 00m/);
+  assert.match(text(page.countdown()), /To pushback: 2h 00m/);
 });
 
 test('Calculate also renews a latest takeoff that is already on the page', () => {
@@ -107,7 +106,7 @@ test('no takeoff possible any more: plain words, no time to take off, no countdo
     const card = page.lattCard();
     assert.match(text(card), /No legal takeoff/, JSON.stringify(o));
     assert.match(text(card), why);
-    assert.doesNotMatch(card, /Latest Acceptable Takeoff|Cautious|Latest Pushback|f117-countdown/);
+    assert.doesNotMatch(card, /Latest Acceptable Takeoff|Latest Pushback|f117-countdown/);
     assert.doesNotMatch(page.results(), />LATT</, 'no LATT mark on the timeline');
     assert.deepStrictEqual(page.errors, []);
   }

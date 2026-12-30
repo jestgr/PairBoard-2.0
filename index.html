@@ -2320,6 +2320,10 @@ button.cm-item:hover b { text-decoration:underline; }
 .f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
 .f117-read .btn { height:44px; }
 .f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
+.f117-leg-time { width:64px; padding:4px 6px; min-height:32px; }
+.f117-leg-time[aria-invalid="true"] { border-color:var(--danger); }
+.f117-leg-note { flex-basis:100%; font-size:12px; color:var(--danger); }
+.f117-leg-note:empty { display:none; }
 .f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
 /* Find similar, Compare */
 #pb-list-notes:empty { display:none; }
@@ -4851,7 +4855,7 @@ PB.legacy.far117 = (function() {
   // ── LATT math (§117.17 derivative) ──────────────────────────────
   // LLBI = Latest Legal Block-In      = reportMins + maxFDP
   // With the flight time (takeoff to landing): LATT = LLBI − flight − taxi in (needed), PUSH = LATT − taxi out (null without it).
-  // With the block alone (gate to gate, both taxis in it): PUSH = LLBI − block, and LATT the same, on the safe side.
+  // With the block alone (gate to gate, both taxis in it): PUSH = LLBI − block, and no LATT.
   // Taxi out never makes the takeoff later.
   function computeLATT(reportMins, maxFDP, blockMins, taxiInMins, taxiOutMins, flightMins) {
     if (reportMins == null || maxFDP == null) return null;
@@ -4860,7 +4864,7 @@ PB.legacy.far117 = (function() {
       if (taxiInMins != null) LATT = LLBI - flightMins - taxiInMins;
       if (LATT != null && taxiOutMins != null) PUSH = LATT - taxiOutMins;
     } else if (blockMins != null) {
-      LATT = PUSH = LLBI - blockMins;
+      PUSH = LLBI - blockMins;
     }
     return { LLBI: LLBI, LATT: LATT, PUSH: PUSH };
   }
@@ -5128,7 +5132,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'fill it in. ✕ takes a leg out; the limit follows.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'fill it in. Legs without times count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -5992,6 +5996,12 @@ PB.helpCard = (function() {
     var i = lattLeg(), blk = i < 0 ? null : plannedBlock(F.legs[i]);
     return blk == null ? '' : Math.floor(blk / 60) + ':' + pad2(blk % 60);
   }
+  // '' or what is missing of a leg that was read without times
+  function timesMissing(leg) {
+    if (!leg.noTimes || (leg.depLocal != null && leg.arrLocal != null)) return '';
+    return (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + (leg.depLocal == null && leg.arrLocal == null ? 'no times read' :
+      leg.depLocal == null ? 'no takeoff time' : 'no landing time') + '. Check it or take it out.';
+  }
   // Another leg: the times typed for the one before don't go with it
   function chooseLattLeg(i) {
     F.latt = freshLatt();
@@ -6068,13 +6078,18 @@ PB.helpCard = (function() {
         ? '<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--info);color:#fff;letter-spacing:.04em;">DH</span>'
         : '';
 
+      function fill(end, raw, local) {
+        return '<input class="input input--mono f117-leg-time" id="f117-leg-' + end + '-' + i + '" placeholder="HHMM" maxlength="5" aria-label="' +
+          (end === 'dep' ? 'Takeoff' : 'Landing') + ' ' + escapeHtml(legName(leg)) + ', local time"' + (raw && local == null ? ' aria-invalid="true"' : '') + ' value="' + escapeHtml(raw || '') + '">';
+      }
+
       return '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
         '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:12px;font-size:12px;">' + (i+1) + '</span>' +
         '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + (leg.depApt||'?') + '\u2192' + (leg.arrApt||'?') + '</span>' +
         dhBadge +
-        fmtStack(leg.depLocal, leg.depZ, depOff) +
+        (leg.noTimes ? fill('dep', leg.depRaw, leg.depLocal) : fmtStack(leg.depLocal, leg.depZ, depOff)) +
         '<span style="color:var(--text-muted);font-size:11px;">\u2192</span>' +
-        fmtStack(leg.arrLocal, leg.arrZ, arrOff) +
+        (leg.noTimes ? fill('arr', leg.arrRaw, leg.arrLocal) : fmtStack(leg.arrLocal, leg.arrZ, arrOff)) +
         (blkStr ? '<span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">' + blkStr + '</span>' : '') +
         '<button onclick="window._f117ToggleDH(' + i + ')" style="font-size:10px;padding:2px 6px;border-radius:3px;' +
           'border:1px solid var(--border-subtle);background:transparent;color:var(--text-muted);cursor:pointer;flex-shrink:0;" ' +
@@ -6082,6 +6097,7 @@ PB.helpCard = (function() {
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
         (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
+        (leg.noTimes ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(timesMissing(leg)) + '</div>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -6214,6 +6230,22 @@ PB.helpCard = (function() {
       if (dump && card && !card.classList.contains('u-hidden')) {
         dump.textContent = window._f117LastOcrText || 'No OCR run yet.';
       }
+    });
+
+    // times of a leg that was read without them; the page isn't drawn again, so the next field keeps the tap
+    F.legs.forEach(function(leg, i) {
+      if (leg.noTimes) ['dep', 'arr'].forEach(function(end) {
+        bind('f117-leg-' + end + '-' + i, 'change', function(e) {
+          leg[end + 'Raw'] = e.target.value;
+          leg[end + 'Local'] = PB.legacy.far117.parseFlexMins(e.target.value, false);
+          if (e.target.value.trim() && leg[end + 'Local'] == null) e.target.setAttribute('aria-invalid', 'true'); else e.target.removeAttribute('aria-invalid');
+          placeLegs(F.legs);
+          saveState();
+          $('f117-leg-note-' + i).textContent = timesMissing(leg);
+          $('f117-latt-block').value = lattBlockText();
+          recalc(root);
+        });
+      });
     });
 
     var clearLegs = $('f117-clear-legs');
@@ -6372,6 +6404,8 @@ PB.helpCard = (function() {
   function legsFrom(parsed) {
     return placeLegs(parsed.legs.map(function(leg) {
       return {
+        flight:    leg.flight,
+        noTimes:   !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
         depApt:    leg.depApt,
         arrApt:    leg.arrApt,
         depLocal:  leg.depLocalHHMM ? (parseInt(leg.depLocalHHMM.slice(0,2))*60 + parseInt(leg.depLocalHHMM.slice(2,4))) : null,
@@ -6465,14 +6499,21 @@ PB.helpCard = (function() {
     // Find all flight header positions in the full text.
     // Header formats: DL2404 : LGA-TPA, DL2404 LGA-TPA, DL 2404 LGA TPA, 2404 LGA-TPA,
     // and DL2404: LGATPA — phone OCR often drops the dash between the airports (11 Nov 2026)
-    var hdrRe = /[A-Z]{2}\s*[0-9IO]{2,4}\s*[:\.\s-]*\s*([A-Z]{3})\s*[-–\s:]*\s*([A-Z]{3})\b/gi;
+    var hdrRe = /([A-Z]{2})\s*([0-9IO]{2,4})(\s*[:\.\s-]*\s*)([A-Z]{3})(\s*[-–\s:]*\s*)([A-Z]{3})\b/gi;
+    // Without times below it, only a line that is written like a flight is one (not "AT 45 STREET"):
+    // capitals with a colon or a dash, or two airports the app knows
+    function looksLikeFlight(m, dep, arr) {
+      var form = m[3].indexOf(':') >= 0 || /[-–]/.test(m[5]), caps = m[4] === dep && m[6] === arr;
+      var known = typeof APTTZ !== 'undefined' && APTTZ.known(dep) && APTTZ.known(arr);
+      return dep !== arr && (caps ? form || known : form && known);
+    }
     var headers = [];
     var hm;
     while ((hm = hdrRe.exec(text)) !== null) {
-      var dep = hm[1].toUpperCase();
-      var arr = hm[2].toUpperCase();
+      var dep = hm[4].toUpperCase();
+      var arr = hm[6].toUpperCase();
       if (!reservedWords.includes(dep) && !reservedWords.includes(arr)) {
-        headers.push({ depApt: dep, arrApt: arr, pos: hm.index });
+        headers.push({ depApt: dep, arrApt: arr, pos: hm.index, flight: hm[1].toUpperCase() + cleanDigits(hm[2]), sure: looksLikeFlight(hm, dep, arr) });
       }
     }
 
@@ -6508,8 +6549,15 @@ PB.helpCard = (function() {
       var blk = firstAfter(allBlks, hdr.pos, nextPos);
       var isDH = /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section);
 
-      if (dep || arr) {
+      // no times: still a flight, unless the same one stands somewhere else too (a list above the details)
+      var again = function(h, k) {
+        if (k === i || h.flight !== hdr.flight || h.depApt !== hdr.depApt || h.arrApt !== hdr.arrApt) return false;
+        var to = k + 1 < headers.length ? headers[k+1].pos : null;
+        return k < i || !!(firstAfter(allDeps, h.pos, to) || firstAfter(allArrs, h.pos, to));
+      };
+      if (dep || arr || (hdr.sure && !headers.some(again))) {
         result.legs.push({
+          flight: hdr.flight,
           depApt: hdr.depApt,
           arrApt: hdr.arrApt,
           depLocalHHMM: dep ? dep.val : null,
@@ -6912,7 +6960,7 @@ PB.helpCard = (function() {
       // - front/middle DH counts toward block
       // - trailing DH legs (after last operating leg) do NOT count
       var blockLegs = trailingDH ? F.legs.slice(0, lastOpIdx + 1) : F.legs;
-      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||0);},0);
+      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||plannedBlock(l)||0);},0);
 
       // Effective FDP end: if trailing DH, FDP ends at last operating leg arrival
       var effectiveLLBI = llbiZ;
@@ -6930,6 +6978,8 @@ PB.helpCard = (function() {
         maxFT:  maxFT,
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
+        noBlock: blockLegs.filter(function(l) { return !(l.blockMins || plannedBlock(l)); }).length,
+        endRead: !!lastOpLeg && lastOpLeg.arrZ != null,
         offsetMins: depOffset,
         baseOffset: baseOffset,
         tzSource: tzInfo.source,
@@ -7058,7 +7108,7 @@ PB.helpCard = (function() {
 
     var dhNote = r.landsLate && !r.overAtReport
       ? noLegalNote('Too late.', 'The last operating leg is planned to land after the limit (' + fmtEnd(r.llbiZ) + ').')
-      : r.trailingDH && !r.overAtReport
+      : r.trailingDH && r.endRead && !r.overAtReport
       ? '<div style="margin-top:8px;padding:6px 8px;border-radius:4px;background:rgba(24,95,165,0.08);' +
         'border-left:3px solid var(--info);font-size:12px;color:var(--text-secondary);">' +
         'Trailing DH — FDP and block end at last operating leg arrival (' + fmtEnd(r.effectiveLLBI) + '). ' +
@@ -7091,6 +7141,7 @@ PB.helpCard = (function() {
           '</div>',
         '</div>',
         unsureNote(r),
+        r.legs.map(timesMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
         '<div class="f117-summary">',
           stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
           stat('Max block',         legacy.formatTime(r.maxBlock)),
@@ -7102,7 +7153,7 @@ PB.helpCard = (function() {
           r.totalBlock > 0
             ? '<div style="grid-column:1/-1;margin-top:4px;">' +
                 '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:3px;">' +
-                  '<span>Total block ' + legacy.formatTime(r.totalBlock) + ' of ' + legacy.formatTime(r.maxBlock) + ' max</span>' +
+                  '<span>Total block ' + legacy.formatTime(r.totalBlock) + (r.noBlock ? ' + ' + r.noBlock + ' leg' + (r.noBlock > 1 ? 's' : '') + ' without a block' : '') + ' of ' + legacy.formatTime(r.maxBlock) + ' max</span>' +
                   '<span style="color:' + blockColor + ';">' + blockPct + '%</span>' +
                 '</div>' +
                 '<div style="background:var(--bg-subtle);border-radius:3px;height:5px;">' +
@@ -7238,18 +7289,19 @@ PB.helpCard = (function() {
       wireUnsure(root.querySelector('#f117-latt-results'), root, r);
       return;
     }
-    if (!r || r.LATT_Z == null) return;
+    if (!r || (r.LATT_Z == null && r.PUSH_Z == null)) return;
     var legacy = PB.legacy.far117;
     var rows = [];
     rows.push(lattRow('LLBI',  'Latest Legal Block-In',  r.LLBI_Z, r.lattTo, 'success'));
-    var exact = r.flightMins != null, taxis = r.txInMins != null || r.txOutMins != null;
     if (r.PUSH_Z != null) {
       rows.push(lattRow('PUSH', 'Latest Pushback' + r.lattName, r.PUSH_Z, r.lattFrom, 'info',
-        exact ? 'Takeoff − ' + legacy.formatTime(r.txOutMins) + ' taxi out' : 'LLBI − ' + legacy.formatTime(r.blockMins) + ' block'));
+        r.LATT_Z != null ? 'Takeoff − ' + legacy.formatTime(r.txOutMins) + ' taxi out'
+          : 'LLBI − ' + legacy.formatTime(r.blockMins) + ' block. For the latest takeoff enter flight time and taxi in.'));
     }
-    rows.push(lattRow('LATT', (exact ? 'Latest Acceptable Takeoff' : 'Cautious Takeoff') + r.lattName, r.LATT_Z, r.lattFrom, 'warning',
-      exact ? 'LLBI − ' + legacy.formatTime(r.flightMins) + ' flight − ' + legacy.formatTime(r.txInMins) + ' taxi in' + (r.PUSH_Z == null ? '. Enter taxi out for the pushback.' : '')
-        : 'From the block only: enter flight time and taxi in for the exact takeoff.' + (taxis ? ' The taxi times aren\'t used.' : '')));
+    if (r.LATT_Z != null) {
+      rows.push(lattRow('LATT', 'Latest Acceptable Takeoff' + r.lattName, r.LATT_Z, r.lattFrom, 'warning',
+        'LLBI − ' + legacy.formatTime(r.flightMins) + ' flight − ' + legacy.formatTime(r.txInMins) + ' taxi in' + (r.PUSH_Z == null ? '. Enter taxi out for the pushback.' : '')));
+    }
 
     var el = root.querySelector('#f117-latt-results');
     el.innerHTML = [
@@ -7294,7 +7346,7 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-countdown');
     if (!el) return;
     var r = F.result;
-    if (!r || r.LATT_Z == null) return;
+    if (!r || (r.LATT_Z == null && r.PUSH_Z == null)) return;
     var legacy = PB.legacy.far117;
 
     var nowZ = new Date();
@@ -7319,7 +7371,7 @@ PB.helpCard = (function() {
       '<span>Now: <b>' + pad2(nowZ.getUTCHours()) + ':' + pad2(nowZ.getUTCMinutes()) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>'
     ];
     if (r.PUSH_Z != null) parts.push('<span>To pushback: ' + cd(r.PUSH_Z) + '</span>');
-    parts.push('<span>To LATT: ' + cd(r.LATT_Z) + '</span>');
+    if (r.LATT_Z != null) parts.push('<span>To LATT: ' + cd(r.LATT_Z) + '</span>');
     el.innerHTML = parts.join('');
   }
 
@@ -7556,13 +7608,13 @@ PB.helpCard = (function() {
 
     // LATT marker if computed
     var lattHtml = '';
-    var latest = r.LATT_Z;
+    var latest = r.LATT_Z != null ? r.LATT_Z : r.PUSH_Z;
     if (latest != null) {
       var lx = xOf(latest);
       var lStr = APTTZ.fmtHHMM(latest) + 'Z';
       lattHtml = '<line x1="' + lx.toFixed(1) + '" y1="' + (barY-8) + '" x2="' + lx.toFixed(1) +
         '" y2="' + (barY+barH+8) + '" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="4,2"/>' +
-        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">LATT</text>' +
+        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">' + (r.LATT_Z != null ? 'LATT' : 'PUSH') + '</text>' +
         '<text x="' + lx.toFixed(1) + '" y="' + (barY-13) + '" text-anchor="middle" fill="var(--warning)" font-size="8">' + lStr + '</text>';
     }
 

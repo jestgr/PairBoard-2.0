@@ -20,7 +20,7 @@ function noLimit(p, why, how) {
   const shown = text(p.results()), latt = text(p.lattCard());
   assert.match(shown, why, how);
   assert.doesNotMatch(shown, /Max FDP|LLBI|FDP Timeline/, how);
-  assert.doesNotMatch(latt, /Latest|Cautious|To LATT|Block-In/, how);
+  assert.doesNotMatch(latt, /Latest|To LATT|Block-In/, how);
 }
 
 for (const start of ['', '9999', '2460', 'abc', '3']) {

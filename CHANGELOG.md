@@ -75,4 +75,4 @@
 - 2026-12-30 — v2.0.33: update tests from v2.0.32, an empty duty date says today counts, trade sums shown (task/brief-pairboard-safe-limits) — roll back: git revert d74c583
 - 2026-12-30 — FAR 117: Leg box: latest pushback and takeoff for one flight, no longer the sum of all blocks (its planned ground times were taken out again, see the next line) (task/brief-pairboard-safe-limits) — roll back: git revert 5a33940
 - 2026-12-30 — FAR 117: LATT counts the chosen leg only and starts on the next leg to leave; ✕ takes a leg out; limit and LATT follow legs and segments at once (task/brief-pairboard-safe-limits) — roll back: git revert 42836dd
-- 2026-12-30 — FAR 117: latest takeoff = limit − flight time − taxi in (new field Flight time, Taxi in is back); taxi out only gives the pushback; from the block alone a cautious takeoff (task/brief-pairboard-safe-limits) — roll back: git revert 1a56c4a
+- 2026-12-30 — FAR 117: latest takeoff = limit − flight time − taxi in (new field Flight time, Taxi in is back); taxi out only gives the pushback; from the block alone only the pushback (next line) (task/brief-pairboard-safe-limits) — roll back: git revert 1a56c4a

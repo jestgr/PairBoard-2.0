@@ -21,7 +21,7 @@ const limit = (p) => hhmm(p.latt().LLBI_Z, -300);
 const pushes = (p, legs) => legs.map((i) => { choose(p, i); return push(p); });
 const box = (p) => p.whole().match(/id="f117-latt-block"[^>]*value="([^"]*)"/)[1];
 const options = (p) => [...p.whole().matchAll(/<option value="(\d+)"( selected)?>([^<]*)</g)].map((m) => [m[1], !!m[2], m[3]]);
-const none = (p, say) => { p.latt(); assert.match(text(p.lattCard()), say); assert.doesNotMatch(text(p.lattCard()), /(Latest (Pushback|Acceptable)|Cautious)/); };
+const none = (p, say) => { p.latt(); assert.match(text(p.lattCard()), say); assert.doesNotMatch(text(p.lattCard()), /Latest (Pushback|Acceptable)/); };
 const shows = (p, time, code) => assert.ok(text(p.lattCard()).includes(time + 'L ' + code), text(p.lattCard()));
 
 test('3 legs of 1:30, limit 21:00: pushback 19:30 for every leg, in the time of its own airport', () => {
@@ -37,7 +37,7 @@ test('3 legs of 1:30, limit 21:00: pushback 19:30 for every leg, in the time of 
     assert.strictEqual(push(p), '19:30');
   }
   type(p, 'f117-latt-txout', '20');
-  assert.strictEqual(hhmm(p.latt().LATT_Z, -300), '19:30', 'taxi out never makes the takeoff later');
+  assert.deepStrictEqual([p.latt().LATT_Z, push(p)], [null, '19:30'], 'taxi out changes nothing here');
   assert.strictEqual(options(openPage(p.saved(), NOW))[2][1], true, 'the choice is kept after a reload');
 });
 
@@ -112,7 +112,7 @@ test('flight time and taxi times are those of one leg: they go when another is c
   assert.strictEqual(openPage(p.saved(), '2026-12-24T15:00:00Z').latt().leg, 0, 'also when that leg has left');
   choose(p, 1);
   assert.deepStrictEqual(boxes(), ['', '', '']);
-  assert.match(text(p.lattCard()), /Cautious Takeoff, MCO–LGA/);
+  assert.match(text(p.lattCard()), /Latest Pushback, MCO–LGA/);
   type(p, 'f117-latt-flight', '1:05'); type(p, 'f117-latt-txin', '5');
   p.paste(THREE);
   assert.deepStrictEqual([p.saved().latt.flightRaw, p.saved().latt.taxiInRaw], ['', '']);

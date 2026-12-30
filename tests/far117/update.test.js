@@ -16,7 +16,7 @@ test('a good RAP start: the same limit as before the update', () => {
   const p = openPage(v2032(), NOW);
   assert.match(text(p.results()), /RAP limit \(§117\.21\) 00:00Z \(19:00L ATL\)/);
   const r = p.latt();
-  assert.deepStrictEqual([r.LLBI_Z, r.PUSH_Z, r.LATT_Z], [1440, 1350, 1350]);
+  assert.deepStrictEqual([r.LLBI_Z, r.PUSH_Z, r.LATT_Z], [1440, 1350, null]);
   assert.deepStrictEqual(p.errors, []);
 });
 
