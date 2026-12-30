@@ -9410,15 +9410,19 @@ function dayStartTime(depTime4) {
   return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
 }
 
+// A leg's turn. None on a duty's last leg: packages imported before v2.0.32 saved half a duty limit there.
+function legTurn(day, idx) { return idx < day.legs.length - 1 ? day.legs[idx].turn : null; }
+
 // A day's own alerts on the card: short / long turns, FDP over 10 hours
 function dayAlertTip(tripDay) {
   if (!tripDay) return '';
   var alerts = [];
-  tripDay.legs.forEach(function(leg) {
-    if (leg.turn) {
-      var t = parseFloat(leg.turn);
-      if (t < 1.0) alerts.push('Turn ' + leg.turn + ' (short)');
-      if (t > 2.0) alerts.push('Turn ' + leg.turn + ' (long)');
+  tripDay.legs.forEach(function(leg, idx) {
+    var turn = legTurn(tripDay, idx);
+    if (turn) {
+      var t = parseFloat(turn);
+      if (t < 1.0) alerts.push('Turn ' + turn + ' (short)');
+      if (t > 2.0) alerts.push('Turn ' + turn + ' (long)');
     }
     if (leg.fdpMax) {
       var fdpActual = parseFloat(leg.fdpMax.split('/')[0]);
@@ -10324,7 +10328,7 @@ function formatPairingDisplay(p) {
       var arrStr = leg.arrCity + ' ' + leg.arrTime + (leg.hasContinuation ? '*' : '');
       var arr  = c(leg.isRedeye ? 'RDEYE_ON' + arrStr + 'RDEYE_OFF' : arrStr, 9);
       var blk  = c(leg.block || '', 5);
-      var turn = leg.turn ? c(leg.turn, 5) : '     ';
+      var turn = legTurn(day, legIdx) ? c(leg.turn, 5) : '     ';
       var ac   = c(leg.aircraft || '', 5);
       var mf   = leg.isMeal ? 'M' : ' ';
       var warn = leg.anomalyFlags && leg.anomalyFlags.length ? ' ⚠' : '';
@@ -21355,9 +21359,13 @@ function parsePairings(fullText, seat) {
     const blkHours = r.block ? parseFloat(r.block) : 0;
     if (arr < dep) r.isRedeye = arr >= 130 && blkHours >= 2.0;
 
-    // Remaining optional fields (any order): turn, aircraft, M, BLK/MAX ratios
-    while (i < tokens.length) {
-      const tok = tokens[i++];
+    // Remaining optional fields (any order): turn, aircraft, M, BLK/MAX ratios. A ratio printed with a space
+    // ("6.56/  9.30") is joined first, so its second half is not read as a turn.
+    const rest = tokens.slice(i).join('\x01')
+      .replace(/(\d*\.\d{2})[\s\x01]*\/[\s\x01]*(\d{1,2}\.\d{2})/g, '$1/$2')
+      .split('\x01')
+      .flatMap(t => t.includes('/') ? t.split(/\s+/) : [t]);
+    for (const tok of rest) {
       if (tok === 'M') r.isMeal = true;
       else if (tok === '2') { /* EOL marker */ }
       else if (isBLKMX(tok)) { if (!r.blkMax) r.blkMax = tok; else r.fdpMax = tok; }
@@ -21565,6 +21573,11 @@ function parsePairings(fullText, seat) {
         if (legData.isRedeye) p.containsRedeye = true;
         if (curDay) curDay.legs.push(legData);
       }
+    }
+
+    // Nothing follows a duty's last leg, so it has no turn
+    for (const day of p.tripDays) {
+      if (day.legs.length) day.legs[day.legs.length - 1].turn = null;
     }
 
     // Count days by letter span (A=1, B=2 … E=5) so rest days with no legs
