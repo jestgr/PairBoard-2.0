@@ -5136,7 +5136,7 @@ PB.help = {
       { b: 'Structure', t: 'X-days, on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
       { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
       { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
-      { b: 'RAW', t: 'your RAW score and group.', at: [['RAW', 'data-v="raw"']] }
+      { b: 'RAW', t: 'your score, rounded, and group; D is a full month.', at: [['RAW', 'data-v="raw"']] }
     ],
     pdf: [
       { b: 'The PDF', t: 'read it and find text, offline too.', at: [['Find', 'id="pdfv-found"']] }
@@ -14905,16 +14905,15 @@ PB.rotationView = (function() {
     // shrink the actual bidDays — the calendar still shows every day.
     var lookupIdx = Math.min(daysFor12M, 31);
 
-    var xdays = null;
     var source = 'pwa';
-    var xdayRow = XDAY_PRORATION[lookupIdx];
-    if (xdayRow && xdayRow[prorationCol] != null) {
-      xdays = xdayRow[prorationCol];
-    } else {
-      xdays = goldenXDayProration(lookupIdx, is31);
-      source = 'golden';
+    function xdaysFor(days) {
+      var row = XDAY_PRORATION[Math.min(days, 31)], n = row && row[prorationCol];
+      if (n == null) { n = goldenXDayProration(Math.min(days, 31), is31); source = 'golden'; }
+      return n + (s.extraXDay ? 1 : 0);
     }
-    if (s.extraXDay) xdays += 1;
+    var fullOnCall = Math.max(0, bidDays - xdaysFor(bidDays));       // a full month, without absences: RAW's D
+    source = 'pwa';
+    var xdays = xdaysFor(daysFor12M);
 
     // CQ is already out of daysFor12M (it is a day not available); only ALP is still in there
     var onCallDays = Math.max(0, daysFor12M - xdays - alp);
@@ -14922,7 +14921,7 @@ PB.rotationView = (function() {
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
     var calc = {
-      bidDays: bidDays, daysFor12M: daysFor12M, xdays: xdays, onCallDays: onCallDays,
+      bidDays: bidDays, daysFor12M: daysFor12M, xdays: xdays, onCallDays: onCallDays, fullOnCall: fullOnCall,
       shortCallDays: shortCallDays, bracket72: bracket72, prorationCol: prorationCol,
       source: source,
       // Allowances for sim — number of cells you can place per type
@@ -15547,16 +15546,16 @@ PB.rotationView = (function() {
   // ════════════════════════════════════════════════════════════
   // RAW SCORE TAB
   // Formula: RAW = [(A/C)×75] + [(B/D)×100] + (E×5)
-  //   A = A1 + A2  where A2 = a2Days × ALV / bidDays
+  //   A = A1 + A2  where A2 = a2Days × C / bidDays
   //   B = B1 + B2  where B1 = rotation+standby+sick, B2 = b2Days × D / bidDays
-  //   C = guarantee (hrs decimal), D = on-call days, E = short-call credits
+  //   C = guarantee (hrs decimal), D = on-call days of a full month, E = short-call credits; rounded before the group
   // ════════════════════════════════════════════════════════════
   function renderRawTab(body) {
     var s    = window._appStateRef || {};
     var calc = calcReserveStructure(s);
 
     var guarDec = hoursOf(s.resGuarantee);
-    var ocDays  = calc ? calc.onCallDays : 0;
+    var ocDays  = calc ? calc.fullOnCall : 0;
 
     // Number input (day counts)
     function nInp(id, val) {
@@ -15599,13 +15598,13 @@ PB.rotationView = (function() {
           sec('C &amp; D'),
           grid([
             ['C — Guarantee',   tInp('rr-guarantee', guarDec ? decimalToDisplay(guarDec) : '', '72:00')],
-            ['D — On-Call Days', nInp('rr-oncall', ocDays || '')]
+            ['D — On-Call Days', nInp('rr-oncall', ocDays || ''), 'Of a full month: days minus X-days (the extra one too), whatever your absences']
           ]),
 
           sec('A — Credit Hours'),
           grid([
             ['A1 — Credit Flown', tInp('rr-a1', a1Default, '0:00'), 'Trip credit + ALP credit (5:40/day)'],
-            ['A2 — Other Days',   nInp('rr-a2', 0), 'Vacation + Training + Qualifying']
+            ['A2 — Other Days',   nInp('rr-a2', 0), 'Unpaid absence, vacation and training; not qualification or distributed training']
           ]),
 
           sec('B — CROC Days'),
@@ -15615,7 +15614,7 @@ PB.rotationView = (function() {
             ['B1 — Sick',    nInp('rr-b1-sick', 0), 'Sick on on-call day']
           ]),
           grid([
-            ['B2 — Other Days', nInp('rr-b2', 0), 'Unpaid + Paid Absence + Vacation + Training']
+            ['B2 — Other Days', nInp('rr-b2', 0), 'Absences other than sick']
           ]),
 
           sec('E — Short Call Credits'),
@@ -15678,7 +15677,6 @@ PB.rotationView = (function() {
 
   function calcRawTab(body, s) {
     var bidDays = bidPeriodDays(s || window._appStateRef || {});
-    var alv     = hoursOf((s || window._appStateRef || {}).categoryALV) || 0;
     var read    = inputReader(body);
 
     var C      = read.hours('rr-guarantee', 'C');
@@ -15695,7 +15693,7 @@ PB.rotationView = (function() {
     var bk3    = read.number('rr-grp3', 'Grp 3', true);
     read.number('rr-grp4', 'Grp 4', true);
 
-    var A2 = (alv > 0 && bidDays > 0) ? (a2Days * alv / bidDays) : 0;
+    var A2 = bidDays > 0 ? (a2Days * C / bidDays) : 0;
     var A  = a1 + A2;
     var B1 = b1rot + b1stby + b1sick;
     var B2 = (D > 0 && bidDays > 0) ? (b2Days * D / bidDays) : 0;
@@ -15711,14 +15709,15 @@ PB.rotationView = (function() {
     }
 
     var raw    = ((A / C) * 75) + ((B / D) * 100) + (E * 5);
-    var bucket = raw <= bk1 ? 1 : raw <= bk2 ? 2 : raw <= bk3 ? 3 : 4;
+    var score  = Math.round(+raw.toFixed(6));        // a whole number first, then the group
+    var bucket = score <= bk1 ? 1 : score <= bk2 ? 2 : score <= bk3 ? 3 : 4;
     var fmt    = function(n) { return n.toFixed(2); };
 
     resultEl.innerHTML =
       '<div style="display:flex;gap:32px;flex-wrap:wrap;align-items:center;">' +
         '<div>' +
           '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:4px;">RAW Score</div>' +
-          '<div style="font-size:40px;font-weight:700;color:var(--accent);font-family:var(--font-mono);">' + fmt(raw) + '</div>' +
+          '<div style="font-size:40px;font-weight:700;color:var(--accent);font-family:var(--font-mono);">' + score + '</div>' +
         '</div>' +
         '<div>' +
           '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:4px;">Group</div>' +
@@ -15728,7 +15727,7 @@ PB.rotationView = (function() {
 
     mathEl.innerHTML = [
       'A1: ' + fmt(a1) + ' credit hrs',
-      'A2: (' + a2Days + ' × ' + fmt(alv) + ' ALV / ' + bidDays + ') = ' + fmt(A2) + ' pro-rated credit hrs',
+      'A2: (' + a2Days + ' × ' + fmt(C) + ' guarantee / ' + bidDays + ') = ' + fmt(A2) + ' pro-rated credit hrs',
       'A = A1 + A2 = ' + fmt(A) + ' credit hrs',
       'B1: ' + b1rot + ' + ' + b1stby + ' + ' + b1sick + ' = ' + B1 + ' CROC days',
       'B2: (' + b2Days + ' × ' + D + ' / ' + bidDays + ') = ' + fmt(B2) + ' pro-rated CROC days',
@@ -15738,7 +15737,7 @@ PB.rotationView = (function() {
       'E = ' + E + ' short-call credits',
       'RAW = [(' + fmt(A) + ' / ' + fmt(C) + ') × 75] + [(' + fmt(B) + ' / ' + D + ') × 100] + (' + E + ' × 5)',
       '&nbsp;&nbsp;&nbsp;&nbsp;= ' + fmt((A/C)*75) + ' + ' + fmt((B/D)*100) + ' + ' + fmt(E*5) +
-        ' = <strong style="color:var(--accent);">' + fmt(raw) + '</strong>'
+        ' = <strong style="color:var(--accent);">' + fmt(raw) + ' → ' + score + '</strong>'
     ].map(function(l) { return '<div>' + l + '</div>'; }).join('');
   }
 
