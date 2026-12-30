@@ -84,3 +84,4 @@
 - 2026-12-30 — Filters: carry-out says that PBS goes by credit, not dates; the bid text is unchanged (task/brief-pairboard-audit-2) — roll back: git revert f6d04be
 - 2026-12-30 — A trip released after midnight is one day longer, in filters, calendars, clashes and carry-out, saved packages too (task/brief-pairboard-audit-2) — roll back: git revert 3684fb9
 - 2026-12-30 — v2.0.34: version, help, decisions (task/brief-pairboard-audit-2) — roll back: not on its own: it carries the version number
+- 2026-12-30 — X-Day Simulator: no short on-call run beside any absence, PTP / PVPP days are X-days (PVPP two); Res Coverage import: dates that don't exist are left out and named, a date read twice with different numbers has none (task/brief-pairboard-audit-2) — roll back: git revert f811fd2
