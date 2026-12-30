@@ -27,16 +27,16 @@ test('one filter, one line', () => {
   assert.deepStrictEqual(text(F('avoid', 'pairing-length', 'gt', { value: 4 })), ['Avoid Pairings If Pairing Length > 4 Days']);
   assert.deepStrictEqual(text(F('award', 'station', 'checkin', { stations: ['aaa', 'bbb'] })), ['Award Pairings If Pairing Check-In Station AAA, BBB']);
   assert.deepStrictEqual(text(F('avoid', 'pairing', 'checkin-time', { op: 'before', mins: 410 })), ['Avoid Pairings If Pairing Check-In Time < 06:50']);
-  assert.deepStrictEqual(text(F('avoid', 'pairing', 'has-redeye', { value: true })), ['Avoid Pairings If Redeye']);
-  assert.deepStrictEqual(text(F('avoid', 'carry-out', undefined, {})), ['Avoid Pairings If Pairing Carry-Out Credit > 000:01']);
+  assert.deepStrictEqual(text(F('avoid', 'pairing', 'has-redeye', { value: true })), ['Avoid Pairings If Any Leg Is Redeye (Counting Deadhead Legs)']);
+  assert.deepStrictEqual(text(F('avoid', 'carry-out', undefined, {})), ['Avoid Pairings If Carry Out > 0 days']);
 });
 
 test('"at least" and "at most" become > and < one step out', () => {
-  assert.deepStrictEqual(text(F('award', 'credit', 'min', { min: 20 })), ['Award Pairings If Pairing Credit > 019:59']);
-  assert.deepStrictEqual(text(F('avoid', 'credit', 'max', { max: 12.5 })), ['Avoid Pairings If Pairing Credit < 012:31']);
-  assert.deepStrictEqual(text(F('avoid', 'legs', 'total-legs', { op: 'max', value: 2 })), ['Avoid Pairings If Total Legs In Pairing < 3 Legs']);
-  assert.deepStrictEqual(text(F('avoid', 'legs', 'duty-legs', { op: 'gt', value: 3 })), ['Avoid Pairings If Any Duty Legs > 3 Legs']);
-  assert.deepStrictEqual(text(F('award', 'legs', 'duty-legs', { op: 'max', value: 2 })), ['Award Pairings If Every Duty Legs < 3 Legs']);
+  assert.deepStrictEqual(text(F('award', 'credit', 'min', { min: 20 })), ['Award Pairings If Pairing Total Credit > 019:59']);
+  assert.deepStrictEqual(text(F('avoid', 'credit', 'max', { max: 12.5 })), ['Avoid Pairings If Pairing Total Credit < 012:31']);
+  assert.deepStrictEqual(text(F('avoid', 'legs', 'total-legs', { op: 'max', value: 2 })), ['Avoid Pairings If Total Legs In Pairing (Counting Deadhead Legs) < 3 legs']);
+  assert.deepStrictEqual(text(F('avoid', 'legs', 'duty-legs', { op: 'gt', value: 3 })), ['Avoid Pairings If Any Duty Legs (Counting Deadhead Legs) > 3 legs']);
+  assert.deepStrictEqual(text(F('award', 'legs', 'duty-legs', { op: 'max', value: 2 })), ['Award Pairings If Every Duty Legs (Counting Deadhead Legs) < 3 legs']);
 });
 
 test('stacked Ifs go on one line, in order', () => {
@@ -57,8 +57,8 @@ test('commutable alone is one Avoid line per end, and one for the night; Prefer 
   assert.deepStrictEqual(Array.from(po[0].dates), ['2027-01-09', '2027-01-08'], 'date order kept: it is the priority');
 });
 
-test('a filter PBS cannot say gives a note, not a wrong line', () => {
-  const r = bid.linesFromFilter(F('avoid', 'pairing', 'has-dh-position', { pos: 'front', op: 'avoid' }));
+test('a filter that is not one PBS line gives a note, not a wrong line', () => {
+  const r = bid.linesFromFilter(F('avoid', 'made-up', undefined, {}));
   assert.strictEqual(r.lines.length, 0);
   assert.strictEqual(r.notes.length, 1);
 });
@@ -98,12 +98,12 @@ test('with no options the bid is the filters, in order, and nothing else', () =>
     '1. Pairing Bid Group',
     '2. Prefer Off Jan 9, 2027, Jan 8, 2027',
     '3. Avoid Pairings If Pairing Check-In Station AAA If Pairing Check-In Time < 08:00',
-    '4. Avoid Pairings If Pairing Carry-Out Credit > 000:01',
+    '4. Avoid Pairings If Carry Out > 0 days',
     '5. Award Pairings If Pairing Check-In Station BBB If Pairing Length < 4 Days',
     '6. Award Pairings If Pairing Length = 1 Days',
     '    Award Pairings',
   ]);
-  assert.deepStrictEqual(r.notes.length, 1); assert.match(r.notes[0], /^Filter #3: .*dates.*credit/);      // the carry-out filter
+  assert.deepStrictEqual(r.notes, []);
   assert.deepStrictEqual(r.problems, []);
 });
 
@@ -120,14 +120,14 @@ test('Reserve then Pairings, minimum credit with stoppers, Set Conditions under 
     '7. Set Condition Minimum Credit Window',
     '8. Set Condition Minimum Base Layover 020:00',
     '9. Avoid Pairings If Pairing Check-In Station AAA If Pairing Check-In Time < 08:00',
-    '10. Avoid Pairings If Pairing Carry-Out Credit > 000:01',
+    '10. Avoid Pairings If Carry Out > 0 days',
     '11. Award Pairings If Pairing Check-In Station BBB If Pairing Length < 4 Days',
-    '12. Avoid Pairings If Pairing Credit > 000:01',
+    '12. Avoid Pairings If Pairing Total Credit > 000:01',
     '13. Award Pairings If Pairing Length = 1 Days',
-    '14. Avoid Pairings If Pairing Credit > 000:01',
+    '14. Avoid Pairings If Pairing Total Credit > 000:01',
     '    Award Pairings',
   ]);
-  assert.deepStrictEqual(r.notes.length, 1); assert.match(r.notes[0], /^Filter #3: .*dates.*credit/);      // the carry-out filter
+  assert.deepStrictEqual(r.notes, []);
   assert.deepStrictEqual(r.problems, []);
 });
 
@@ -139,21 +139,21 @@ test('Clear Schedule only ends a Pairing group that is not the last group', () =
   assert.deepStrictEqual(first.problems, []);
   const last = bidText(LIST, { groups: 'pairing', cssn: true });
   assert.ok(!last.lines.some((l) => /Clear Schedule/.test(l)));
-  assert.strictEqual(last.notes.length, 2);
+  assert.strictEqual(last.notes.length, 1);
 });
 
 test('a Reserve-only bid keeps just Prefer Off and says so', () => {
   const r = bidText(LIST, { groups: 'reserve' });
   assert.deepStrictEqual(r.lines, ['1. Reserve Bid Group', '2. Prefer Off Jan 9, 2027, Jan 8, 2027']);
-  assert.strictEqual(r.notes.length, 2);
+  assert.strictEqual(r.notes.length, 1);
 });
 
 test('notes tell what could not be done', () => {
   assert.ok(bidText([LIST[1]], { stoppers: true, creditWindow: 'min' }).notes[0].includes('no'), 'stoppers without Award lines');
-  assert.strictEqual(bidText(LIST, { stoppers: true }).notes.length, 2, 'stoppers without Minimum Credit Window');
-  const n = bidText(LIST.concat([F('avoid', 'pairing', 'has-dh-position', { pos: 'front', op: 'avoid' })])).notes;
-  assert.ok(n[1].startsWith('Filter #6:'));
-  assert.match(n[1], /only works while browsing.*PBS can still award/);
+  assert.strictEqual(bidText(LIST, { stoppers: true }).notes.length, 1, 'stoppers without Minimum Credit Window');
+  const n = bidText(LIST.concat([F('avoid', 'made-up', undefined, {})])).notes;
+  assert.ok(n[0].startsWith('Filter #6:'));
+  assert.match(n[0], /only works while browsing.*PBS can still award/);
 });
 
 test('no filters: Set Conditions still print, the filter list is not changed', () => {
@@ -231,14 +231,22 @@ test('bad files are refused or cleaned, with a reason', () => {
   assert.strictEqual(r.notes.length, 3);
 });
 
-test('carry-out: the line is unchanged, and it is said that PBS goes by credit, not dates', () => {
-  for (const f of [F('avoid', 'carry-out', undefined, {}), F('avoid', 'pairing-length', 'gt', { value: 3 }, [{ type: 'carry-out', params: {} }])]) {
-    const r = bid.linesFromFilter(f);
-    assert.match(bid.lineText(r.lines[0]), /If Pairing Carry-Out Credit > 000:01$/);
-    assert.strictEqual(r.notes.length, 0);
-    assert.match(r.differs.join(), /dates.*credit.*more than one minute/);
-  }
-  assert.deepStrictEqual(Array.from(bid.linesFromFilter(F('avoid', 'pairing-length', 'gt', { value: 3 })).differs), []);
-  const ladder = html.slice(html.indexOf('window.pbOpenFiltersPanel = function'), html.indexOf('window.pbToggleOccurrence = function'));
-  assert.match(ladder, /PB\.bid\.differsFrom\(f\)/, 'shown next to the filter');
+test('carry-out goes by days, as PBS\'s Carry Out; the credit is another condition', () => {
+  assert.deepStrictEqual(text(F('avoid', 'pairing-length', 'gt', { value: 3 }, [{ type: 'carry-out', params: {} }])), ['Avoid Pairings If Pairing Length > 3 Days If Carry Out > 0 days']);
+  assert.deepStrictEqual([bid.parseLine('Avoid Pairings If Carry Out > 0 days'), bid.parseLine('Avoid Pairings If Pairing Carry-Out Credit > 000:00')].map((l) => l.conditions[0].prop), ['carry-out', 'carry-out-credit']);
+});
+
+test('deadheads: any, none, at the start, at the end', () => {
+  const dh = (params, and) => text(F('avoid', 'pairing', params.pos ? 'has-dh-position' : 'has-dh', params, and)).map((t) => t.replace('Avoid Pairings If ', ''));
+  assert.deepStrictEqual([dh({ value: true }), dh({ value: false }), dh({ pos: 'front' }), dh({ pos: 'back' })].flat(),
+    ['Deadhead Legs > 0 legs', 'Deadhead Legs = 0 legs', 'Deadhead Legs (PairingStage Beginning) > 0 legs', 'Deadhead Legs (PairingStage End) > 0 legs']);
+  assert.deepStrictEqual(dh({ pos: 'front-back', logic: 'and' }), ['Deadhead Legs (PairingStage Beginning) > 0 legs If Deadhead Legs (PairingStage End) > 0 legs']);
+  assert.deepStrictEqual(dh({ pos: 'front-back' }), ['Deadhead Legs (PairingStage Beginning) > 0 legs', 'Deadhead Legs (PairingStage End) > 0 legs'], 'first or last: two lines');
+  assert.deepStrictEqual(dh({ pos: 'front-back' }, [{ type: 'pairing-length', subtype: 'lt', params: { value: 4 } }]), [], 'with another If it is not one line');
+});
+
+test('red-eye: with deadheads as PairBoard counts, or only the ones flown', () => {
+  const red = (params) => text(F('avoid', 'pairing', 'has-redeye', params))[0].replace('Avoid Pairings If ', '');
+  assert.deepStrictEqual([red({ value: true }), red({ value: false }), red({ value: true, deadheads: false })],
+    ['Any Leg Is Redeye (Counting Deadhead Legs)', 'Not Any Leg Is Redeye (Counting Deadhead Legs)', 'Any Leg Is Redeye']);
 });

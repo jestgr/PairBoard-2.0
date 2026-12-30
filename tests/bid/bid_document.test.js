@@ -61,9 +61,9 @@ const SAMPLE_TEXT = [
   '9. Avoid Pairings If Pairing Carry-Out Credit > 000:01',
   '10. Avoid Pairings If Pairing Length > 4 Days',
   '11. Award Pairings If Pairing Check-In Station BBB If Pairing Check-In Time > 05:50 If Pairing Length < 4 Days',
-  '12. Avoid Pairings If Pairing Credit > 000:01',
+  '12. Avoid Pairings If Pairing Total Credit > 000:01',
   '13. Award Pairings If Time Off Before 030:00 If Pairing Length > 1 Days',
-  '14. Avoid Pairings If Pairing Credit > 000:01',
+  '14. Avoid Pairings If Pairing Total Credit > 000:01',
 ];
 
 test('a bid prints in PBS syntax, numbered across bid groups, in the order given', () => {
@@ -104,17 +104,17 @@ test('Prefer Off keeps the order given: dates, days, ranges and options', () => 
 test('conditions: lists, operators, Any / Every, Not, Between, Limit', () => {
   const line = (kind, conditions, extra) => bid.lineText(Object.assign({ kind, conditions }, extra));
   assert.strictEqual(line('award', [{ prop: 'layover-in', value: ['bos', 'SFO'], anyEvery: 'any' }]), 'Award Pairings If Any Layover In BOS, SFO');
-  assert.strictEqual(line('award', [{ prop: 'duty-legs', op: '=', value: 2, anyEvery: 'every' }]), 'Award Pairings If Every Duty Legs = 2 Legs');
-  assert.strictEqual(line('avoid', [{ prop: 'duty-legs', op: '>', value: 3, anyEvery: 'any' }]), 'Avoid Pairings If Any Duty Legs > 3 Legs');
-  assert.strictEqual(line('avoid', [{ prop: 'redeye' }, { prop: 'layover-in', value: ['XYZ'] }]), 'Avoid Pairings If Redeye If Layover In XYZ');
-  assert.strictEqual(line('award', [{ prop: 'redeye', not: true }]), 'Award Pairings If Not Redeye');
+  assert.strictEqual(line('award', [{ prop: 'duty-legs', op: '=', value: 2, anyEvery: 'every' }]), 'Award Pairings If Every Duty Legs = 2 legs');
+  assert.strictEqual(line('avoid', [{ prop: 'duty-legs', op: '>', value: 3, anyEvery: 'any' }]), 'Avoid Pairings If Any Duty Legs > 3 legs');
+  assert.strictEqual(line('avoid', [{ prop: 'redeye' }, { prop: 'layover-in', value: ['XYZ'] }]), 'Avoid Pairings If Any Leg Is Redeye If Any Layover In XYZ');
+  assert.strictEqual(line('award', [{ prop: 'redeye', not: true }]), 'Award Pairings If Not Any Leg Is Redeye');
   assert.strictEqual(line('award', [{ prop: 'length', op: '=', value: 4 }], { limit: 3 }), 'Award Pairings If Pairing Length = 4 Days Limit 3');
   assert.strictEqual(line('award', [{ prop: 'length', op: 'between', value: 2, value2: 4 }]), 'Award Pairings If Pairing Length Between 2 And 4 Days');
   assert.strictEqual(line('avoid', [{ prop: 'checkout-time', op: 'between', value: '18:00', value2: '23:59' }]), 'Avoid Pairings If Pairing Check-Out Time Between 18:00 And 23:59');
   assert.strictEqual(line('avoid', [{ prop: 'avg-daily-credit', op: '<', value: 315 }]), 'Avoid Pairings If Average Daily Credit < 005:15');
   assert.strictEqual(line('award', [{ prop: 'departing-on', value: [1, 4] }]), 'Award Pairings If Departing On Monday, Thursday');
   assert.strictEqual(line('award', [{ prop: 'departing-on', value: ['2027-07-04'] }]), 'Award Pairings If Departing On Jul 4, 2027');
-  assert.strictEqual(line('avoid', [{ prop: 'landings-in', value: ['SNN'], countingDeadhead: true }]), 'Avoid Pairings If Landings In SNN Counting Deadhead Legs');
+  assert.strictEqual(line('avoid', [{ prop: 'landings-in', value: ['SNN'], countingDeadhead: true }]), 'Avoid Pairings If Any Landing In (Counting Deadhead Legs) SNN');
   assert.strictEqual(line('avoid', [{ prop: 'length', op: '>', value: 3 }], { esn: true }), 'Avoid Pairings If Pairing Length > 3 Days Else Start Next Bid Group');
   assert.strictEqual(line('award', []), 'Award Pairings');
 });
@@ -144,7 +144,7 @@ test('a typed bid reads back into the same data and prints back the same', () =>
     'Prefer Off Dec 24, 2026 - Dec 26, 2026 All or Nothing',
     'Set Condition Pattern Between 4 and 5 Days On, with 2 Days Off',
     'Award Pairings If Any Layover In BOS, SFO If Pairing Length = 4 Days Limit 2',
-    'Avoid Pairings If Redeye Else Start Next Bid Group',
+    'Avoid Pairings If Any Leg Is Redeye Else Start Next Bid Group',
     'Clear Schedule and Start Next Bid Group',
   ]) {
     const l = bid.parseLine(text);
@@ -213,7 +213,7 @@ test('the PBS rules are checked', () => {
 });
 
 test('a stopper is recognised, and only a stopper', () => {
-  assert.strictEqual(bid.lineText(bid.stopper()), 'Avoid Pairings If Pairing Credit > 000:01');
+  assert.strictEqual(bid.lineText(bid.stopper()), 'Avoid Pairings If Pairing Total Credit > 000:01');
   assert.strictEqual(bid.isStopper(bid.stopper()), true);
   assert.strictEqual(bid.isStopper({ kind: 'avoid', conditions: [{ prop: 'credit', op: '>', value: '020:00' }] }), false);
   assert.strictEqual(bid.isStopper({ kind: 'avoid', conditions: [{ prop: 'carry-out-credit', op: '>', value: 1 }] }), false);
@@ -237,7 +237,8 @@ test('a real bid kept outside git reads in and prints back character for charact
   assert.ok(typed.length > 0);
   const read = bid.parse(typed.join('\n'));
   const out = bid.render(read);
-  assert.strictEqual(out.typed, typed.join('\n'));
+  // one property has been written in two ways: it prints as PBS writes it now
+  assert.strictEqual(out.typed, typed.join('\n').replace(/If Pairing Credit /g, 'If Pairing Total Credit '));
   assert.strictEqual(out.count, typed.length);
   const raw = read.groups.flatMap((g) => g.lines).filter((l) => l.kind === 'raw');
   assert.deepStrictEqual(plain(raw), [], 'every line understood as data');
