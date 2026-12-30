@@ -14,7 +14,7 @@ No usable FAR 117 limit when another limit is broken; reserve simulator by the A
 - [x] 1 FAR 117
 - [x] 2 Reserve: numbers that can't be
 - [x] 3 Reserve simulator
-- [ ] 4 PBS text
+- [x] 4 PBS text
 - [ ] 5 Trips that end after midnight
 - [ ] Version v2.0.34, help, docs
 

@@ -8773,6 +8773,15 @@ function lateNightMins(mins, earlyFrom) {
 // period can hold two 30ths (30 Nov – 30 Dec), and "day 10" needs a month.
 // ============================================================
 
+// The calendar days a trip touches, as PBS counts them: from check-in to release (check-in + TAFB, base time). A release
+// after midnight is one more day; at 00:00 exactly it isn't. The one place for a trip's length: it is written to p.days on
+// import and on loading, so the filters, calendars, clashes and carry-out all have it, saved packages too. Without a
+// check-in or TAFB: what the package's day letters say.
+function tripLength(p) {
+  var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
+  return from == null || !(away > 0) ? p.days : Math.ceil((from + away) / 1440);
+}
+
 // The bid period's first and last day (local midnight), from the package or the bid month; null when unknown.
 function bidPeriodRange() {
   var start = parseBPDate(appState.bidPeriodStart), end = parseBPDate(appState.bidPeriodEnd);
@@ -11797,6 +11806,7 @@ function loadAllData() {
         } catch (e) { PB.log.warn('Failed to parse avoided', { error: String(e) }); }
       }
       appState.pairings = results[7] || [];
+      appState.pairings.forEach(function(p) { p.days = tripLength(p); });      // saved before v2.0.34: by the day letters
       if (results[8])  appState.categoryALV  = results[8].value;
       if (results[9])  appState.resGuarantee = results[9].value;
       if (results[10]) appState.resRule      = results[10].value;
@@ -11907,6 +11917,7 @@ PB.pairings.renderCalendar     = renderCalendar;
 PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
 PB.pairings.tripDayRule        = tripDayRule;
+PB.pairings.tripLength         = tripLength;
 PB.pairings.pairingLayovers    = pairingLayovers;
 PB.pairings.fbParseTimeInput   = fbParseTimeInput;
 PB.pairings.fmtFilterMins      = fmtFilterMins;
@@ -21264,6 +21275,7 @@ async function processPDF(file) {
     // Run the parser
     const parsed = parsePairings(appState.pdfPages.join('\n\n--- PAGE BREAK ---\n\n'), appState.seat);
     log(`Parser found ${parsed.pairings.length} pairings`, parsed.pairings.length > 0 ? 'var(--green)' : 'var(--amber)');
+    parsed.pairings.forEach(p => { p.days = PB.pairings.tripLength(p); });
     if (parsed.bidPeriod) log('Bid period: ' + parsed.bidPeriod, 'var(--text-secondary)');
     log(parsed.pairings.length === 0 ? 'Parser needs calibration — view Raw Data tab to inspect the PDF' : 'Pairings stored to database');
 
@@ -21936,6 +21948,7 @@ function parsePairings(fullText, seat) {
       p.days = lastCode - firstCode + 1;
       // Trip ends in a redeye: final leg lands on an unlettered next calendar
       // day, so it impacts one more day than the letter span shows.
+      // Only a first guess: tripLength() counts by check-in and TAFB.
       var _lastDay = p.tripDays[p.tripDays.length - 1];
       var _lastLeg = _lastDay.legs.length ? _lastDay.legs[_lastDay.legs.length - 1] : null;
       if (_lastLeg && _lastLeg.isRedeye) p.days += 1;
