@@ -328,7 +328,7 @@
 
 ## 2026-12-30 — no wrong answer without a warning (task/brief-pairboard-safe-limits) (opus)
 - **A field that can't be read gives no result**, is marked, and is named. Alt: keep the last good value or a default: that is how a wrong limit looked right.
-- **A changed input clears the FAR 117 result** until Calculate. Alt: calculate on every key: half-typed times would flash limits.
+- **A changed input clears the FAR 117 result** until Calculate. Alt: calculate on every key: half-typed times would flash limits. Exception: legs and segments, see below.
 - **One time reader, `PB.readTime(text, kind)`** (clock, hours, minutes). Alt: fix the old readers one by one.
 - **A day without coverage numbers has null, not 0**, and a trade with one gets no verdict. Days seeded as 0/0 by v2.0.32 in a month never imported become null.
 - **`dropSum` / `pickSum` add only the days below 0**: positive days neither cost nor help.
@@ -336,9 +336,12 @@
 - **Segments: all legs up to the last operating one.** Only deadheads: all count. A typed number stays (`segmentsTyped`); saved by v2.0.32, a number other than the legs is taken as typed.
 - **Not acclimated takes 30 minutes off Tables B and C**, not off flight time; the 72 h / 36 h rule is said, not worked out. Alt: work it out: the app doesn't know the pilot's last days.
 - **Latest pushback = block-in limit − block; takeoff = pushback + taxi out.** Block holds both taxis. Without a taxi-out time only the pushback is shown. The Taxi in box is gone: a box that counts for nothing misleads. `computeLATT` keeps its arguments.
-- **LATT is for one leg** (Office Manager, 30 Dec): the pilot chooses an operating leg, first the last one. Pushback = limit − (planned block-in of the last operating leg − planned block-out of the chosen leg). Alt: the sum of all blocks: too late for the first leg, too early for the last.
+- **LATT is for the chosen leg alone** (Jeff, 30 Dec): pushback = block-in limit − block of that leg. Later legs and ground times don't count: a leg that no longer fits is taken off the pilot. Alt: the sum of all blocks (up to v2.0.32), or the planned times up to the last landing (tried on this branch): both too early for most legs.
+- **First shown: the next operating leg not yet at its planned departure**; all past: the last; duty on another day: the first. Worked out when the page is drawn and at each calculation, so the boxes always show the leg that counts. A typed block fixes its leg.
+- **The limit follows the legs on the screen**: a leg taken out (✕), a deadhead marked, another number of segments or a new duty read works out limit and LATT at once. Never guessed that legs drop off. A typed number of segments stays when a leg is taken out. "Read again" brings legs back.
+- **A flight line without any time is still skipped by the reader** (not changed): it makes no leg, so no segment.
 - **Not changed: a pasted duty takes the current year** (a January duty pasted in December gets the wrong year; the clock-change offset depends on it).
 - **A typed block belongs to the chosen leg only** (`latt.blockTyped`, `latt.leg`) and goes when another leg is chosen or that leg becomes a deadhead. The read block is not saved: it comes from the leg each time.
 - **Saved by v2.0.32 with several legs: its block is dropped**, summed or typed, as nobody knows which leg it was for. With one leg a typed one stays. Not covered: legs cleared there first; the block left in the box then counts as typed.
-- **Printed block and times that don't fit together: the times count, and it is said.** If only a time zone is missing, the last leg goes by its printed block.
-- **Local times in the LATT card are those of the airport the leg leaves**, with its code; the limit's of the last landing.
+- **Printed block and times that don't fit together: the times count, and it is said** for the chosen leg. Without times the printed block counts; without both, no result.
+- **Local times in the LATT card**: pushback and takeoff at the airport the leg leaves, the limit where it lands, each with its code.

@@ -84,10 +84,11 @@ test('segments: empty, 0, 2.5 or 11 is not 1, 1, 2 or 10', () => {
   }
 });
 
+// (another number of segments is worked out at once: latt_legs.test.js)
 test('any change takes the old result away until Calculate', () => {
   const changes = {
     report: (p) => type(p, 'f117-report', '0900'), airport: (p) => type(p, 'f117-depApt', 'LAX'),
-    date: (p) => type(p, 'f117-date', '2026-07-01', 'change'), segments: (p) => type(p, 'f117-segs', '5'),
+    date: (p) => type(p, 'f117-date', '2026-07-01', 'change'),
     crew: (p) => p.el('f117-crew').choose('3pilot'), rest: (p) => p.el('f117-rest').choose('3'), base: (p) => type(p, 'f117-base', 'LAX'),
     'RAP start': (p) => type(p, 'f117-rap-start', '0200'),
   };
@@ -112,7 +113,7 @@ test('a paste never mixes with the duty before it', () => {
   const p = openPage(state({ reportRaw: '1100', reportMins: 660, segments: 2, latt: { blockRaw: '0500', taxiOutRaw: '', taxiInRaw: '' } }), NOW);
   p.paste(LEGS);                                    // no report time in it
   assert.deepStrictEqual([p.saved().reportRaw, p.saved().latt.blockRaw], ['', '']);
-  assert.match(p.whole(), /id="f117-latt-block"[^>]*value="2:45"/);          // the last leg's, not the typed 5:00
+  assert.match(p.whole(), /id="f117-latt-block"[^>]*value="1:30"/);          // the first leg's, not the typed 5:00
   noLimit(p, /Report time must be/);
   p.paste('Rpt- 0800 24DEC');                       // no flights in it: how many segments is not known
   assert.deepStrictEqual([p.saved().depApt, p.saved().legs.length, p.saved().latt.blockRaw], ['', 0, '']);

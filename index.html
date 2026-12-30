@@ -2319,6 +2319,7 @@ button.cm-item:hover b { text-decoration:underline; }
 [data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
 .f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
 .f117-read .btn { height:44px; }
+.f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
 .f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
 /* Find similar, Compare */
 #pb-list-notes:empty { display:none; }
@@ -5122,7 +5123,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest pushback per leg, takeoff with taxi-out.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'fill it in from a screenshot or pasted text.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'fill it in. ✕ takes a leg out; the limit follows.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -5693,7 +5694,7 @@ PB.helpCard = (function() {
     };
   }
 
-  // leg: the leg the pilot chose (null: the last operating one). blockRaw: what the pilot typed; with legs read in it
+  // leg: the leg the pilot chose (null: the next one to leave, see nextLeg). blockRaw: what the pilot typed; with legs read in it
   // counts only when blockTyped, and only for the chosen leg. Otherwise the leg's own times count.
   function freshLatt() { return { leg: null, blockRaw: '', blockTyped: false, taxiOutRaw: '' }; }
 
@@ -5808,6 +5809,7 @@ PB.helpCard = (function() {
     if (window.pb168Module && rest168Ready) window.pb168Module.destroy();   // its clock stops when it isn't shown
     F.reportMins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
     placeLegs(F.legs);
+    refreshAutoLeg();
 
     root.innerHTML = [
       tabBar(tab),
@@ -5945,13 +5947,29 @@ PB.helpCard = (function() {
 
   // ── The leg the latest takeoff is for: always one flight, an operating one
   function legName(leg) { return leg.depApt + '–' + leg.arrApt; }
-  function lastOperating() {
-    for (var i = F.legs.length - 1; i >= 0; i--) if (!F.legs[i].isDH) return i;
-    return -1;
+  // The next operating leg that hasn't reached its planned departure; all past: the last one; duty on another day: the first one
+  function nextLeg() {
+    var ops = F.legs.map(function(l, i) { return i; }).filter(function(i) { return !F.legs[i].isDH; });
+    if (!ops.length) return -1;
+    var day0 = APTTZ.dayStart(F.dutyDate || todayISO()), now = new Date().getTime() / 60000 - day0;
+    var dayOf = function(z) { return Math.floor((z + dutyClocks().dep.at(z)) / 1440); };
+    var lastDay = F.legs.reduce(function(d, l) { return Math.max(d, l.arrZ != null ? dayOf(l.arrZ) : 0, l.depZ != null ? dayOf(l.depZ) : 0); }, 0);
+    if (dayOf(now) < 0 || dayOf(now) > lastDay) return ops[0];
+    var left = -1;                                    // the last one that is past its planned departure
+    ops.forEach(function(i, k) { if (F.legs[i].depZ != null && F.legs[i].depZ <= now) left = k; });
+    return ops[Math.min(left + 1, ops.length - 1)];
   }
-  function lattLeg() {
-    var i = F.latt.leg;
-    return i != null && F.legs[i] && !F.legs[i].isDH ? i : lastOperating();
+  // Worked out when the page is drawn and at each calculation, never in between: the boxes show the leg that counts
+  var autoLeg = -1;
+  function lattLeg() { return F.latt.leg != null ? F.latt.leg : autoLeg; }
+  function refreshAutoLeg(root) {
+    var before = lattLeg();
+    autoLeg = nextLeg();
+    if (F.latt.leg != null && (!F.legs[F.latt.leg] || F.legs[F.latt.leg].isDH)) chooseLattLeg(null);
+    if (!root || lattLeg() === before) return;
+    var sel = root.querySelector('#f117-latt-leg'), blk = root.querySelector('#f117-latt-block');
+    if (sel) sel.value = String(lattLeg());
+    if (blk) blk.value = lattBlockText();
   }
   // Planned block of a leg: from its times, else as printed. null: not known.
   function plannedBlock(leg) {
@@ -5974,33 +5992,11 @@ PB.helpCard = (function() {
       return '<option value="' + i + '"' + (i === on ? ' selected' : '') + '>' + escapeHtml((i + 1) + '. ' + legName(F.legs[i])) + '</option>';
     }).join('') + '</select>') + '</div>';
   }
-  // From the pushback of leg i to the block-in of the last operating leg, as planned; `typed`: the pilot's block for leg i, or null
-  function plannedSpan(i, typed) {
-    var end = lastOperating(), leg = F.legs[i], last = F.legs[end];
-    function time(l, landing) {
-      var z = landing ? l.arrZ : l.depZ;
-      if (z != null) return z;
-      if ((landing ? l.arrLocal : l.depLocal) == null) {
-        throw new Error(legName(l) + ' has no ' + (landing ? 'landing' : 'takeoff') + ' time. Correct the text and read it again' +
-          (l === leg && i === end ? ', or type its block.' : '.'));
-      }
-      throw new Error('Time zone of ' + (landing ? l.arrApt : l.depApt) + ' unknown: ' + legName(l) + ' can\'t be placed. Set the time zone above.');
-    }
-    if (i === end) {
-      if (typed != null) return typed;
-      // only a time zone is missing: the printed block doesn't need it
-      if (leg.depLocal != null && leg.arrLocal != null && (leg.depZ == null || leg.arrZ == null) && leg.blockMins > 0) return leg.blockMins;
-    }
-    return typed != null ? typed + time(last, true) - time(leg, true) : time(last, true) - time(leg, false);
-  }
-  // Legs from i to the last operating one whose printed block isn't what their times say: one of the two was misread
-  function blockDoubts(i, typed) {
-    return F.legs.slice(i, lastOperating() + 1).filter(function(l, k) {
-      return !(k === 0 && typed != null) && l.blockMins > 0 && plannedBlock(l) !== l.blockMins;
-    }).map(function(l) {
-      var fmt = PB.legacy.far117.formatTime;
-      return legName(l) + ': the text says block ' + fmt(l.blockMins) + ', its times say ' + fmt(plannedBlock(l)) + '.';
-    });
+  // The printed block isn't what the leg's times say: one of the two was misread
+  function blockDoubt(leg) {
+    var fmt = PB.legacy.far117.formatTime;
+    return leg.blockMins > 0 && plannedBlock(leg) !== leg.blockMins
+      ? legName(leg) + ': the text says block ' + fmt(leg.blockMins) + ', its times say ' + fmt(plannedBlock(leg)) + '.' : '';
   }
 
   // Segments of the flight duty period: deadheads inside it count, those after the last operating leg don't
@@ -6012,14 +6008,30 @@ PB.helpCard = (function() {
   // Called from DH toggle buttons in leg display
   window._f117ToggleDH = function(idx) {
     if (!F.legs[idx]) return;
-    var lattBefore = lattLeg();
     F.legs[idx].isDH = !F.legs[idx].isDH;
-    if (lattLeg() !== lattBefore) chooseLattLeg(null);
+    legsChanged();
+  };
+  // The leg isn't flown any more
+  window._f117RemoveLeg = function(idx) {
+    if (!F.legs[idx] || F.legs.length < 2) return;
+    F.legs.splice(idx, 1);
+    if (F.latt.leg === idx) chooseLattLeg(null);
+    else if (F.latt.leg > idx) F.latt.leg--;
+    legsChanged();
+  };
+  function legsChanged() {
     if (!F.segmentsTyped) F.segments = countSegments(F.legs);
-    saveState();
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
-  };
+    saveState();
+    recalc(node);
+  }
+  // Limit and latest takeoff from what is on the screen now
+  function recalc(root) {
+    if (missingInput()) { inputChanged(root); return; }
+    if (F.legs.length || F.latt.blockRaw) doLATT(root, { silent: true });      // works out the limit too
+    else { doCalc(root, { silent: true }); clearLATT(root); }
+  }
 
   function renderLegsDisplay() {
     var rows = F.legs.map(function(leg, i) {
@@ -6031,7 +6043,7 @@ PB.helpCard = (function() {
           ? pad2(Math.floor(localMins/60)) + ':' + pad2(localMins%60) + ' L'
           : (off != null && zMins != null ? APTTZ.fmtHHMM(zMins + off) + ' L' : '?');
         var zStr = zMins != null ? APTTZ.fmtHHMM(zMins) + 'Z' : '';
-        return '<div style="display:flex;flex-direction:column;gap:0;font-family:var(--font-mono);font-size:11px;">' +
+        return '<div style="display:flex;flex-direction:column;gap:0;font-family:var(--font-mono);font-size:11px;white-space:nowrap;">' +
           '<span>' + lStr + '</span>' +
           (zStr ? '<span style="color:var(--text-muted);font-size:10px;">' + zStr + '</span>' : '') +
         '</div>';
@@ -6042,8 +6054,8 @@ PB.helpCard = (function() {
         ? '<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--info);color:#fff;letter-spacing:.04em;">DH</span>'
         : '';
 
-      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
-        '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:20px;font-size:12px;">' + (i+1) + '</span>' +
+      return '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
+        '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:12px;font-size:12px;">' + (i+1) + '</span>' +
         '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + (leg.depApt||'?') + '\u2192' + (leg.arrApt||'?') + '</span>' +
         dhBadge +
         fmtStack(leg.depLocal, leg.depZ, depOff) +
@@ -6055,6 +6067,7 @@ PB.helpCard = (function() {
           'title="' + (leg.isDH ? 'Mark as operating' : 'Mark as deadhead') + '">' +
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
+        (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -6118,7 +6131,7 @@ PB.helpCard = (function() {
       F.segments = n >= 1 && n <= 10 ? n : null;
       F.segmentsTyped = true;
       saveState();
-      inputChanged(root);
+      recalc(root);
     });
 
     wireSegmented($('f117-crew'), function(v) { F.crewType = v; saveState(); inputChanged(root); });
@@ -6152,7 +6165,7 @@ PB.helpCard = (function() {
 
     wireTzBar(root);
 
-    bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; F.latt.blockTyped = true; saveState(); lattInputChanged(root); });
+    bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; F.latt.blockTyped = true; if (F.legs.length && lattLeg() >= 0) F.latt.leg = lattLeg(); saveState(); lattInputChanged(root); });
     bind('f117-latt-leg', 'change', function(e) {
       chooseLattLeg(+e.target.value);
       saveState();
@@ -6296,7 +6309,7 @@ PB.helpCard = (function() {
     var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
     var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
       n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
-    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text;
+    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text, fewer = F.legs.length < n;     // legs taken out: reading it again brings them back
     return '<div class="card f117-read" id="f117-read-card">' +
       '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
         '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
@@ -6305,14 +6318,18 @@ PB.helpCard = (function() {
         '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
           'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
         '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
-        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed ? '' : ' disabled') + '>Read again</button>' +
+        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed || fewer ? '' : ' disabled') + '>Read again</button>' +
           '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
       '</div></div>';
   }
   function wireReadCard(root) {
     if (!_read) return;
     var box = root.querySelector('#f117-read-text'), again = root.querySelector('#f117-read-again'), undo = root.querySelector('#f117-read-undo');
-    var show = function() { again.disabled = undo.disabled = box.value === _read.text; if (!box.value.trim()) again.disabled = true; };
+    var show = function() {
+      undo.disabled = box.value === _read.text;
+      again.disabled = undo.disabled && F.legs.length >= _read.parsed.legs.length;
+      if (!box.value.trim()) again.disabled = true;
+    };
     box.addEventListener('input', function() { _read.draft = box.value; show(); });
     undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
     again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
@@ -7110,32 +7127,33 @@ PB.helpCard = (function() {
       doCalc(root, { silent: true });
       if (!F.result) throw new Error(missingInput() || 'There is no limit (see above).');
 
+      refreshAutoLeg(root);
       var i = lattLeg(), leg = i < 0 ? null : F.legs[i];
       if (F.legs.length && !leg) throw new Error('There are only deadheads: no takeoff to work out.');
       var read = leg && !F.latt.blockTyped;          // the leg's own times count, not a typed block
       var blockMins = read ? plannedBlock(leg) : legacy.parseFlexMins(F.latt.blockRaw, false);
-      if (!read && (blockMins == null || blockMins <= 0)) {
+      if (read && blockMins == null) throw new Error(legName(leg) + ' has no block time. Type it, or correct the text and read it again.');
+      if (blockMins == null || blockMins <= 0) {
         throw new Error('Block time required. Use HH:MM, HH.MM, or HHMM.');
       }
-      var spanMins = leg ? plannedSpan(i, read ? null : blockMins) : blockMins;
       var txOutMins = null;                          // not filled in: only the pushback time is known
       if (F.latt.taxiOutRaw.trim()) {
         txOutMins = legacy.parseFlexMins(F.latt.taxiOutRaw, true);
         if (txOutMins == null) throw new Error('The taxi-out time can\'t be read. Use minutes, like 20.');
-        if (blockMins != null && txOutMins >= blockMins) throw new Error('Taxi out can\'t be as long as the block time: block already holds both taxis.');
+        if (txOutMins >= blockMins) throw new Error('Taxi out can\'t be as long as the block time: block already holds both taxis.');
       }
 
       // From the legal limit: report + max FDP, or the RAP limit when that is earlier. All in Zulu.
       var r = F.result;
-      // Local times: of the airport the leg leaves, and where the last one lands; without legs of the departure airport
+      // Local times: of the airports the leg leaves and lands at; without legs of the departure airport
       var placeOf = function(code) {
         if (!leg) return { code: '', at: r.depAt };
         var clock = airportClock(code), day0 = APTTZ.dayStart(F.dutyDate || todayISO());
         return { code: code, at: function(z) { return clock ? clock(day0 + z) : null; } };
       };
       r.lattFrom = placeOf(leg && leg.depApt);
-      r.lattTo = placeOf(leg && F.legs[lastOperating()].arrApt);
-      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, spanMins, null, txOutMins);
+      r.lattTo = placeOf(leg && leg.arrApt);
+      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, null, txOutMins);
       var LLBI_Z = calc.LLBI, LATT_Z = calc.LATT, PUSH_Z = calc.PUSH;
 
       // No takeoff possible any more: say why, and keep no time that looks normal
@@ -7154,10 +7172,9 @@ PB.helpCard = (function() {
       r.LLBI_Z = LLBI_Z;
       r.LATT_Z = LATT_Z;
       r.PUSH_Z = PUSH_Z;
-      F.result.spanMins = spanMins;
+      F.result.blockMins = blockMins;
       r.lattName = leg ? ', ' + legName(leg) : '';
-      r.lattPlanned = !!leg && i !== lastOperating();
-      r.lattDoubts = leg ? blockDoubts(i, read ? null : blockMins) : [];
+      r.lattDoubt = read ? blockDoubt(leg) : '';
       F.result.txOutMins = txOutMins;
 
       renderResults(root); // re-render main result card so timeline picks up LATT marker
@@ -7165,7 +7182,7 @@ PB.helpCard = (function() {
       startCountdown(root);
       updateRawDump(root);
       if (!opts.silent) PB.log.info('FAR 117 LATT calculated', {
-        blockMins: blockMins, spanMins: spanMins, leg: leg ? i : null, txOut: txOutMins,
+        blockMins: blockMins, leg: leg ? i : null, txOut: txOutMins,
         LLBI_Z: LLBI_Z, LATT_Z: LATT_Z, PUSH_Z: PUSH_Z
       });
     } catch (e) {
@@ -7193,7 +7210,7 @@ PB.helpCard = (function() {
     var rows = [];
     rows.push(lattRow('LLBI',  'Latest Legal Block-In',  r.LLBI_Z, r.lattTo, 'success'));
     rows.push(lattRow('PUSH', 'Latest Pushback' + r.lattName, r.PUSH_Z, r.lattFrom, r.LATT_Z == null ? 'warning' : 'info',
-      'LLBI − ' + legacy.formatTime(r.spanMins) + (r.lattPlanned ? ', with the planned ground times' : ' block') + (r.LATT_Z == null ? '. No taxi-out time: this is the pushback time, not the takeoff.' : '')));
+      'LLBI − ' + legacy.formatTime(r.blockMins) + ' block' + (r.LATT_Z == null ? '. No taxi-out time: this is the pushback time, not the takeoff.' : '')));
     if (r.LATT_Z != null) {
       rows.push(lattRow('LATT', 'Latest Acceptable Takeoff' + r.lattName, r.LATT_Z, r.lattFrom, 'warning',
         'Pushback + ' + legacy.formatTime(r.txOutMins) + ' taxi-out'));
@@ -7202,7 +7219,7 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-latt-results');
     el.innerHTML = [
       r.unsure.limit ? unsureNote(r) + '<div style="height:10px;"></div>' : '',
-      r.lattDoubts.length ? noLegalNote('Check the times.', r.lattDoubts.join(' ')) + '<div style="height:10px;"></div>' : '',
+      r.lattDoubt ? noLegalNote('Check the times.', r.lattDoubt) + '<div style="height:10px;"></div>' : '',
       '<div style="display:grid; gap:10px;">', rows.join(''), '</div>',
       '<div id="f117-countdown" class="u-mono" style="margin-top:14px; padding:12px 14px; background:var(--bg-subtle); border-radius:var(--r-lg); font-size:var(--text-footnote); color:var(--text-tertiary); display:flex; gap:24px; flex-wrap:wrap;"></div>'
     ].join('');
@@ -7694,7 +7711,8 @@ PB.helpCard = (function() {
     if (latt.blockTyped == null && F.legs && F.legs.length) {
       // Saved before v2.0.33: the block of all legs added up, or one typed for nobody knows which. With one leg it can only be that leg's.
       F.latt.blockTyped = F.legs.length === 1 && !!F.latt.blockRaw && PB.legacy.far117.parseFlexMins(F.latt.blockRaw, false) !== F.legs[0].blockMins;
-      if (!F.latt.blockTyped) F.latt.blockRaw = '';
+      if (F.latt.blockTyped) F.latt.leg = 0;
+      else F.latt.blockRaw = '';
     }
     // Saved before v2.0.33: another number than the legs is one the pilot typed
     if (saved.segmentsTyped == null) F.segmentsTyped = !!(F.legs && F.legs.length && F.segments !== F.legs.length);
