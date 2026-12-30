@@ -103,7 +103,7 @@ test('with no options the bid is the filters, in order, and nothing else', () =>
     '6. Award Pairings If Pairing Length = 1 Days',
     '    Award Pairings',
   ]);
-  assert.deepStrictEqual(r.notes, []);
+  assert.deepStrictEqual(r.notes.length, 1); assert.match(r.notes[0], /^Filter #3: .*dates.*credit/);      // the carry-out filter
   assert.deepStrictEqual(r.problems, []);
 });
 
@@ -127,7 +127,7 @@ test('Reserve then Pairings, minimum credit with stoppers, Set Conditions under 
     '14. Avoid Pairings If Pairing Credit > 000:01',
     '    Award Pairings',
   ]);
-  assert.deepStrictEqual(r.notes, []);
+  assert.deepStrictEqual(r.notes.length, 1); assert.match(r.notes[0], /^Filter #3: .*dates.*credit/);      // the carry-out filter
   assert.deepStrictEqual(r.problems, []);
 });
 
@@ -139,20 +139,21 @@ test('Clear Schedule only ends a Pairing group that is not the last group', () =
   assert.deepStrictEqual(first.problems, []);
   const last = bidText(LIST, { groups: 'pairing', cssn: true });
   assert.ok(!last.lines.some((l) => /Clear Schedule/.test(l)));
-  assert.strictEqual(last.notes.length, 1);
+  assert.strictEqual(last.notes.length, 2);
 });
 
 test('a Reserve-only bid keeps just Prefer Off and says so', () => {
   const r = bidText(LIST, { groups: 'reserve' });
   assert.deepStrictEqual(r.lines, ['1. Reserve Bid Group', '2. Prefer Off Jan 9, 2027, Jan 8, 2027']);
-  assert.strictEqual(r.notes.length, 1);
+  assert.strictEqual(r.notes.length, 2);
 });
 
 test('notes tell what could not be done', () => {
   assert.ok(bidText([LIST[1]], { stoppers: true, creditWindow: 'min' }).notes[0].includes('no'), 'stoppers without Award lines');
-  assert.strictEqual(bidText(LIST, { stoppers: true }).notes.length, 1, 'stoppers without Minimum Credit Window');
+  assert.strictEqual(bidText(LIST, { stoppers: true }).notes.length, 2, 'stoppers without Minimum Credit Window');
   const n = bidText(LIST.concat([F('avoid', 'pairing', 'has-dh-position', { pos: 'front', op: 'avoid' })])).notes;
-  assert.ok(n[0].startsWith('Filter #6:'));
+  assert.ok(n[1].startsWith('Filter #6:'));
+  assert.match(n[1], /only works while browsing.*PBS can still award/);
 });
 
 test('no filters: Set Conditions still print, the filter list is not changed', () => {
@@ -228,4 +229,16 @@ test('bad files are refused or cleaned, with a reason', () => {
   assert.strictEqual(r.options.groups, 'pairing');
   assert.strictEqual(r.options.stoppers, true);
   assert.strictEqual(r.notes.length, 3);
+});
+
+test('carry-out: the line is unchanged, and it is said that PBS goes by credit, not dates', () => {
+  for (const f of [F('avoid', 'carry-out', undefined, {}), F('avoid', 'pairing-length', 'gt', { value: 3 }, [{ type: 'carry-out', params: {} }])]) {
+    const r = bid.linesFromFilter(f);
+    assert.match(bid.lineText(r.lines[0]), /If Pairing Carry-Out Credit > 000:01$/);
+    assert.strictEqual(r.notes.length, 0);
+    assert.match(r.differs.join(), /dates.*credit.*more than one minute/);
+  }
+  assert.deepStrictEqual(Array.from(bid.linesFromFilter(F('avoid', 'pairing-length', 'gt', { value: 3 })).differs), []);
+  const ladder = html.slice(html.indexOf('window.pbOpenFiltersPanel = function'), html.indexOf('window.pbToggleOccurrence = function'));
+  assert.match(ladder, /PB\.bid\.differsFrom\(f\)/, 'shown next to the filter');
 });

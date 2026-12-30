@@ -16903,7 +16903,16 @@ PB.rotationView = (function() {
     return year + '-' + pad(mi + 1, 2) + '-' + pad(+m[2], 2);
   }
 
-  // A filter → { lines: [bid lines], notes: [why something could not be written] }. Usually one line.
+  // Conditions whose PBS words don't mean exactly what the filter does here. Said next to the filter and in the report.
+  var DIFFERS = {
+    'carry-out': 'PairBoard goes by dates: trips that end after the bid period. The PBS line goes by credit: more than one minute of it in the next bid period. ' +
+      'The two can pick different trips.'
+  };
+  function differsFrom(f) {
+    return [f].concat(f.and || []).map(function(c) { return DIFFERS[c.type]; }).filter(function(t, i, all) { return t && all.indexOf(t) === i; });
+  }
+
+  // A filter → { lines: [bid lines], notes: [why something could not be written], differs: [where the line means something else] }. Usually one line.
   // ctx = { periodStart: 'YYYY-MM-DD' } (only needed for Prefer Off dates saved without a year).
   function linesFromFilter(f, ctx) {
     var p = f.params || {};
@@ -16934,11 +16943,11 @@ PB.rotationView = (function() {
       var got = c.type === 'commutable'
         ? commutableConditions(c.params || {})
         : conditionsFromFilter(c);
-      if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing.');
+      if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing, so PBS can still award what it hides here.');
       else conds = conds.concat(got);
     });
     if (notes.length) return { lines: [], notes: notes };
-    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [] };
+    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [], differs: differsFrom(f) };
   }
 
   // ---- a whole bid from the filter list + the report options ------------------------------------------
@@ -16968,7 +16977,7 @@ PB.rotationView = (function() {
     var made = [];
     (filters || []).forEach(function(f, i) {
       var r = linesFromFilter(f, ctx);
-      r.notes.forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
+      r.notes.concat(r.differs || []).forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
       r.lines.forEach(function(l) { made.push(l); });
     });
     var copy = function(l) { return JSON.parse(JSON.stringify(l)); };
@@ -17090,7 +17099,7 @@ PB.rotationView = (function() {
     VERSION: VERSION, MAX_LINES: MAX_LINES, PROPS: PROPS, SET_CONDITIONS: SET_CONDITIONS,
     render: render, validate: validate, lineText: lineText, conditionText: conditionText,
     parse: parse, parseLine: parseLine, catalog: catalog,
-    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, conditionsFromFilter: conditionsFromFilter,
+    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, differsFrom: differsFrom, conditionsFromFilter: conditionsFromFilter,
     fromFilters: fromFilters, defaultOptions: defaultOptions, isoFromKey: isoFromKey,
     savedForm: savedForm, readSaved: readSaved,
     mins: mins, clock: clock, duration: duration, pbsDate: pbsDate, isoDate: isoDate, dayName: dayName,
@@ -17268,6 +17277,7 @@ PB.rotationView = (function() {
                 return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) +
                   ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;font-size:10px;" onclick="window.pbRemoveIf(' + idx + ', ' + j + ')" title="Remove this If">✕</button></div>';
               }).join('') +
+              PB.bid.differsFrom(f).map(function(t) { return '<div style="margin-top:3px;font-size:11px;font-weight:400;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('') +
             '</span>' +
             '<div class="pb-occ-filter-card__actions" style="display:flex;gap:4px;align-items:center;">' +
               (f.type === 'prefer-off' ? '' : '<button class="btn btn--ghost btn--sm" style="font-size:11px;white-space:nowrap;" onclick="window.pbAddIf(' + idx + ')" title="Add another If to this line: the line then applies only when every If is true">+ If</button>') +
@@ -18219,6 +18229,7 @@ PB.rotationView = (function() {
   // Carry-out
   function carryOutBody() {
     return '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Drop pairings whose last day extends past the bid period end.</div>' +
+      '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">⚠ ' + PB.bid.differsFrom({ type: 'carry-out' })[0] + '</div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitCarry()">Add Filter</button>';
   }
   window.pbCommitCarry = function() { commit({ type: 'carry-out', mode: 'avoid', params: {} }); };
