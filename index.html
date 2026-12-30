@@ -8198,6 +8198,7 @@ var state = {
   bidPeriodStart: null,
   bidPeriodEnd: null,
   bidPeriodDays: null,
+  bidPeriodPrinted: false,      // its dates stood in the package (or the pilot typed them): not from the table
   favorites: new Map(),        // pairingNumber -> tier (1 = Green/Best, 2 = Yellow/Maybe)
   avoided: new Set(),          // pairingNumber Set (avoided / dislike)
   occurrenceFilters: [],       // full filter system (builder in separate module)
@@ -8293,40 +8294,37 @@ function getUSHoliday(year, month, day) {
 }
 
 var DELTA_BID_SCHEDULE = {
-  JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-  FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 1 },   // 31 Jan – 1 Mar, leap years too
-  MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
-  APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
-  MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
-  JUN: { startMonth: 4, startDay: 31, endMonth: 5, endDay: 29 },
-  JUL: { startMonth: 5, startDay: 30, endMonth: 6, endDay: 30 },
-  AUG: { startMonth: 6, startDay: 31, endMonth: 7, endDay: 30 },
-  SEP: { startMonth: 7, startDay: 31, endMonth: 8, endDay: 30 },
-  OCT: { startMonth: 9, startDay: 1, endMonth: 9, endDay: 30 },
-  NOV: { startMonth: 9, startDay: 31, endMonth: 10, endDay: 29 },
-  DEC: { startMonth: 10, startDay: 30, endMonth: 11, endDay: 30 }
+  JAN: { startMonth: 0,  startDay: 1,  endMonth: 0,  endDay: 30 },
+  FEB: { startMonth: 0,  startDay: 31, endMonth: 2,  endDay: 1 },   // 31 Jan – 1 Mar, leap years too
+  MAR: { startMonth: 2,  startDay: 2,  endMonth: 2,  endDay: 31 },
+  APR: { startMonth: 3,  startDay: 1,  endMonth: 4,  endDay: 1 },
+  MAY: { startMonth: 4,  startDay: 2,  endMonth: 5,  endDay: 1 },
+  JUN: { startMonth: 5,  startDay: 2,  endMonth: 6,  endDay: 1 },
+  JUL: { startMonth: 6,  startDay: 2,  endMonth: 6,  endDay: 31 },
+  AUG: { startMonth: 7,  startDay: 1,  endMonth: 7,  endDay: 30 },
+  SEP: { startMonth: 7,  startDay: 31, endMonth: 8,  endDay: 30 },
+  OCT: { startMonth: 9,  startDay: 1,  endMonth: 9,  endDay: 31 },
+  NOV: { startMonth: 10, startDay: 1,  endMonth: 10, endDay: 30 },
+  DEC: { startMonth: 11, startDay: 1,  endMonth: 11, endDay: 31 }
 };
 
 // When a bid month runs, for the whole app: the printed dates of the packages this device has (loaded or kept), then the
 // table. A period begins the day after the one before it ends. A month is counted as year * 12 + month (0–11).
 var BidPeriods = (function() {
   var CODES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  var OFFICIAL = {};                                       // where the table's days are wrong for one year
-  OFFICIAL[2026 * 12 + 11] = ['2026-12-01', '2026-12-31']; // December 2026 as the packages print it
-  // What v2.0.31 and earlier saved for a package whose page 1 had no dates: the table's, known wrong
-  var OUTDATED = ['2026-11-30|2026-12-30', '2026-12-31|2027-01-30'];
+  // Up to v2.0.32 the table was wrong for these months (FEB, MAR and SEP were right), and its dates were saved for a
+  // package whose page 1 had none. Without the mark `printed` (saved since v2.0.33) such dates are not believed.
+  var OLD_TABLE = ['12-31|01-30', '04-01|04-30', '05-01|05-30', '05-31|06-29', '06-30|07-30', '07-31|08-30', '10-01|10-30', '10-31|11-29', '11-30|12-30',
+    '10-31|11-30'];                                        // November 2026 beside the printed December
   var printed = {};
 
   function day(v) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
   function plus(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
-  function outdated(start, end) { return OUTDATED.indexOf(String(start).slice(0, 10) + '|' + String(end).slice(0, 10)) >= 0; }
-  function own(i) {
-    if (printed[i]) return printed[i];
-    return OFFICIAL[i] ? { start: day(OFFICIAL[i][0]), end: day(OFFICIAL[i][1]) } : null;
-  }
+  function outdated(start, end, isPrinted) { return !isPrinted && OLD_TABLE.indexOf(String(start).slice(5, 10) + '|' + String(end).slice(5, 10)) >= 0; }
+  function own(i) { return printed[i] || null; }
   function table(i) {
     var y = Math.floor(i / 12), c = DELTA_BID_SCHEDULE[CODES[i % 12]];
-    return { start: new Date(c.isPrevYearStart ? y - 1 : y, c.startMonth, c.startDay), end: new Date(y, c.endMonth, c.endDay) };
+    return { start: new Date(y, c.startMonth, c.startDay), end: new Date(y, c.endMonth, c.endDay) };
   }
   function run(i) {
     var mine = own(i), before = own(i - 1), after = own(i + 1);
@@ -8349,12 +8347,12 @@ var BidPeriods = (function() {
       var ref = date.getFullYear() * 12 + date.getMonth();
       return ref + ((month - ref % 12 + 18) % 12) - 6;
     },
-    // [{ start, end }] as 'YYYY-MM-DD', the loaded package first: all the packages there are
+    // [{ start, end, printed }], the days as 'YYYY-MM-DD', the loaded package first: all the packages there are
     learn: function(list) {
       printed = {};
       list.forEach(function(x) {
         var s = x && day(x.start), e = x && day(x.end);
-        if (!s || !e || e < s || outdated(x.start, x.end)) return;
+        if (!s || !e || e < s || outdated(x.start, x.end, x.printed)) return;
         var mid = new Date((s.getTime() + e.getTime()) / 2), i = mid.getFullYear() * 12 + mid.getMonth();
         if (!printed[i]) printed[i] = { start: s, end: e };
       });
@@ -8372,7 +8370,7 @@ function deriveBidPeriodFromMonth() {
 }
 
 function ensureBidPeriod() {
-  if (BidPeriods.outdated(appState.bidPeriodStart, appState.bidPeriodEnd)) {
+  if (BidPeriods.outdated(appState.bidPeriodStart, appState.bidPeriodEnd, appState.bidPeriodPrinted)) {
     appState.bidPeriodStart = appState.bidPeriodEnd = appState.bidPeriodDays = null;
   }
   if (!appState.bidPeriodDays || !appState.bidPeriodStart || !appState.bidPeriodEnd) {
@@ -11436,7 +11434,8 @@ function loadAllData() {
         dbGet(STORE_META, 'excludedOccurrences'),
         dbGet(STORE_META, 'avoided'),
         dbGet(STORE_META, 'bidFilters'),
-        dbGet(STORE_META, 'aircraftCode')
+        dbGet(STORE_META, 'aircraftCode'),
+        dbGet(STORE_META, 'bidPeriodPrinted')
       ]);
     })
     .then(function(results) {
@@ -11444,6 +11443,7 @@ function loadAllData() {
       if (results[1]) appState.bidPeriodStart = results[1].value;
       if (results[2]) appState.bidPeriodEnd   = results[2].value;
       if (results[3]) appState.bidPeriodDays  = results[3].value;
+      appState.bidPeriodPrinted = !!(results[18] && results[18].value);
       if (results[4]) appState.seat           = results[4].value;
       if (results[5]) appState.baseCityCode   = results[5].value;
       if (results[6] && results[6].value) {
@@ -11476,7 +11476,7 @@ function loadAllData() {
       if (results[14] && window.pbLoadExcludedOccurrences) window.pbLoadExcludedOccurrences(results[14].value);
       appState.filteredPairings = appState.pairings.slice();
 
-      _loadedDates = { start: results[1] && results[1].value, end: results[2] && results[2].value };
+      _loadedDates = { start: results[1] && results[1].value, end: results[2] && results[2].value, printed: appState.bidPeriodPrinted };
       learnPeriods([]);
       ensureBidPeriod();
 
@@ -11506,7 +11506,7 @@ function loadAllData() {
       updateSidebarDatablock();
       // the loaded package counts for the Rotation check too, from the first start on; the app doesn't wait for it
       _loadedMeta = packageMeta({ bidMonth: val(results[0]), bidPeriodStart: val(results[1]), bidPeriodEnd: val(results[2]),
-        baseCityCode: val(results[5]), aircraftCode: val(results[17]) });
+        bidPeriodPrinted: val(results[18]), baseCityCode: val(results[5]), aircraftCode: val(results[17]) });
       function val(x) { return x ? x.value : null; }
       PB.keptPackages.keep(_loadedMeta, appState.pairings).then(function(r) {
         if (!r.ok) PB.log.warn('Package not kept for the Rotation check', { reason: r.reason });
@@ -11534,18 +11534,24 @@ var _loadedDates = null;       // the loaded package's saved period, for BidPeri
 function learnPeriods(kept) { BidPeriods.learn([_loadedDates].concat(kept)); }
 function packageMeta(saved) {
   var start = parseBPDate(saved.bidPeriodStart), end = parseBPDate(saved.bidPeriodEnd);
-  if (!start || !end || isNaN(start) || isNaN(end) || BidPeriods.outdated(saved.bidPeriodStart, saved.bidPeriodEnd)) {
+  if (!start || !end || isNaN(start) || isNaN(end) || BidPeriods.outdated(saved.bidPeriodStart, saved.bidPeriodEnd, saved.bidPeriodPrinted)) {
     var mo = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(String(saved.bidMonth || '').toUpperCase());
     var p = mo < 0 ? { start: null, end: null } : BidPeriods.run(BidPeriods.near(mo, new Date()));
     start = p.start; end = p.end;
   }
-  return { start: start, end: end, bidMonth: saved.bidMonth || '', base: saved.baseCityCode || '', aircraft: saved.aircraftCode || '' };
+  return { start: start, end: end, printed: !!saved.bidPeriodPrinted, bidMonth: saved.bidMonth || '', base: saved.baseCityCode || '', aircraft: saved.aircraftCode || '' };
 }
 // Every package the Rotation check can search: the kept ones and the loaded one (also when keeping it failed).
 function allPackages() {
   return loadAllData().then(function() { return PB.keptPackages.list(); }).then(function(r) {
     var kept = r.ok ? r.value : [], loaded = PB.keptPackages.describe(_loadedMeta, appState.pairings);
     if (r.ok) learnPeriods(kept);
+    // kept with dates of the old table: the right ones, or a trip on the last day isn't found
+    kept = kept.map(function(k) {
+      if (!BidPeriods.outdated(k.start, k.end, k.printed)) return k;
+      var p = BidPeriods.run(+k.month.slice(0, 4) * 12 + +k.month.slice(5) - 1), iso = function(d) { return localDKey(d.getFullYear(), d.getMonth(), d.getDate()); };
+      return Object.assign({}, k, { start: iso(p.start), end: iso(p.end) });
+    });
     if (loaded && !kept.some(function(k) { return k.print === loaded.head.print && k.base === loaded.head.base && k.aircraft === loaded.head.aircraft && k.seat === loaded.head.seat; })) {
       kept = [Object.assign({}, loaded.head, { trips: loaded.trips })].concat(kept.filter(function(k) { return k.key !== loaded.head.key; }));
     }
@@ -12900,7 +12906,7 @@ PB.keptPackages = (function() {
         key: [month, meta.base || '', meta.aircraft || '', seat].join('|'), month: month, bidMonth: meta.bidMonth || '',
         start: PB.pairings.localDKey(meta.start.getFullYear(), meta.start.getMonth(), meta.start.getDate()),
         end: PB.pairings.localDKey(meta.end.getFullYear(), meta.end.getMonth(), meta.end.getDate()),
-        base: meta.base || '', aircraft: meta.aircraft || '', seat: seat, count: trips.length, print: fingerprint(trips)
+        printed: !!meta.printed, base: meta.base || '', aircraft: meta.aircraft || '', seat: seat, count: trips.length, print: fingerprint(trips)
       },
       trips: trips
     };
@@ -14710,12 +14716,15 @@ PB.rotationView = (function() {
   function loadManualOverrides(s) {
     var manual = PB.storage.get(MANUAL_KEY, null);
     if (!manual) return;
+    if (window._pbBidPeriods && window._pbBidPeriods.outdated(manual.bidPeriodStart, manual.bidPeriodEnd, manual.bidPeriodPrinted)) {
+      manual = Object.assign({}, manual, { bidPeriodStart: '', bidPeriodEnd: '', bidPeriodDays: null });     // from the old table
+    }
     // Fill in any fields that aren't already set by the bid package.
     if (!s.categoryALV    && manual.categoryALV)    s.categoryALV    = manual.categoryALV;
     if (!s.resGuarantee   && manual.resGuarantee)   s.resGuarantee   = manual.resGuarantee;
     if (!s.resRule        && manual.resRule)        s.resRule        = manual.resRule;
     if (s.extraXDay == null && manual.extraXDay != null) s.extraXDay  = manual.extraXDay;
-    if (!s.bidPeriodStart && manual.bidPeriodStart) s.bidPeriodStart = manual.bidPeriodStart;
+    if (!s.bidPeriodStart && manual.bidPeriodStart) { s.bidPeriodStart = manual.bidPeriodStart; s.bidPeriodPrinted = !!manual.bidPeriodPrinted; }
     if (!s.bidPeriodEnd   && manual.bidPeriodEnd)   s.bidPeriodEnd   = manual.bidPeriodEnd;
     if (!s.bidPeriodDays  && manual.bidPeriodDays)  s.bidPeriodDays  = manual.bidPeriodDays;
   }
@@ -14728,7 +14737,8 @@ PB.rotationView = (function() {
       extraXDay:      s.extraXDay,
       bidPeriodStart: s.bidPeriodStart,
       bidPeriodEnd:   s.bidPeriodEnd,
-      bidPeriodDays:  s.bidPeriodDays
+      bidPeriodDays:  s.bidPeriodDays,
+      bidPeriodPrinted: !!s.bidPeriodPrinted
     });
   }
 
@@ -14779,7 +14789,7 @@ PB.rotationView = (function() {
       if (!el) return;
       el.addEventListener('input', function() {
         s[key] = transform ? transform(el.value) : el.value;
-        if (id.indexOf('rc-bp-') === 0) { s.bidPeriodDays = null; s.bidPeriodDays = bidPeriodDays(s); }   // the dates on the screen count
+        if (id.indexOf('rc-bp-') === 0) { s.bidPeriodDays = null; s.bidPeriodDays = bidPeriodDays(s); s.bidPeriodPrinted = true; }   // the dates on the screen count
         saveManualOverrides(s);
         refreshActiveTab(root);
       });
@@ -19466,7 +19476,7 @@ async function keepOldPackage() {
       req.onerror   = () => reject(req.error);
     });
     const saved = {};
-    for (const key of ['bidMonth', 'bidPeriodStart', 'bidPeriodEnd', 'baseCityCode', 'aircraftCode']) {
+    for (const key of ['bidMonth', 'bidPeriodStart', 'bidPeriodEnd', 'bidPeriodPrinted', 'baseCityCode', 'aircraftCode']) {
       const row = await get(STORE_META, key);
       saved[key] = row ? row.value : null;
     }
@@ -19981,6 +19991,7 @@ function parseBidPeriod(page1Text, fallbackMonth, fallbackYear) {
     result.start = toISO(startDate);
     result.end   = toISO(endDate);
     result.days  = Math.round((endDate - startDate) / 86400000) + 1;
+    result.printed = true;
     return result;
   }
 
@@ -20792,11 +20803,13 @@ async function processPDF(file) {
     // ── Parse bid period from page 1 ──
     const headerMeta = parsePDFHeaderMeta(appState.pdfPages[0] || '');
     if (!appState.bidMonth && headerMeta.bidMonth) appState.bidMonth = headerMeta.bidMonth;
+    appState.bidPeriodPrinted = false;
     const bpResult = parseBidPeriod(appState.pdfPages[0] || '', appState.bidMonth);
     if (bpResult.start || bpResult.days) {
       appState.bidPeriodStart = bpResult.start || null;
       appState.bidPeriodEnd   = bpResult.end   || null;
       appState.bidPeriodDays  = bpResult.days  || null;
+      appState.bidPeriodPrinted = !!bpResult.printed;
       log(`Bid period: ${bpResult.start || '?'} – ${bpResult.end || '?'} (${bpResult.days || '?'} days)${bpResult.source ? ' [' + bpResult.source + ']' : ''}`, 'var(--green)');
     } else {
       log('Bid period not detected on page 1 — using standard month fallback', 'var(--amber)');
@@ -20922,6 +20935,7 @@ async function processPDF(file) {
     await dbPut(STORE_META, { key: 'bidMonth',       value: appState.bidMonth     || '' });
     await dbPut(STORE_META, { key: 'bidPeriodStart', value: appState.bidPeriodStart || '' });
     await dbPut(STORE_META, { key: 'bidPeriodEnd',   value: appState.bidPeriodEnd   || '' });
+    await dbPut(STORE_META, { key: 'bidPeriodPrinted', value: !!appState.bidPeriodPrinted });
     await dbPut(STORE_META, { key: 'bidPeriodDays',  value: appState.bidPeriodDays != null ? String(appState.bidPeriodDays) : '' });
     await dbPut(STORE_META, { key: 'monthlyTimeline',value: appState.monthlyTimeline ? JSON.stringify(appState.monthlyTimeline) : '' });
     await dbPut(STORE_META, { key: 'categoryALV',   value: appState.categoryALV    || '' });
@@ -21025,7 +21039,7 @@ function _postImportSync() {
   var _cb = null;
 
   var PAIRING_META_KEYS = [
-    'bidPeriod','bidPeriodStart','bidPeriodEnd','bidPeriodDays',
+    'bidPeriod','bidPeriodStart','bidPeriodEnd','bidPeriodDays','bidPeriodPrinted',
     'seat','baseCity','baseCityCode','aircraftCode','bidMonth',
     'categoryALV','resGuarantee','resRule','extraXDay',
     'pdfName','monthlyTimeline','timelineOverrides','preAwards','excludedOccurrences'
@@ -21071,6 +21085,7 @@ function _postImportSync() {
           PB.pairings.state.filteredPairings = [];
           PB.pairings.state.bidMonth = null;
           PB.pairings.state.bidPeriodStart = null;
+          PB.pairings.state.bidPeriodPrinted = false;
           PB.pairings.state.bidPeriodEnd = null;
         }
       }

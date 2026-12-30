@@ -16,7 +16,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] 3 Res Coverage trade rules
 - [x] 4 RAW
 - [x] 5 CQ does not cut X-days
-- [ ] 6 Bid periods
+- [x] 6 Bid periods
 - [ ] 7 FAR 117: segments, not acclimated, LATT
 - [ ] Update test from v2.0.32, version, help, docs
 

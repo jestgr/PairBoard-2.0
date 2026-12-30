@@ -63,12 +63,16 @@ test('lines end in CRLF, none over 75 bytes; commas, semicolons, line ends and a
 const PERIODS = { JAN: ['2026-12-31', '2027-01-30'], FEB: ['2027-01-31', '2027-03-01'], MAR: ['2027-03-02', '2027-03-31'], APR: ['2027-04-01', '2027-04-30'], MAY: ['2027-05-01', '2027-05-30'],
   JUN: ['2027-05-31', '2027-06-29'], JUL: ['2027-06-30', '2027-07-30'], AUG: ['2027-07-31', '2027-08-30'], SEP: ['2027-08-31', '2027-09-30'], OCT: ['2027-10-01', '2027-10-30'],
   NOV: ['2027-10-31', '2027-11-29'], DEC: ['2027-11-30', '2027-12-30'] };
+// … and the periods of the contract's table (v2.0.33)
+const TABLE = { JAN: ['2027-01-01', '2027-01-30'], FEB: ['2027-01-31', '2027-03-01'], MAR: ['2027-03-02', '2027-03-31'], APR: ['2027-04-01', '2027-05-01'], MAY: ['2027-05-02', '2027-06-01'],
+  JUN: ['2027-06-02', '2027-07-01'], JUL: ['2027-07-02', '2027-07-31'], AUG: ['2027-08-01', '2027-08-30'], SEP: ['2027-08-31', '2027-09-30'], OCT: ['2027-10-01', '2027-10-31'],
+  NOV: ['2027-11-01', '2027-11-30'], DEC: ['2027-12-01', '2027-12-31'] };
 const ymd = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
 
 test('all twelve bid months: the 1st to the 20th are in the calendar month before; January\'s in December of the year before', () => {
   MON.forEach((m, i) => {
     const before = i ? '2027-' + i : '2026-12', whole = ['2027-' + String(i + 1).padStart(2, '0') + '-01', ymd(new Date(2027, i + 1, 0))];
-    for (const [start, end] of [PERIODS[m], whole]) {
+    for (const [start, end] of [PERIODS[m], TABLE[m], whole]) {
       const c = load('2026-06-01T09:00:00', start, end, m);
       assert.deepStrictEqual([1, 4, 11, 17, 19, 20].map((a) => ymd(c.resolveAnchorDate(a))), [1, 4, 11, 17, 19, 20].map((a) => before + '-' + a), m + ' from ' + start);
       assert.strictEqual(ymd(c.resolveAnchorDate(31)), end.replace(/-0/g, '-'), m + ': the bank deadline is the last day of the period');
