@@ -92,3 +92,4 @@
 - 2026-12-30 — DH LIMO lines are shown as ground deadheads, without block and not as a flight (task/brief-pairboard-red-eye) — roll back: git revert fe47956
 - 2026-12-30 — Reserve numbers are found with any file name; when they aren't, the Reserve screen says so (task/brief-pairboard-red-eye) — roll back: git revert 3aeefac
 - 2026-12-30 — v2.0.35: version, decisions (task/brief-pairboard-red-eye) — roll back: not on its own: it carries the version number
+- 2026-12-30 — Layover date and weekday filters count every night of the layover, from the landing to the day before the next departure (task/brief-pairboard-red-eye) — roll back: git revert 865450e
