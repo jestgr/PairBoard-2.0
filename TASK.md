@@ -6,15 +6,19 @@ Brief (Office Manager, 29 Dec 2026): BRIEF-pairboard-coverage-months.md. From `m
 Current and next month follow the bid periods and today's date; numbers never stand under a wrong month.
 
 ## Done when
-- [ ] Current / next from the app's bid period table and today (31 Dec is JAN)
-- [ ] An import goes to its month; another month or an unread one asks, nothing is overwritten silently
-- [ ] Time moves on: next becomes current with days and marks; a past month goes with a line saying so
-- [ ] Old saved `SEP` / `OCT` defaults get the right months; saved days keep their own month
-- [ ] Reset clears the month's trade marks; Manual Seed fills the right month and days
-- [ ] Trade verdict unchanged; `PBX.coverage` names and ids unchanged; TASK.md has no server names or outside paths
-- [ ] Tests, help, v2.0.31, CHANGELOG, DECISIONS
+- [x] Current / next from the app's bid period table and today (31 Dec is JAN)
+- [x] An import goes to its month; another month or an unread one asks, nothing is overwritten silently
+- [x] Time moves on: next becomes current with days and marks; a past month goes with a line saying so
+- [x] Old saved `SEP` / `OCT` defaults get the right months; saved days keep their own month
+- [x] Reset clears the month's trade marks; Manual Seed fills the right month and days
+- [x] Trade verdict unchanged; `PBX.coverage` names and ids unchanged; TASK.md has no server names or outside paths
+- [x] Tests, help, v2.0.31, CHANGELOG, DECISIONS
 
 ## Progress
+- [x] 29 Dec: reproduced on v2.0.30 (SEP / OCT when empty, JAN before DEC, marks kept by Reset)
+- [x] Fix, `tests/coverage/months.test.js`, help line, v2.0.31; 359 tests, npm run check 39
+- [x] 360 px, light and dark: empty, question window, finished-month line
+- [x] Android `contract_check.js`: coverage passes; one Rotation pattern fails, the same on `main`
 
 ## Open questions
 None.

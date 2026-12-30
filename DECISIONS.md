@@ -306,3 +306,12 @@
 - **The open card and blocks are not saved**: no new saved data; it always opens with only "Start here".
 - **`PB.menu()`** holds the menu's order, used by the menu and the help.
 - **Draft corrected:** Calendar numbers are trips *starting* that day (not touching); Install is one line without "Android / iPhone"; Start step 3 gives the real path to the copy button.
+
+## 2026-12-29 — Res Coverage months (task/brief-pairboard-coverage-months) (sonnet)
+- **A month is stored as year × 12 + month** (`idx` on each month, `period` for the screen), so a year-old JAN can't pass for this one. Data from v2.0.30 has neither: its month comes from its days, taken as the one from 6 months back to 5 ahead.
+- **A screenshot's month is the bid month most of its days fall in** (31DEC counts for JAN, 1 Mar for FEB). Alt: the calendar month on the rows — a short JAN screenshot starting at 31DEC would be called DEC.
+- **The month that was read beats the month chosen in the window.** The choice is used only when no month is read; without a choice the app asks. Today's reader takes only rows with a month, so that question can't come up yet.
+- **A month that is neither: the pilot picks the slot**, and the numbers stay under their own name there. They move or go when the bid month next changes.
+- **Manual Seed fills the bid period's days** (JAN = 31DEC–30JAN), never more than the period has. Alt: calendar days — 31DEC would be missing.
+- **Marks without a day are dropped** (after Reset, a replaced or finished month): they were invisible on the calendar but still counted in the verdict.
+- **The finished-month line stays until OK** or the next change of month. Alt: a message that vanishes — easy to miss when numbers were removed.
