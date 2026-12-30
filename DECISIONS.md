@@ -315,3 +315,11 @@
 - **Manual Seed fills the bid period's days** (JAN = 31DEC–30JAN), never more than the period has. Alt: calendar days — 31DEC would be missing.
 - **Marks without a day are dropped** (after Reset, a replaced or finished month): they were invisible on the calendar but still counted in the verdict.
 - **The finished-month line stays until OK** or the next change of month. Alt: a message that vanishes — easy to miss when numbers were removed.
+
+## 2026-12-29 — Pay labels and bid periods (task/brief-pairboard-sit-periods) (sonnet)
+- **The pay extras stay stored as printed (0.42 = 0:42)** and are turned into h:mm only in the label (`payHM`). Android and saved data read the fields.
+- **`BidPeriods` is the one place for bid periods**: printed dates of loaded and kept packages, then the table; a month starts the day after the one before. A printed start also ends the month before (so NOV 2026 ends 30 Nov). Its own copy of the table in the importer is gone.
+- **December 2026 is a one-year exception**, not a change to the table: other Decembers are not known. Official dates from Jeff go there or in the table.
+- **Saved dates 30 Nov–30 Dec 2026 and 31 Dec–30 Jan 2027 are not believed**: only v2.0.31's table could have written them, where page 1 had no dates. Not covered: a later change of the table against dates saved from it (would need a "printed" flag on each package).
+- **A finished month stays through the 3rd day after its last day**, as a third "Last Month" slot shown only while it has numbers. It can be imported, edited and reset there.
+- **Deadlines needed no change of its own**: it reads the loaded package's dates, which are corrected on loading.

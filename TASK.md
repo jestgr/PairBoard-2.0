@@ -8,13 +8,13 @@ Brief: BRIEF-pairboard-sit-periods (Office Manager, 2026-12-29). Branch `task/br
 3. Rotation: Correct an original → Clear → Read no longer crashes.
 
 ## Done when
-- [ ] The three are fixed, with tests; `npm run check && npm test` pass; help, version, CHANGELOG updated.
+- [x] The three are fixed, with tests; `npm run check && npm test` pass; help, version, CHANGELOG updated.
 
 ## Progress
-- [ ] SIT label
-- [ ] Rotation crash
-- [ ] Bid periods + Res Coverage
-- [ ] Version, help, docs
+- [x] SIT label
+- [x] Rotation crash
+- [x] Bid periods + Res Coverage
+- [x] Version, help, docs
 
 ## Open questions
 None.
