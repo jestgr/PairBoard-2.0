@@ -13,7 +13,7 @@ A red-eye is what PBS calls one; every layover, duty, airport and ground leg of 
 ## Progress
 - [x] 4 Four airports (first: section 1 needs them)
 - [x] 1 Red-eye
-- [ ] 2 Working day without a letter
+- [x] 2 Working day without a letter
 - [ ] 3 Duty past midnight
 - [ ] 5 Ground legs
 - [ ] 6 Reserve numbers with any file name

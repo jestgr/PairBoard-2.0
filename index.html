@@ -8836,16 +8836,33 @@ function settleTrip(p, range) {
   p.redeyeUnknown = 0;                             // legs
   var days = p.tripDays || [], first = days[0], base = first && first.legs[0] && first.legs[0].depCity;
   var start = dateToKey((range && (packageDate(p.effectiveStart, range) || range.start)) || new Date());
-  days.forEach(function(d) {
-    var date = dateToKey(occurrenceDate(start, d.letter.charCodeAt(0) - first.letter.charCodeAt(0)));
+  days.forEach(function(d, i) {
+    d.offset = d.letter ? d.letter.charCodeAt(0) - first.letter.charCodeAt(0) : dayAfterRest(days[i - 1], d, start);
+    d.name = d.letter || String.fromCharCode(first.letter.charCodeAt(0) + d.offset);
+    var date = dateToKey(occurrenceDate(start, d.offset));
     d.legs.forEach(function(l) {
       var r = legIsRedeye(l, base, date);
       l.isRedeye = r === true;
       if (r) p.containsRedeye = true;
       if (r === null) p.redeyeUnknown++;
     });
+    p.days = Math.max(p.days, d.offset + 1);
   });
   return p;
+}
+// The day (0 = the trip's first) of a duty printed without a letter: the duty before it, its rest, then the first departure.
+// In local times: the clock gains on every leg what the printed times say, over the date line by the zones.
+function dayAfterRest(before, d, start) {
+  var t = before.offset * 1440, date = dateToKey(occurrenceDate(start, before.offset));
+  before.legs.forEach(function(l, i) {
+    var dep = faceClock(l.depTime), arr = faceClock(l.arrTime), block = faceMins(l.block) || 0;
+    if (dep == null || arr == null) return;
+    var from = zoneOffset(l.depCity, date), to = zoneOffset(l.arrCity, date), zones = from != null && to != null ? to - from : 0;
+    t = i ? faceNextAt(t, dep) : t + dep;
+    t += block + zones + ((((arr - dep - block - zones) % 1440) + 2160) % 1440) - 720;
+  });
+  var report = t + 30 + (faceMins(before.restTime) || 0), first = d.legs[0] && faceClock(d.legs[0].depTime);
+  return Math.floor((first == null ? report : faceNextAt(report - 180, first)) / 1440);      // 3 h room, as on the card's strip
 }
 // A saved trip, read again from its own printed text (kept with it), so a correction reaches the packages imported before
 // it. Without that text, or when it doesn't give this one trip, the trip stays as it was saved.
@@ -9927,7 +9944,7 @@ function faceDuties(p) {
     }
     end += 30;
     var w = faceWarn(d);
-    out.push({ letter: d.letter, redeye: d.legs.some(function(l) { return l.isRedeye; }), start: report / 60, end: end / 60, startText: faceTime(i ? dep0 - 60 : report), legs: legs,
+    out.push({ letter: d.name || d.letter, redeye: d.legs.some(function(l) { return l.isRedeye; }), start: report / 60, end: end / 60, startText: faceTime(i ? dep0 - 60 : report), legs: legs,
       warn: w.warn, warnText: w.text, block: d.dayBlock ? String(d.dayBlock).replace('.', ':') : '', alert: dayAlertTip(d) });
     prevEnd = end;
   }
@@ -10738,7 +10755,7 @@ function formatPairingDisplay(p) {
     var lastLegIdx = day.legs.length - 1;
     day.legs.forEach(function(leg, legIdx) {
       var dayCol = firstLeg
-        ? (leg.isDH ? day.letter + ' DH' : day.letter + '   ')
+        ? (day.letter || ' ') + (leg.isDH ? ' DH' : '   ')
         : (leg.isDH ? '  DH' : '    ');
       firstLeg = false;
       var flt  = c(leg.flightNum || '', 5);
@@ -13867,7 +13884,7 @@ PB.rotationCheck = (function() {
     var first = p.tripDays && p.tripDays[0] ? p.tripDays[0].letter.charCodeAt(0) : 0;
     var days = (p.tripDays || []).map(function(d) {
       return {
-        date: plusDays(start, d.letter.charCodeAt(0) - first), report: null,
+        date: plusDays(start, d.offset != null ? d.offset : d.letter.charCodeAt(0) - first), report: null,
         layover: d.layoverCity ? { city: d.layoverCity, rest: mins(d.restTime), hotel: d.hotel || '' } : null,
         legs: d.legs.map(function(l) {
           var b = mins(l.block);
@@ -21877,6 +21894,7 @@ function parsePairings(fullText, seat) {
 
     // --- State machine ---
     let curDay   = null;
+    let lastLetter = null;   // the last day letter printed; a day can be printed without one
     let carryFlt = null;
     let carryAcft = null;
 
@@ -21975,7 +21993,20 @@ function parsePairings(fullText, seat) {
       if (dhdM) { if (curDay) curDay.dhd = dhdM[1]; p.containsDH = true; continue; }
 
       // Tokenize by 2+ spaces for structured line parsing
-      const tokens = raw.split(/\s{2,}/).map(t => t.trim()).filter(Boolean);
+      const cells = (line) => line.split(/\s{2,}/).map(t => t.trim()).filter(Boolean);
+      let tokens = cells(raw);
+
+      // "AT PILOT REQUEST" after a time is a long sit inside the duty: no hotel, the duty goes on. On a line of its own it
+      // is the turn of the leg before it; on a leg's line the leg is read as usual.
+      const asked = norm.match(/(?:(\d*\.\d{2})\s*\/?\s*)?AT PILOT REQUEST/);
+      if (asked) {
+        tokens = cells(raw.replace(/\/?\s*AT\s+PILOT\s+REQUEST/, '  '));
+        if (!tryParseLeg(tokens)) {
+          const before = curDay && curDay.legs[curDay.legs.length - 1];
+          if (before && !before.turn && asked[1]) before.turn = asked[1];
+          continue;
+        }
+      }
 
       // Hotel line: 3-letter city + token containing '/'
       if (tokens.length >= 4 && /^[A-Z]{3}$/.test(tokens[0]) && tokens[1] && tokens[1].includes('/')) {
@@ -22018,11 +22049,12 @@ function parsePairings(fullText, seat) {
       if (legData && legData.depCity && legData.arrCity) {
         // Safety net: if we see a day letter <= the current day letter, it's
         // leaked data from another pairing — stop. Must check BEFORE updating curDay.
-        if (legData.dayLetter && curDay && legData.dayLetter !== curDay.letter) {
-          if (legData.dayLetter.charCodeAt(0) <= curDay.letter.charCodeAt(0)) break;
-        }
-        if (legData.dayLetter && (!curDay || legData.dayLetter !== curDay.letter)) {
-          curDay = { letter: legData.dayLetter, legs: [], layoverCity: null,
+        const newLetter = legData.dayLetter && legData.dayLetter !== lastLetter;
+        if (newLetter && lastLetter && legData.dayLetter < lastLetter) break;
+        // A hotel ends the duty: the next leg starts a new day, also when no letter is printed (letter: null)
+        if (newLetter || (curDay && curDay.layoverCity)) {
+          if (newLetter) lastLetter = legData.dayLetter;
+          curDay = { letter: newLetter ? legData.dayLetter : null, legs: [], layoverCity: null,
             hotel: null, restTime: null, dayBlock: null, minRest: null,
             creditTag: null, tl: null, dhd: null };
           p.tripDays.push(curDay);
@@ -22045,7 +22077,7 @@ function parsePairings(fullText, seat) {
     // (e.g. a long layover day with no flights) are still counted correctly.
     if (p.tripDays.length > 0) {
       const firstCode = p.tripDays[0].letter.charCodeAt(0);
-      const lastCode  = p.tripDays[p.tripDays.length - 1].letter.charCodeAt(0);
+      const lastCode  = lastLetter.charCodeAt(0);
       p.days = lastCode - firstCode + 1;
       // The last leg lands on the next calendar day, which has no letter: one day more than the letters say.
       // Only a first guess: tripLength() counts by check-in and TAFB.
@@ -22061,7 +22093,7 @@ function parsePairings(fullText, seat) {
         const lastArr = day.legs[day.legs.length - 1].arrCity;
         if (lastArr && lastArr !== day.layoverCity) {
           day.arrLayoverMismatch = true;
-          p.flags.push(`Day ${day.letter}: arrives ${lastArr}, layover at ${day.layoverCity}`);
+          p.flags.push(`${day.letter ? 'Day ' + day.letter : 'Day without a letter'}: arrives ${lastArr}, layover at ${day.layoverCity}`);
         }
       }
     }
@@ -22095,7 +22127,6 @@ function parsePairings(fullText, seat) {
     let currentLines = [];
     function flush() {
       if (currentNum && currentLines.length > 1) {
-        if (currentNum === '3360') console.log('[PairBoard] #3360 lines going to parser:', JSON.stringify(currentLines));
         result.pairings.push(parsePairingBlock([...currentLines], currentNum));
       }
       currentNum = null; currentLines = [];
