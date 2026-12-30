@@ -15249,6 +15249,8 @@ PB.rotationView = (function() {
           '<input type="checkbox" id="rc-extra" ' + (s.extraXDay ? 'checked' : '') + '>' +
           '<span>Extra X-Day (category is ≥20% reserve)</span>' +
         '</label></div>' +
+        (fromPdf && !s.categoryALV && !s.resGuarantee && !s.resRule
+          ? '<p class="u-muted" id="rc-not-found" style="margin:12px 0 0;">Your category wasn\'t found in this bid package. Type the numbers in.</p>' : '') +
       '</div>';
 
     // Wire all inputs to write back to _appStateRef + save manual overrides
@@ -21364,8 +21366,38 @@ async function processPDF(file) {
 
     setProgress(82, 'Parsing category chart…');
 
+    // Base and aircraft not in the file name: from the PDF's first page. Before the category chart, which is looked up by them.
+    if (!appState.baseCityCode && !appState.baseCity || !appState.aircraftCode) {
+      if (headerMeta.source) {
+        log(`PDF header metadata: ${headerMeta.cityCode || '—'} / ${headerMeta.aircraftCode || '—'} / ${headerMeta.bidMonth || '—'}`, 'var(--text-secondary)');
+        if (!appState.baseCityCode && headerMeta.cityCode) {
+          appState.baseCityCode = headerMeta.cityCode;
+          appState.baseCity     = headerMeta.cityName || headerMeta.cityCode;
+        }
+        if (!appState.aircraftCode && headerMeta.aircraftCode) {
+          appState.aircraftCode = headerMeta.aircraftCode;
+        }
+        if (!appState.bidMonth && headerMeta.bidMonth) {
+          appState.bidMonth = headerMeta.bidMonth;
+        }
+      } else {
+        log('PDF header metadata not detected — manual values will be used', 'var(--amber)');
+      }
+    }
+
     // ── Parse category chart (pages 4–6 approx, found by "Parameters for" anchor) ──
-    const catMatch = parseCategoryChart(appState.pdfPages, appState.seat, appState.baseCityCode, appState.aircraftCode);
+    appState.categoryALV = appState.resGuarantee = appState.resRule = appState.categoryMatchError = null;      // never the package before this one
+    appState.extraXDay = false;
+    let catMatch = parseCategoryChart(appState.pdfPages, appState.seat, appState.baseCityCode, appState.aircraftCode);
+    if (!catMatch || catMatch.noMatch) {             // a word of the file name taken for the aircraft: as the PDF says
+      const base = headerMeta.cityCode || appState.baseCityCode, ac = headerMeta.aircraftCode || appState.aircraftCode;
+      const again = parseCategoryChart(appState.pdfPages, appState.seat, base, ac);
+      if (again && !again.noMatch) {
+        catMatch = again;
+        if (base !== appState.baseCityCode) appState.baseCity = headerMeta.cityName || base;
+        appState.baseCityCode = base; appState.aircraftCode = ac;
+      }
+    }
     if (catMatch && !catMatch.noMatch) {
       appState.categoryALV  = catMatch.alv;
       appState.resGuarantee = catMatch.resGuar;
@@ -21400,26 +21432,6 @@ async function processPDF(file) {
     }
 
     setProgress(86, 'Attempting initial pairing parse…');
-
-    // If base/aircraft weren't detected from filename, try the PDF header
-    if (!appState.baseCityCode && !appState.baseCity || !appState.aircraftCode) {
-      const headerMeta = parsePDFHeaderMeta(appState.pdfPages[0] || '');
-      if (headerMeta.source) {
-        log(`PDF header metadata: ${headerMeta.cityCode || '—'} / ${headerMeta.aircraftCode || '—'} / ${headerMeta.bidMonth || '—'}`, 'var(--text-secondary)');
-        if (!appState.baseCityCode && headerMeta.cityCode) {
-          appState.baseCityCode = headerMeta.cityCode;
-          appState.baseCity     = headerMeta.cityName || headerMeta.cityCode;
-        }
-        if (!appState.aircraftCode && headerMeta.aircraftCode) {
-          appState.aircraftCode = headerMeta.aircraftCode;
-        }
-        if (!appState.bidMonth && headerMeta.bidMonth) {
-          appState.bidMonth = headerMeta.bidMonth;
-        }
-      } else {
-        log('PDF header metadata not detected — manual values will be used', 'var(--amber)');
-      }
-    }
 
     // Run the parser
     const parsed = parsePairings(appState.pdfPages.join('\n\n--- PAGE BREAK ---\n\n'), appState.seat);
