@@ -96,3 +96,5 @@
 - 2026-12-30 — PBS text: a layover's city, length and night on one line; a layover date range is a line now; lines the handbook doesn't show are marked (task/brief-pairboard-layover-on) — roll back: git revert 5672fbd
 - 2026-12-30 — "Layover On" in + Add Filter: night, city and length of the same layover; older layover filters can be edited; Award marks the departures that fit, also by date alone (task/brief-pairboard-layover-on) — roll back: git revert 81bec83, before the PBS text
 - 2026-12-30 — v2.0.36: filter lines are readable on a phone, version, decisions (task/brief-pairboard-layover-on) — roll back: not on its own: it carries the version number
+- 2026-12-30 — PBS text in PBS's own words (red-eye, landings, legs, deadheads, total credit, carry-out in days); older PairBoard words still read in (task/brief-pairboard-layover-on) — roll back: git revert 2970b35
+- 2026-12-30 — A trip released at exactly 00:00 is one day longer, in filters, calendars, clashes and carry-out (task/brief-pairboard-layover-on) — roll back: git revert "$(git log -1 --format=%h --grep='^A release at 00:00')"

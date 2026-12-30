@@ -394,7 +394,14 @@
 - **Only layover filters have ✎.** The other filters can still only be removed and added again.
 - **Award with a date marks trips, by departure**: `p._awardDays`, a green "✓ Dec 5" on the card and a box in the trip's window. This also holds for the other filters by date in older bids (departure weekday, carry-out), which marked nothing either. Awards without a date still only move the trip to the top.
 - **Longer and shorter don't include the length itself**, Between does: as PBS writes it (`> 030:00`) and as the Layover Duration filter works.
-- **PBS text: `details` on a condition**, printed with "And" in the order length, night. Dates keep the app's style with the year. "and" between two dates is small, as in the brief; between two lengths it is "And", as in the other lines.
+- **PBS text: `details` on a condition**, printed with "And" in the order length, night. Dates keep the app's style with the year; a range is `On Date Between … And …`, with a city too.
 - **A range of one night is written as that date.**
-- **`cautions`**, next to `differs`: a layover night without a city, weekdays for a layover (no example in the handbook), and two layover Ifs on one line. Not said when the city If is "Every". It never says that PBS lacks a line.
+- **`cautions`**: said of two layover Ifs on one line, unless the city If is "Every".
 - **The date picker goes on after the period's end** by the longest trip in the package: a trip can still be away then.
+- **The words of the bid text are the ones PBS writes in real bids** (Office Manager, 30 Dec); those properties are `seen: 'bid'`. Not in that list, so unchanged: Departing On, Average Daily Credit / Block, Total Block Time, Work Start / End Station, Check-Out Station and Time.
+- **Older PairBoard words are replaced before a line is read** (`OLD_WORDING`), so there is one grammar. Red-eye and legs in those lines counted deadheads without saying so: they get "(Counting Deadhead Legs)".
+- **Lines and brackets PairBoard has no condition for stay word for word** (`raw`): Starting At, Duty On Time, (Ordered), Pairing Number … Departing On, Deadhead Day, Weekends, days for Time Off Before.
+- **Carry-out is written as `Carry Out > 0 days`**, not as credit: the filter goes by dates. Its warning that PBS goes by credit is gone, and so is `differs`, which only it used.
+- **Deadhead as first / last flight is a line now**: `(PairingStage Beginning)` / `(PairingStage End)`. "First or last" takes two lines; with another If on the line it can't be written.
+- **`deadheads: false` on a red-eye filter** = PBS's line without the bracket: only the ones flown. No screen sets it: the app has no place yet to paste a typed bid.
+- **A release at 00:00 sharp is one more day**: PBS counts it so in real data. Replaces "00:00 exactly is not a new day" of v2.0.34. The trip's small calendar gives that day a sliver, so it can be seen.

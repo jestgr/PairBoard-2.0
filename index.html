@@ -8779,12 +8779,12 @@ function lateNightMins(mins, earlyFrom) {
 // ============================================================
 
 // The calendar days a trip touches, as PBS counts them: from check-in to release (check-in + TAFB, base time). A release
-// after midnight is one more day; at 00:00 exactly it isn't. The one place for a trip's length: it is written to p.days on
+// at 00:00 or later is one more day (seen in real PBS data). The one place for a trip's length: it is written to p.days on
 // import and on loading, so the filters, calendars, clashes and carry-out all have it, saved packages too. Without a
 // check-in or TAFB: what the package's day letters say.
 function tripLength(p) {
   var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
-  return from == null || !(away > 0) ? p.days : Math.ceil((from + away) / 1440);
+  return from == null || !(away > 0) ? p.days : Math.floor((from + away) / 1440) + 1;
 }
 
 // ============================================================
@@ -11015,9 +11015,9 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
     var isAlive    = survivingSet.has(startKey) && !isExcluded;
     for (var offset = 0; offset < tripDays + 1; offset++) {
       var dayStartMins = offset * 1440;
-      if (dayStartMins >= totalMins) break;
+      if (dayStartMins > totalMins || (dayStartMins === totalMins && offset >= tripDays)) break;
       var barStart = Math.max(0, offset === 0 ? ciMins / 1440 : 0);
-      var barEnd   = Math.min(1, (totalMins - dayStartMins) / 1440);
+      var barEnd   = Math.max(0.06, Math.min(1, (totalMins - dayStartMins) / 1440));      // a release at 00:00 shows too
       if (barEnd <= barStart) continue;
       var key = dateToKey(occurrenceDate(startKey, offset));
       if (!dayBars[key]) dayBars[key] = [];
