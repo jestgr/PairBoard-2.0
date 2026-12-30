@@ -5142,8 +5142,8 @@ PB.help = {
     pairings: [
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
-      { b: 'Strip', t: 'the trip over time; dark is duty, dots legs.', at: [['Trip strip', "row('Trip strip'"]] },
-      { b: 'Ranking dots', t: 'green best, red worst, among same-length trips.', at: [['Ranking dots', "row('Ranking dots'"]] },
+      { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
+      { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two pilots or deadhead.' },
       { b: 'Filters', t: 'build your PBS bid line by line.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">']] }
     ],
     calendar: [
@@ -8785,6 +8785,77 @@ function tripLength(p) {
   return from == null || !(away > 0) ? p.days : Math.ceil((from + away) / 1440);
 }
 
+// ============================================================
+// RED-EYE — as PBS means it (PBS handbook; "redeye flight segment" in the contract). A leg is one when all are true:
+//   east      it goes east, the short way round the globe
+//   crew      a deadhead, or two pilots (more is augmented)
+//   night     in the air at any moment 02:00–03:59 local time of where it is then (from the local departure to the local
+//             arrival time, the zones changing evenly on the way), or it leaves before 02:00 and lands at 02:00 or later
+//             in base time (the pilot's acclimated time isn't printed in a package)
+// The one place that decides. It is written to leg.isRedeye and p.containsRedeye by settleTrip().
+// ============================================================
+// true, false, or null: not known, because an airport or the crew figure is missing and the rest doesn't rule it out.
+// base: the airport the trip starts at. date: the leg's own, 'YYYY-MM-DD', for the clocks.
+function legIsRedeye(leg, base, date) {
+  if (!leg.isDH && leg.crew > 2) return false;
+  var at = PB.airportsAt(), a = at[leg.depCity], b = at[leg.arrCity];
+  var east = a && b ? ((b[0] - a[0] + 540) % 360) - 180 > 0 : null;
+  if (east === false) return false;
+  var dep = faceClock(leg.depTime), arr = faceClock(leg.arrTime), block = faceMins(leg.block), night = null;
+  if (dep != null && arr != null && block != null) {
+    // the clock gains this much on the way: the printed times say it. East it is a gain, also over the date line.
+    var gain = (((arr - dep - block) % 1440) + 1440) % 1440, land;
+    if (gain > 1080) gain -= 1440;
+    land = dep + block + gain;
+    night = [0, 1440, 2880].some(function(d) { return dep < d + 240 && land >= d + 120; });
+    if (!night) {
+      var here = zoneOffset(leg.depCity, date), home = zoneOffset(base, date);
+      if (here == null || home == null) night = null;
+      else {
+        var out = (((dep - here + home) % 1440) + 1440) % 1440;
+        night = [120, 1560].some(function(two) { return out < two && out + block >= two; });
+      }
+    }
+  }
+  if (night === false) return false;
+  return east && night && (leg.isDH || leg.crew != null) ? true : null;
+}
+// Minutes from UTC at noon of that day; kept, a package asks the same few hundred again and again
+var _zoneOffsets = {};
+function zoneOffset(code, date) {
+  var k = code + date;
+  if (!(k in _zoneOffsets)) _zoneOffsets[k] = window.APTTZ.get(code, date);
+  return _zoneOffsets[k];
+}
+
+// What the app works out about a trip from what the package prints. On import and on every loading.
+// range: the package's bid period { start, end }, for the year of its dates; null when unknown.
+function settleTrip(p, range) {
+  p.days = tripLength(p);
+  p.containsRedeye = false;
+  p.redeyeUnknown = 0;                             // legs
+  var days = p.tripDays || [], first = days[0], base = first && first.legs[0] && first.legs[0].depCity;
+  var start = dateToKey((range && (packageDate(p.effectiveStart, range) || range.start)) || new Date());
+  days.forEach(function(d) {
+    var date = dateToKey(occurrenceDate(start, d.letter.charCodeAt(0) - first.letter.charCodeAt(0)));
+    d.legs.forEach(function(l) {
+      var r = legIsRedeye(l, base, date);
+      l.isRedeye = r === true;
+      if (r) p.containsRedeye = true;
+      if (r === null) p.redeyeUnknown++;
+    });
+  });
+  return p;
+}
+// A saved trip, read again from its own printed text (kept with it), so a correction reaches the packages imported before
+// it. Without that text, or when it doesn't give this one trip, the trip stays as it was saved.
+function rereadTrip(p, range) {
+  var text = (p.rawBlock || []).join('\n').replace(/^#\s+/, '#'), got = [];
+  if (text) try { got = parsePairings(text, p.seat).pairings; } catch (e) { PB.log.warn('Trip not read again', { number: p.number, error: String(e) }); }
+  var ok = got.length === 1 && got[0].number === p.number && got[0].tripDays.length;
+  return settleTrip(ok ? Object.assign({}, p, got[0], { rawBlock: p.rawBlock }) : p, range);
+}
+
 // The bid period's first and last day (local midnight), from the package or the bid month; null when unknown.
 function bidPeriodRange() {
   var start = parseBPDate(appState.bidPeriodStart), end = parseBPDate(appState.bidPeriodEnd);
@@ -9856,7 +9927,7 @@ function faceDuties(p) {
     }
     end += 30;
     var w = faceWarn(d);
-    out.push({ letter: d.letter, start: report / 60, end: end / 60, startText: faceTime(i ? dep0 - 60 : report), legs: legs,
+    out.push({ letter: d.letter, redeye: d.legs.some(function(l) { return l.isRedeye; }), start: report / 60, end: end / 60, startText: faceTime(i ? dep0 - 60 : report), legs: legs,
       warn: w.warn, warnText: w.text, block: d.dayBlock ? String(d.dayBlock).replace('.', ':') : '', alert: dayAlertTip(d) });
     prevEnd = end;
   }
@@ -9912,7 +9983,7 @@ function faceDate(key) { return faceMonth(key) + ' ' + +key.slice(8); }
 function faceDutyTip(f, i) {
   var d = f.duties[i], dh = d.legs.filter(function(l) { return l === 'dh'; }).length;
   return 'Day ' + d.letter + ' · report ' + d.startText + ' · ' + d.legs.length + ' leg' + (d.legs.length === 1 ? '' : 's') +
-    (dh ? ' (' + dh + ' deadhead)' : '') + (d.legs.indexOf('redeye') >= 0 ? ' · red-eye' : '') + (d.block ? ' · block ' + d.block : '') +
+    (dh ? ' (' + dh + ' deadhead)' : '') + (d.redeye ? ' · red-eye' : '') + (d.block ? ' · block ' + d.block : '') +
     [d.warnText, d.alert].filter(Boolean).map(function(t) { return '\n⚠ ' + t.replace(/\n/g, '\n⚠ '); }).join('');
 }
 function faceLayoverTip(f, i) {
@@ -10014,7 +10085,7 @@ function faceHtml(f, width, cw) {
     var mark = d.warn === 'over' ? '!!' : d.warn === 'near' ? '!' : '', legs = d.legs.length, w = Math.max(px(d.end) - px(d.start), FACE_BAR);
     var dots = legs * FACE_DOT + (legs - 1) * FACE_DOT_GAP + text(mark, 9) + (mark ? 2 : 0) <= w - 4;
     if (!dots) w = Math.max(w, text(legs + mark, 9) + 2);
-    return '<i class="tf-bar' + (d.warn ? ' tf-' + d.warn : d.legs.indexOf('redeye') >= 0 ? ' tf-red' : '') + (d.alert ? ' tf-alert' : '') +
+    return '<i class="tf-bar' + (d.warn ? ' tf-' + d.warn : d.redeye ? ' tf-red' : '') + (d.alert ? ' tf-alert' : '') +
       '" style="left:' + n(Math.min(px(d.start), width - w)) + 'px;width:' + n(w) + 'px">' +
       (dots ? d.legs.map(function(l) { return l === 'dh' ? '<u class="tf-dh"></u>' : '<u></u>'; }).join('') : legs) + mark + '</i>';
   }).join('');
@@ -11808,8 +11879,6 @@ function loadAllData() {
           if (Array.isArray(avArr)) appState.avoided = new Set(avArr);
         } catch (e) { PB.log.warn('Failed to parse avoided', { error: String(e) }); }
       }
-      appState.pairings = results[7] || [];
-      appState.pairings.forEach(function(p) { p.days = tripLength(p); });      // saved before v2.0.34: by the day letters
       if (results[8])  appState.categoryALV  = results[8].value;
       if (results[9])  appState.resGuarantee = results[9].value;
       if (results[10]) appState.resRule      = results[10].value;
@@ -11817,11 +11886,13 @@ function loadAllData() {
       if (results[12]) appState.pdfName      = results[12].value;
       if (results[13] && window.pbLoadPreAwards) window.pbLoadPreAwards(results[13].value);
       if (results[14] && window.pbLoadExcludedOccurrences) window.pbLoadExcludedOccurrences(results[14].value);
-      appState.filteredPairings = appState.pairings.slice();
-
       _loadedDates = { start: results[1] && results[1].value, end: results[2] && results[2].value, printed: appState.bidPeriodPrinted };
       learnPeriods([]);
+      appState.pairings = results[7] || [];
       ensureBidPeriod();
+      var range = bidPeriodRange();
+      appState.pairings = appState.pairings.map(function(p) { return rereadTrip(p, range); });
+      appState.filteredPairings = appState.pairings.slice();
 
       // Initialize calendar to primary bid period month if available
       setCalMonthToBidPeriod();
@@ -11895,6 +11966,10 @@ function allPackages() {
       var p = BidPeriods.run(+k.month.slice(0, 4) * 12 + +k.month.slice(5) - 1), iso = function(d) { return localDKey(d.getFullYear(), d.getMonth(), d.getDate()); };
       return Object.assign({}, k, { start: iso(p.start), end: iso(p.end) });
     });
+    kept = kept.map(function(k) {                    // kept as read by an earlier version: today's reading
+      var range = { start: parseBPDate(k.start), end: parseBPDate(k.end) };
+      return Object.assign({}, k, { trips: k.trips.map(function(t) { return rereadTrip(t, range.start && range.end ? range : null); }) });
+    });
     if (loaded && !kept.some(function(k) { return k.print === loaded.head.print && k.base === loaded.head.base && k.aircraft === loaded.head.aircraft && k.seat === loaded.head.seat; })) {
       kept = [Object.assign({}, loaded.head, { trips: loaded.trips })].concat(kept.filter(function(k) { return k.key !== loaded.head.key; }));
     }
@@ -11921,6 +11996,7 @@ PB.pairings.renderTripList     = renderTripList;
 PB.pairings.computeOccurrences = computeOccurrences;
 PB.pairings.tripDayRule        = tripDayRule;
 PB.pairings.tripLength         = tripLength;
+PB.pairings.settleTrip         = settleTrip;
 PB.pairings.pairingLayovers    = pairingLayovers;
 PB.pairings.fbParseTimeInput   = fbParseTimeInput;
 PB.pairings.fmtFilterMins      = fmtFilterMins;
@@ -21304,7 +21380,10 @@ async function processPDF(file) {
     // Run the parser
     const parsed = parsePairings(appState.pdfPages.join('\n\n--- PAGE BREAK ---\n\n'), appState.seat);
     log(`Parser found ${parsed.pairings.length} pairings`, parsed.pairings.length > 0 ? 'var(--green)' : 'var(--amber)');
-    parsed.pairings.forEach(p => { p.days = PB.pairings.tripLength(p); });
+    const from = PB.pairings.parseBPDate(appState.bidPeriodStart), to = PB.pairings.parseBPDate(appState.bidPeriodEnd);
+    parsed.pairings.forEach(p => PB.pairings.settleTrip(p, from && to ? { start: from, end: to } : null));
+    const unsure = parsed.pairings.filter(p => p.redeyeUnknown);
+    if (unsure.length) log(`Red-eye not known for ${unsure.length} trip${unsure.length > 1 ? 's' : ''} (airport or crew figure missing), not marked: ${unsure.slice(0, 20).map(p => '#' + p.number).join(' ')}`, 'var(--amber)');
     if (parsed.bidPeriod) log('Bid period: ' + parsed.bidPeriod, 'var(--text-secondary)');
     log(parsed.pairings.length === 0 ? 'Parser needs calibration — view Raw Data tab to inspect the PDF' : 'Pairings stored to database');
 
@@ -21697,7 +21776,8 @@ function parsePairings(fullText, seat) {
       depCity: null, depTime: null, arrCity: null, arrTime: null,
       block: null, turn: null, aircraft: null,
       blkMax: null, fdpMax: null,
-      isMeal: false, isRedeye: false, hasContinuation: false,
+      crew: null,          // pilots on this leg: the figure at the end of the line ("2", "4*"); a deadhead has none
+      isMeal: false, isRedeye: false, hasContinuation: false,       // isRedeye: settleTrip()
       anomalyFlags: [],
     };
 
@@ -21741,13 +21821,6 @@ function parsePairings(fullText, seat) {
     // Block time
     if (i < tokens.length && isBlock(tokens[i])) r.block = tokens[i++]; else return null;
 
-    // Redeye: crosses midnight AND arrives at or after 01:30 (original logic),
-    // but only if block time >= 2.00 hours — short legs that arrive earlier than
-    // they depart are timezone gains, not overnights.
-    const dep = parseInt(r.depTime), arr = parseInt(r.arrTime);
-    const blkHours = r.block ? parseFloat(r.block) : 0;
-    if (arr < dep) r.isRedeye = arr >= 130 && blkHours >= 2.0;
-
     // Remaining optional fields (any order): turn, aircraft, M, BLK/MAX ratios. A ratio printed with a space
     // ("6.56/  9.30") is joined first, so its second half is not read as a turn.
     const rest = tokens.slice(i).join('\x01')
@@ -21756,7 +21829,7 @@ function parsePairings(fullText, seat) {
       .flatMap(t => t.includes('/') ? t.split(/\s+/) : [t]);
     for (const tok of rest) {
       if (tok === 'M') r.isMeal = true;
-      else if (tok === '2') { /* EOL marker */ }
+      else if (/^[1-9]\*?$/.test(tok)) r.crew = parseInt(tok, 10);
       else if (isBLKMX(tok)) { if (!r.blkMax) r.blkMax = tok; else r.fdpMax = tok; }
       else if (isBlock(tok)  && !r.turn)    r.turn    = tok;
       else if (isAircft(tok) && !r.aircraft) r.aircraft = tok;
@@ -21959,7 +22032,6 @@ function parsePairings(fullText, seat) {
         if (legData.aircraft)  carryAcft = legData.aircraft;
         else                   legData.aircraft  = carryAcft;
         if (legData.isDH)     p.containsDH     = true;
-        if (legData.isRedeye) p.containsRedeye = true;
         if (curDay) curDay.legs.push(legData);
       }
     }
@@ -21975,12 +22047,10 @@ function parsePairings(fullText, seat) {
       const firstCode = p.tripDays[0].letter.charCodeAt(0);
       const lastCode  = p.tripDays[p.tripDays.length - 1].letter.charCodeAt(0);
       p.days = lastCode - firstCode + 1;
-      // Trip ends in a redeye: final leg lands on an unlettered next calendar
-      // day, so it impacts one more day than the letter span shows.
+      // The last leg lands on the next calendar day, which has no letter: one day more than the letters say.
       // Only a first guess: tripLength() counts by check-in and TAFB.
-      var _lastDay = p.tripDays[p.tripDays.length - 1];
-      var _lastLeg = _lastDay.legs.length ? _lastDay.legs[_lastDay.legs.length - 1] : null;
-      if (_lastLeg && _lastLeg.isRedeye) p.days += 1;
+      const lastLeg = p.tripDays[p.tripDays.length - 1].legs.slice(-1)[0];
+      if (lastLeg && +lastLeg.arrTime < +lastLeg.depTime && +lastLeg.arrTime >= 130 && parseFloat(lastLeg.block) >= 2) p.days += 1;
     } else {
       p.days = 0;
     }

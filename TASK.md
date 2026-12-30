@@ -11,8 +11,8 @@ A red-eye is what PBS calls one; every layover, duty, airport and ground leg of 
 - [ ] Report: final numbers, open questions, what Android must take over.
 
 ## Progress
-- [ ] 4 Four airports (first: section 1 needs them)
-- [ ] 1 Red-eye
+- [x] 4 Four airports (first: section 1 needs them)
+- [x] 1 Red-eye
 - [ ] 2 Working day without a letter
 - [ ] 3 Duty past midnight
 - [ ] 5 Ground legs
