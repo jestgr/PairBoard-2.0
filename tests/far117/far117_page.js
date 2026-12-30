@@ -16,7 +16,8 @@ function block(startText) {
   if (a < 0) throw new Error(startText + ' not found in index.html');
   return html.slice(a, html.indexOf('\n})();', a) + 6);
 }
-const engineSource = block('PB.legacy.far117 = (function');
+const readTime = html.slice(html.indexOf('/* PB.readTime: start */'), html.indexOf('/* PB.readTime: end */'));
+const engineSource = readTime + block('PB.legacy.far117 = (function');
 const zonesSource = block(html.slice(html.lastIndexOf('\n(function', html.indexOf('window.APTTZ={')) + 1, html.indexOf('window.APTTZ={')));
 const pageSource = block('(function registerFar117() {');
 const restSource = block('(function register168() {');

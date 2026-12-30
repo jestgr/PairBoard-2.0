@@ -1437,6 +1437,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 
 .input:hover, .select:hover, .textarea:hover { border-color: var(--border-strong); }
 
+.input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-subtle);
@@ -3329,6 +3330,25 @@ PB.version = {
   }
 };
 
+/* PB.readTime: start */
+// The one reader for times a pilot types → minutes, or null when it can't be read (the caller then gives no result).
+// A dot or colon separates hours and minutes, always two digits of minutes: ".45" = 0:45, "5.30" = 5:30; "5.75" and "5.5" are refused.
+//   'clock'    a time of day: 0300, 3:00
+//   'hours'    hours, also over 24: 76:30, 7630, 530; one or two digits alone are whole hours
+//   'minutes'  a short time: up to three digits alone are minutes, 0:20 and 0020 too
+// (Printed texts have their own strict readers: Rotation's and PB.bid's.)
+PB.readTime = function(text, kind) {
+  var s = String(text == null ? '' : text).trim(), h, m;
+  var parts = s.match(/^(\d{0,3})[.:](\d\d)$/);
+  if (parts) { h = +(parts[1] || 0); m = +parts[2]; }
+  else if (/^\d{1,3}$/.test(s) && kind === 'minutes') return +s;
+  else if (/^\d{1,2}$/.test(s) && kind === 'hours') return s * 60;
+  else if (/^\d{3,5}$/.test(s)) { h = +s.slice(0, -2); m = +s.slice(-2); }
+  else return null;
+  return m > 59 || (kind === 'clock' && h > 23) ? null : h * 60 + m;
+};
+/* PB.readTime: end */
+
 PB.forceUpdate = function() {
   if (typeof toast === 'function') toast('Force pulling update v' + PB.version.toString() + '…', 'info');
   
@@ -4745,49 +4765,9 @@ PB.legacy.far117 = (function() {
   };
 
   // ── Time parsing ────────────────────────────────────────────────
-  // Accepts: "HHMM", "HH:MM", "HH.MM", "H:MM", decimal hours like "1.5"
-  // Returns minutes, or null if unparseable. Set durationMode=true for
-  // durations (allows values >= 24:00). Returns null for negatives.
+  // Minutes, or null: PB.readTime. durationMode: a short time (taxi), digits alone are minutes.
   function parseFlexMins(str, durationMode) {
-    if (str == null) return null;
-    var s = String(str).trim();
-    if (!s) return null;
-
-    // HH:MM or H:MM
-    var mColon = s.match(/^(\d{1,2}):(\d{1,2})$/);
-    if (mColon) {
-      var hC = parseInt(mColon[1], 10), mC = parseInt(mColon[2], 10);
-      if (mC > 59) return null;
-      if (!durationMode && hC > 23) return null;
-      return hC * 60 + mC;
-    }
-    // HH.MM (where MM is literal minutes, NOT decimal fraction — matches pilot convention)
-    var mDot = s.match(/^(\d{1,2})\.(\d{1,2})$/);
-    if (mDot) {
-      var hD = parseInt(mDot[1], 10), mD = parseInt(mDot[2], 10);
-      if (mD > 59) return null;
-      if (!durationMode && hD > 23) return null;
-      return hD * 60 + mD;
-    }
-    // HHMM (3 or 4 digit, no separator)
-    var mRaw = s.match(/^(\d{3,4})$/);
-    if (mRaw) {
-      var raw = mRaw[1].padStart(4, '0');
-      var hR = parseInt(raw.slice(0, 2), 10), mR = parseInt(raw.slice(2), 10);
-      if (mR > 59) return null;
-      if (!durationMode && hR > 23) return null;
-      return hR * 60 + mR;
-    }
-    // MM only (durations — taxi times usually)
-    if (durationMode) {
-      var mMin = s.match(/^(\d{1,3})$/);
-      if (mMin) {
-        var n = parseInt(mMin[1], 10);
-        if (n > 999) return null;
-        return n;
-      }
-    }
-    return null;
+    return PB.readTime(str, durationMode ? 'minutes' : 'clock');
   }
 
   // ── Timezone offset helpers ─────────────────────────────────────
@@ -5154,7 +5134,7 @@ PB.help = {
     reserve: [
       { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
       { b: 'Structure', t: 'X-days, on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
-      { b: 'Pay', t: 'reserve pay for your category.', at: [['Pay', 'data-v="pay"']] },
+      { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
       { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
       { b: 'RAW', t: 'your RAW score and group.', at: [['RAW', 'data-v="raw"']] }
     ],
@@ -5493,13 +5473,13 @@ PB.helpCard = (function() {
         var el = root.querySelector('#' + pair[0]);
         if (!el) return;
         el.addEventListener('change', function() {
-          var raw = el.value.trim().replace(/[^\d:]/g, '');
-          if (!raw && pair[1] === 'commuteEarly') raw = s.schema.commuteEarly.default;   // emptied: back to 02:00, not 00:00
-          if (/^\d{3,4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);        // 0300 = 03:00
-          var parts = raw.split(':');
-          var h = parseInt(parts[0]||0), m = parseInt(parts[1]||0);
-          h = Math.min(23, Math.max(0, h)); m = Math.min(59, Math.max(0, m));
-          var norm = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+          var mins = PB.readTime(el.value.trim() || s.schema[pair[1]].default, 'clock');       // emptied: back to the default, not 00:00
+          if (mins == null) {                                                                 // can't be read: the one that counts comes back
+            el.value = s.get(pair[1], s.schema[pair[1]].default);
+            toast('Write the time as hours:minutes, like 08:00', 'error');
+            return;
+          }
+          var norm = String(Math.floor(mins / 60)).padStart(2,'0') + ':' + String(mins % 60).padStart(2,'0');
           el.value = norm;
           s.set(pair[1], norm);
         });
@@ -8090,20 +8070,8 @@ PB.helpCard = (function() {
   }
 
   function normalizeTime(s) {
-    if (!s) return null;
-    s = String(s).trim();
-    var colon = s.match(/^(\d{1,2}):(\d{2})$/);
-    if (colon) {
-      var h = parseInt(colon[1], 10), m = parseInt(colon[2], 10);
-      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return pad2(h) + ':' + pad2(m);
-    }
-    var flat = s.match(/^(\d{3,4})$/);
-    if (flat) {
-      var raw = flat[1].padStart(4, '0');
-      var fh = parseInt(raw.slice(0, 2), 10), fm = parseInt(raw.slice(2), 10);
-      if (fh >= 0 && fh <= 23 && fm >= 0 && fm <= 59) return pad2(fh) + ':' + pad2(fm);
-    }
-    return null;
+    var m = PB.readTime(s, 'clock');
+    return m == null ? null : pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
   }
 
   function todayISO() {
@@ -8991,15 +8959,7 @@ function pairingTotalLegs(p) {
   return tot;
 }
 
-function fbParseTimeInput(val) {
-  if (!val) return null;
-  var s = String(val).trim();
-  var m = s.match(/^(\d{1,2}):?(\d{2})$/);
-  if (!m) return null;
-  var h = parseInt(m[1],10), mm = parseInt(m[2],10);
-  if (h < 0 || h > 23 || mm < 0 || mm > 59) return null;
-  return h * 60 + mm;
-}
+function fbParseTimeInput(val) { return PB.readTime(val, 'clock'); }
 
 function fmtFilterMins(m) {
   if (m == null) return '';
@@ -12294,9 +12254,9 @@ function renderDayPairingsPanel(dk) {
   function coMins(p) {
     return PB.pairings.pairingCheckOutMins(p);   // clock time, the same as the filters
   }
-  function parseSettingTime(v, def) {
-    var s = (v || def || '').split(':');
-    return parseInt(s[0] || 0) * 60 + parseInt(s[1] || 0);
+  function commuteTime(key, def) {
+    var m = PB.readTime(PB.settings.get(key, def), 'clock');
+    return m == null ? PB.readTime(def, 'clock') : m;
   }
   function calcStats(arr) {
     if (!arr.length) return null;
@@ -12676,9 +12636,9 @@ function renderDayPairingsPanel(dk) {
       pairings.forEach(function(p) { var d = p.days || 0; if (d > 0 && !seen[d]) { seen[d] = 1; lengths.push(d); } });
       lengths.sort(function(a, b) { return a - b; });
 
-      var ciLim = parseSettingTime(PB.settings.get('commuteCI',   '10:00'), '10:00');
-      var coLim = parseSettingTime(PB.settings.get('commuteExit', '20:00'), '20:00');
-      var coEarly = parseSettingTime(PB.settings.get('commuteEarly', '02:00'), '02:00');
+      var ciLim = commuteTime('commuteCI', '10:00');
+      var coLim = commuteTime('commuteExit', '20:00');
+      var coEarly = commuteTime('commuteEarly', '02:00');
 
       root.innerHTML =
         '<div class="page-header page-header--with-action">' +
@@ -14513,10 +14473,36 @@ PB.rotationView = (function() {
     { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' }
   ];
 
-  function hhmmToDec(s) {
-    if (!s) return 0;
-    var p = String(s).split(':');
-    return parseFloat(p[0]) + (parseFloat(p[1] || 0) / 60);
+  // Hours as a decimal; 0 when empty, null when it can't be read
+  function hoursOf(s) {
+    if (!String(s == null ? '' : s).trim()) return 0;
+    var m = PB.readTime(s, 'hours');
+    return m == null ? null : m / 60;
+  }
+
+  // The inputs of Pay and RAW. A value that can't be read, or is needed and empty, is marked at the field and named in
+  // `bad`; then there is no result.
+  function mark(el, wrong) {
+    if (wrong) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    return wrong;
+  }
+  function inputReader(body) {
+    var bad = [];
+    function read(id, name, value, needed) {
+      var el = body.querySelector('#' + id), empty = !String(el.value).trim() && !(el.validity && el.validity.badInput);
+      var v = empty ? 0 : value(el);
+      if (mark(el, v == null || (needed && empty))) bad.push(name + (empty ? ' is empty' : ' can\'t be read'));
+      return v || 0;
+    }
+    function whole(max) { return function(el) { return /^\d+$/.test(el.value) && +el.value <= max ? +el.value : null; }; }
+    return {
+      hours: function(id, name, needed) { return read(id, name, function(el) { return hoursOf(el.value); }, needed); },
+      days: function(id, name) { return read(id, name, whole(31)); },
+      number: function(id, name, needed) { return read(id, name, whole(9999), needed); },
+      bad: function() {
+        return bad.length ? '<p role="alert" style="color:var(--danger);font-size:13px;">No result: ' + bad.join('; ') + '. Times are hours:minutes, like 5:30; days are whole numbers up to 31.</p>' : '';
+      }
+    };
   }
   function decToHHMM(d) { if (!d && d!==0) return '—'; var t=Math.round(Math.abs(d)*60); return (d<0&&t?'-':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }   // whole minutes first: never 'x:60'
 
@@ -14747,9 +14733,8 @@ PB.rotationView = (function() {
   // ALV − 2:00, minimum 72:00 → "HH:MM"
   function deriveGuaranteeFromALV(alvStr) {
     if (!alvStr) return null;
-    var m = String(alvStr).match(/^(\d{1,3}):(\d{2})$/);
-    if (!m) return null;
-    var totalMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    var totalMin = PB.readTime(alvStr, 'hours');
+    if (totalMin == null) return null;
     var derivedMin = Math.max(72 * 60, totalMin - 120);
     var hh = Math.floor(derivedMin / 60);
     var mm = derivedMin % 60;
@@ -14792,6 +14777,7 @@ PB.rotationView = (function() {
       if (!el) return;
       el.addEventListener('input', function() {
         s[key] = transform ? transform(el.value) : el.value;
+        if (id.indexOf('rc-bp-') === 0) { s.bidPeriodDays = null; s.bidPeriodDays = bidPeriodDays(s); }   // the dates on the screen count
         saveManualOverrides(s);
         refreshActiveTab(root);
       });
@@ -14813,7 +14799,7 @@ PB.rotationView = (function() {
     });
     if (alvEl && guarEl) {
       alvEl.addEventListener('input', function() {
-        if (s.pdfName) return;                    // PDF-imported guarantee wins
+        if (s.pdfName || !/[.:]\d\d$/.test(alvEl.value)) return;   // PDF-imported guarantee wins; half typed: on leaving the field
         var derived = deriveGuaranteeFromALV(alvEl.value);
         if (derived) {
           guarEl.value = derived;
@@ -14898,10 +14884,10 @@ PB.rotationView = (function() {
   }
 
   function calcReserveStructure(s) {
-    var bidDays = bidPeriodDays(s);
-    if (!s.resGuarantee || !bidDays) return null;
-    var parts = String(s.resGuarantee).split(':');
-    var guarDec = parseInt(parts[0]) + (parseInt(parts[1] || 0) / 60);
+    simState.calc = null;                    // never one from before
+    var bidDays = bidPeriodDays(s), guarDec = hoursOf(s.resGuarantee);
+    if (!guarDec || !bidDays) return null;
+    if (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; })) return null;   // marked at the field
     var bracket72 = guarDec < 75;
     var is31 = bidDays >= 31;
     var prorationCol = bracket72 ? (is31 ? 1 : 0) : (is31 ? 3 : 2);
@@ -14965,7 +14951,8 @@ PB.rotationView = (function() {
     body.querySelectorAll('input[id^="res-input-"]').forEach(function(el) {
       el.addEventListener('input', function() {
         var key = el.id.replace('res-input-', '');
-        simState.inputs[key] = parseInt(el.value) || 0;
+        var typed = /^\d*$/.test(el.value) && +el.value <= 31 && !(el.validity && el.validity.badInput);
+        simState.inputs[key] = mark(el, !typed) ? null : +el.value;
         renderStructureBody();
         updatePayTabIfVisible();
       });
@@ -14984,7 +14971,7 @@ PB.rotationView = (function() {
     if (!body) return;
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">Need bid period and reserve guarantee to calculate. Import a PDF first.</div></div>';
+      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; }) ? 'Days are whole numbers from 0 to 31.' : hoursOf(s.resGuarantee) == null ? 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
       return;
     }
     var brackets = ['30-day/72', '31-day/72', '30-day/75', '31-day/75'];
@@ -15020,7 +15007,7 @@ PB.rotationView = (function() {
       body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Bid period unknown</div><div class="pb-empty__sub">Import a bid package first.</div></div></div></div>';
       return;
     }
-    var calc = simState.calc || calcReserveStructure(s);
+    var calc = calcReserveStructure(s);
     if (!calc) {
       body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">Go to the Structure tab and enter your absence days.</div></div></div></div>';
       return;
@@ -15195,34 +15182,12 @@ PB.rotationView = (function() {
   var payState = {};
   var resModuleRoot = null;
 
-  // Accepts: hh:mm | h:mm | hhmm | hmm | hh | h
-  function parseFlexTime(v) {
-    if (v === null || v === undefined || v === '') return 0;
-    var s = String(v).trim();
-    if (!s) return 0;
-    if (s.indexOf(':') !== -1) {
-      var p = s.split(':');
-      var h = parseInt(p[0]) || 0;
-      var m = parseInt(p[1]) || 0;
-      return h + m / 60;
-    }
-    var d = s.replace(/\D/g, '');
-    if (!d) return 0;
-    if (d.length <= 2) return parseInt(d);
-    if (d.length === 3) return parseInt(d[0]) + parseInt(d.slice(1)) / 60;
-    return parseInt(d.slice(0, -2)) + parseInt(d.slice(-2)) / 60;
-  }
-  function hhmm4ToDecimal(v) { return parseFlexTime(v); } // compat alias
-
-  // On blur: normalize time input display to hh:mm
+  // On blur: write the time as h:mm; one that can't be read stays as typed, with a mark
   function wireTimeNormalize(el, onChange) {
     if (!el) return;
     el.addEventListener('blur', function() {
-      var dec = parseFlexTime(el.value);
-      if (dec > 0 || el.value.trim() !== '') {
-        var norm = decimalToDisplay(dec);
-        if (norm !== '—') el.value = norm;
-      }
+      var dec = hoursOf(el.value);
+      if (!mark(el, dec == null) && el.value.trim()) el.value = decimalToDisplay(dec);
       if (onChange) onChange();
     });
   }
@@ -15235,9 +15200,7 @@ PB.rotationView = (function() {
 
   function renderPayTab(body) {
     var s = window._appStateRef || {};
-    var bidDays = parseInt(s.bidPeriodDays) || 30;
     var alvStr = s.categoryALV || '';
-    var decALV = alvStr ? hhmm4ToDecimal(alvStr) : 0;
 
     // Count placed days from simState.inputs (set on Structure tab)
     var vacDaysPlaced   = simState.inputs.vac   || 0;
@@ -15381,7 +15344,7 @@ PB.rotationView = (function() {
 
   function calcPayTab(body) {
     var s = window._appStateRef || {};
-    var bidDays = parseInt(s.bidPeriodDays) || 30;
+    var bidDays = bidPeriodDays(s);
     var bpStart = s.bidPeriodStart;
 
     // Vacation and CQ rates based on bid period start
@@ -15402,8 +15365,8 @@ PB.rotationView = (function() {
     if (!resultsEl) return;
 
     // Get input values
-    var alvVal = body.querySelector('#pay-alv').value;
-    var decALV = hhmm4ToDecimal(alvVal);
+    var read = inputReader(body);
+    var decALV = read.hours('pay-alv', 'ALV');
     var extraXDay = body.querySelector('#pay-extra-xday').value === 'Yes';
 
     // Display rates
@@ -15411,7 +15374,23 @@ PB.rotationView = (function() {
     body.querySelector('[id="pay-cq-rate"]').textContent = decimalToDisplay(cqRate) + '/day';
     body.querySelector('[id="pay-parental-rate"]').textContent = decimalToDisplay(vacRate) + '/day';
 
-    var alvDisplay = alvVal || '—';
+    // Days, and the hours that go with them
+    var vacDays = read.days('pay-vac', 'Vacation Days');
+    var cqDays = read.days('pay-cq', 'CQ Days');
+    var qualDays = read.days('pay-qual', 'Qual Training');
+    var parentalDays = read.days('pay-parental', 'Parental Leave');
+    var alpDays = read.days('pay-alp', 'ALP Days');
+    var proAlvDays = read.days('pay-proalv', 'Pro-Rata ALV Activity');
+    var leaveDays = read.days('pay-leave', 'Unpaid Leave');
+    var other1Days = read.days('pay-other1-days', 'Other 1 (days)');
+    var other1Rate = read.hours('pay-other1-rate', 'Other 1 (HH:MM)', other1Days > 0);
+    var other2Days = read.days('pay-other2-days', 'Other 2 (days)');
+    var other2Rate = read.hours('pay-other2-rate', 'Other 2 (HH:MM)', other2Days > 0);
+    var overrideDays = read.days('pay-override-days', 'Override (days)');
+    var overrideRate = read.hours('pay-override-rate', 'Override (HH:MM)', overrideDays > 0);
+    var carryIn = read.hours('pay-carryin', 'Carry-In Credit');
+    if (read.bad()) { resultsEl.innerHTML = read.bad(); return; }
+
     if (!bidDays || !decALV || decALV < 1) {
       resultsEl.innerHTML = '<p style="text-align:center;color:var(--text-tertiary);padding:12px;">Enter ALV to calculate.</p>';
       return;
@@ -15434,22 +15413,6 @@ PB.rotationView = (function() {
     var xdaysForShare = XDAY_PRORATION[bidDays]?.[prorationCol] ?? 0;
     var daysForShare = bidDays - xdaysForShare - (extraXDay ? 1 : 0);
     var decProRataShare = decGuar / daysForShare;
-
-    // Get day inputs
-    var vacDays = parseInt(body.querySelector('#pay-vac').value) || 0;
-    var cqDays = parseInt(body.querySelector('#pay-cq').value) || 0;
-    var qualDays = parseInt(body.querySelector('#pay-qual').value) || 0;
-    var parentalDays = parseInt(body.querySelector('#pay-parental').value) || 0;
-    var alpDays = parseInt(body.querySelector('#pay-alp') ? body.querySelector('#pay-alp').value : 0) || 0;
-    var proAlvDays = parseInt(body.querySelector('#pay-proalv').value) || 0;
-    var leaveDays = parseInt(body.querySelector('#pay-leave').value) || 0;
-    var other1Days = parseInt(body.querySelector('#pay-other1-days').value) || 0;
-    var other1Rate = hhmm4ToDecimal(body.querySelector('#pay-other1-rate').value);
-    var other2Days = parseInt(body.querySelector('#pay-other2-days').value) || 0;
-    var other2Rate = hhmm4ToDecimal(body.querySelector('#pay-other2-rate').value);
-    var overrideDays = parseInt(body.querySelector('#pay-override-days').value) || 0;
-    var overrideRate = hhmm4ToDecimal(body.querySelector('#pay-override-rate').value || '125');
-    var carryIn = hhmm4ToDecimal(body.querySelector('#pay-carryin').value);
 
     // Calculate credits
     var alpRate = 5 + 40/60; // 5:40 per day
@@ -15590,15 +15553,14 @@ PB.rotationView = (function() {
     var s    = window._appStateRef || {};
     var calc = calcReserveStructure(s);
 
-    var guarDec = s.resGuarantee ? hhmmToDec(s.resGuarantee) : 0;
+    var guarDec = hoursOf(s.resGuarantee);
     var ocDays  = calc ? calc.onCallDays : 0;
-    var alv     = s.categoryALV ? hhmmToDec(s.categoryALV) : 0;
 
     // Number input (day counts)
     function nInp(id, val) {
       return '<input type="number" class="input u-mono" id="' + id + '" step="1" min="0" value="' + (val || 0) + '" style="width:100%;">';
     }
-    // Time/hours input (accepts hh:mm, hhmm, hmm, decimal)
+    // Time/hours input (PB.readTime 'hours')
     function tInp(id, val, ph) {
       return '<input type="text" class="input u-mono" id="' + id + '" value="' + (val || '') + '"' +
         (ph ? ' placeholder="' + ph + '"' : '') + ' style="width:100%;">';
@@ -15713,24 +15675,23 @@ PB.rotationView = (function() {
   }
 
   function calcRawTab(body, s) {
-    var bidDays = parseInt((s || window._appStateRef || {}).bidPeriodDays) || 30;
-    var alv     = (s || window._appStateRef || {}).categoryALV ? hhmmToDec((s || window._appStateRef || {}).categoryALV) : 0;
+    var bidDays = bidPeriodDays(s || window._appStateRef || {});
+    var alv     = hoursOf((s || window._appStateRef || {}).categoryALV) || 0;
+    var read    = inputReader(body);
 
-    var v    = function(id) { var el = body.querySelector('#' + id); return parseFloat(el && el.value) || 0; };
-    var vt   = function(id) { var el = body.querySelector('#' + id); return el ? parseFlexTime(el.value) : 0; };
-
-    var C      = vt('rr-guarantee');
-    var D      = v('rr-oncall');
-    var a1     = vt('rr-a1');
-    var a2Days = v('rr-a2');
-    var b1rot  = v('rr-b1-rot');
-    var b1stby = v('rr-b1-stby');
-    var b1sick = v('rr-b1-sick');
-    var b2Days = v('rr-b2');
-    var E      = v('rr-e');
-    var bk1    = v('rr-grp1') || 80;
-    var bk2    = v('rr-grp2') || 129;
-    var bk3    = v('rr-grp3') || 162;
+    var C      = read.hours('rr-guarantee', 'C');
+    var D      = read.days('rr-oncall', 'D');
+    var a1     = read.hours('rr-a1', 'A1');
+    var a2Days = read.days('rr-a2', 'A2');
+    var b1rot  = read.days('rr-b1-rot', 'B1 Days On');
+    var b1stby = read.days('rr-b1-stby', 'B1 LC');
+    var b1sick = read.days('rr-b1-sick', 'B1 Sick');
+    var b2Days = read.days('rr-b2', 'B2');
+    var E      = read.number('rr-e', 'E');
+    var bk1    = read.number('rr-grp1', 'Grp 1', true);
+    var bk2    = read.number('rr-grp2', 'Grp 2', true);
+    var bk3    = read.number('rr-grp3', 'Grp 3', true);
+    read.number('rr-grp4', 'Grp 4', true);
 
     var A2 = (alv > 0 && bidDays > 0) ? (a2Days * alv / bidDays) : 0;
     var A  = a1 + A2;
@@ -15741,8 +15702,8 @@ PB.rotationView = (function() {
     var resultEl = body.querySelector('#rr-result');
     var mathEl   = body.querySelector('#rr-math');
 
-    if (!C || !D) {
-      resultEl.innerHTML = '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
+    if (!C || !D || read.bad()) {
+      resultEl.innerHTML = read.bad() || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
       mathEl.innerHTML   = '—';
       return;
     }
@@ -17071,7 +17032,7 @@ PB.rotationView = (function() {
   window.pbReportOpt = function(key, value) {
     var o = reportOptions();
     if (key === 'minBaseLayover') {
-      var m = String(value || '').trim() === '' ? null : PB.bid.mins(String(value).trim());
+      var m = String(value || '').trim() === '' ? null : PB.readTime(value, 'hours');
       if (m == null && String(value || '').trim() !== '') { toast('Write the layover as hours:minutes, like 20:00', 'error'); return; }
       o.minBaseLayover = m;
     } else if (key === 'consecutiveDaysOff') {
@@ -17441,8 +17402,8 @@ PB.rotationView = (function() {
     var op = modeVal('fb-op');
     var t1 = PB.pairings.fbParseTimeInput(document.getElementById('fb-t1').value);
     var t2 = PB.pairings.fbParseTimeInput(document.getElementById('fb-t2').value);
-    if (t1 == null) { toast('Invalid time', 'error'); return; }
-    var params = op === 'range' ? { op: 'range', from: t1, to: t2 || t1 } : { op: op, mins: t1 };
+    if (t1 == null || (op === 'range' && t2 == null)) { toast('Write the time as hours:minutes, like 08:00', 'error'); return; }
+    var params = op === 'range' ? { op: 'range', from: t1, to: t2 } : { op: op, mins: t1 };
     commit({ type: 'pairing', subtype: kind === 'ci' ? 'checkin-time' : 'checkout-time', mode: modeVal('fb-mode'), params: params });
   };
 
@@ -17458,6 +17419,9 @@ PB.rotationView = (function() {
     var ci = PB.pairings.fbParseTimeInput(document.getElementById('fb-ci').value);
     var co = PB.pairings.fbParseTimeInput(document.getElementById('fb-co').value);
     var params = {};
+    if ((ci == null && document.getElementById('fb-ci').value.trim()) || (co == null && document.getElementById('fb-co').value.trim())) {
+      toast('Write the time as hours:minutes, like 08:00', 'error'); return;
+    }
     if (ci != null) params.checkInAfter   = ci;
     if (co != null) {
       var earlyText = document.getElementById('fb-co-early').value.trim();

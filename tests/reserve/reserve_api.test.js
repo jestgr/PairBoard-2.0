@@ -12,6 +12,8 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 
+const { readTimeSource } = require('./reserve_page.js');
+
 // The module is one (function() { … })(); between these two banner comments.
 function reserveModuleSource() {
   const start = html.indexOf('// RESERVE MODULE — 4 tabs');
@@ -35,7 +37,7 @@ function loadReserve(appState) {
   };
   sandbox.window = sandbox;
   sandbox._appStateRef = appState || {};
-  vm.runInNewContext(reserveModuleSource(), sandbox, { filename: 'index.html#reserve' });
+  vm.runInNewContext(readTimeSource + reserveModuleSource(), sandbox, { filename: 'index.html#reserve' });
   return { reserve: sandbox.PB.reserve, registered };
 }
 
