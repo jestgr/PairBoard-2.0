@@ -323,3 +323,5 @@
 - **Saved dates 30 Nov–30 Dec 2026 and 31 Dec–30 Jan 2027 are not believed**: only v2.0.31's table could have written them, where page 1 had no dates. Not covered: a later change of the table against dates saved from it (would need a "printed" flag on each package).
 - **A finished month stays through the 3rd day after its last day**, as a third "Last Month" slot shown only while it has numbers. It can be imported, edited and reset there.
 - **Deadlines needed no change of its own**: it reads the loaded package's dates, which are corrected on loading.
+- **Split duty limits are joined only among a leg's trailing fields**, so the last-day "BLK/  MINREST" line and the hotel line are untouched. A duty's last leg has no turn: the parser clears it, and `legTurn` ignores it in saved packages.
+- **Saved packages keep their missing PWA maximum** until imported again: only the false turn is ignored. Alt: rebuild limits from saved lines (not asked).

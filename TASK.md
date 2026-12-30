@@ -16,5 +16,7 @@ Brief: BRIEF-pairboard-sit-periods (Office Manager, 2026-12-29). Branch `task/br
 - [x] Bid periods + Res Coverage
 - [x] Version, help, docs
 
+- [x] Section B: split duty limits no longer read as turns; old vs new import of the real December 73N package (CA and FO): 17 rows in 16 trips, only turn / blkMax / fdpMax differ
+
 ## Open questions
-None.
+None. (Trips ending just after midnight and "Prefer Off": Jeff decides, not changed.)

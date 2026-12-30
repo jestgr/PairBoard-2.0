@@ -64,3 +64,4 @@
 - 2026-12-29 — Trip card labels S, E, H, C show pay as hours:minutes (.42SIT reads 0:42, not 0.25); saved packages need no new import (task/brief-pairboard-sit-periods) — roll back: git revert 125eb99
 - 2026-12-29 — Rotation: reading an original again after Clear or a new search no longer crashes (task/brief-pairboard-sit-periods) — roll back: git revert 125eb99
 - 2026-12-29 — Bid periods come from the packages' printed dates, then the table; December 2026 ends on the 31st; Res Coverage keeps a finished month 3 days; v2.0.32 (task/brief-pairboard-sit-periods) — roll back: git revert 2f140a6
+- 2026-12-29 — A duty limit printed with a space ("6.56/  9.30") is no longer read as a turn: no false "Turn 9.30 (long)", and a new import keeps the PWA maximum (task/brief-pairboard-sit-periods) — roll back: git revert fb7f7df
