@@ -16,7 +16,7 @@ test('a good RAP start: the same limit as before the update', () => {
   const p = openPage(v2032(), NOW);
   assert.match(text(p.results()), /RAP limit \(§117\.21\) 00:00Z \(19:00L ATL\)/);
   const r = p.latt();
-  assert.deepStrictEqual([r.LLBI_Z, r.PUSH_Z, r.LATT_Z], [1440, 1350, 1365]);
+  assert.deepStrictEqual([r.LLBI_Z, r.PUSH_Z, r.LATT_Z], [1440, 1350, 1350]);
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -33,7 +33,7 @@ test('new switches are off, and nothing saved is lost', () => {
   p.calc();
   p.legs();
   const { segmentsTyped, notAcclimated, latt, legs, ...rest } = p.saved(), before = v2032({ rapEnabled: false });
-  assert.deepStrictEqual([segmentsTyped, notAcclimated, latt], [false, false, { leg: null, blockRaw: '', blockTyped: false, taxiOutRaw: '15' }]);   // the block comes from the leg
+  assert.deepStrictEqual([segmentsTyped, notAcclimated, latt], [false, false, { leg: null, flightRaw: '', blockRaw: '', blockTyped: false, taxiOutRaw: '15', taxiInRaw: '8' }]);   // the block comes from the leg
   delete before.latt; delete before.legs; before.segments = 1;      // the trailing deadhead was marked again: it doesn't count
   assert.deepStrictEqual(rest, before);
   assert.deepStrictEqual(legs.map((l) => [l.depApt, l.isDH]), [['ATL', false], ['MCO', true]]);

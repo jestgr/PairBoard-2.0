@@ -71,7 +71,7 @@
 - 2026-12-30 — RAW: absent days at the reserve guarantee, on-call days of a full month, score rounded before the group (task/brief-pairboard-safe-limits) — roll back: git revert 663c2df
 - 2026-12-30 — Reserve Structure: CQ days no longer cut X-days (task/brief-pairboard-safe-limits) — roll back: git revert 5168a89
 - 2026-12-30 — bid periods as in the contract table; printed dates are marked and win; saved dates from the old table are ignored (task/brief-pairboard-safe-limits) — roll back: git revert d0d6f4a
-- 2026-12-30 — FAR 117: deadheads after the last operating leg don't count as segments, "Not acclimated" switch, latest takeoff = pushback + taxi out, Taxi in removed (task/brief-pairboard-safe-limits) — roll back: git revert b32c4c9
+- 2026-12-30 — FAR 117: deadheads after the last operating leg don't count as segments, "Not acclimated" switch, taxi times no longer taken off the block (its taxi-out rule was replaced, see the last line) (task/brief-pairboard-safe-limits) — roll back: git revert b32c4c9
 - 2026-12-30 — v2.0.33: update tests from v2.0.32, an empty duty date says today counts, trade sums shown (task/brief-pairboard-safe-limits) — roll back: git revert d74c583
 - 2026-12-30 — FAR 117: Leg box: latest pushback and takeoff for one flight, no longer the sum of all blocks (its planned ground times were taken out again, see the next line) (task/brief-pairboard-safe-limits) — roll back: git revert 5a33940
-- 2026-12-30 — FAR 117: LATT counts the block of the chosen leg only and starts on the next leg to leave; ✕ takes a leg out; limit and LATT follow legs and segments at once (task/brief-pairboard-safe-limits) — roll back: git revert 42836dd
+- 2026-12-30 — FAR 117: LATT counts the chosen leg only and starts on the next leg to leave; ✕ takes a leg out; limit and LATT follow legs and segments at once (task/brief-pairboard-safe-limits) — roll back: git revert 42836dd

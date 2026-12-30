@@ -21,7 +21,7 @@ const limit = (p) => hhmm(p.latt().LLBI_Z, -300);
 const pushes = (p, legs) => legs.map((i) => { choose(p, i); return push(p); });
 const box = (p) => p.whole().match(/id="f117-latt-block"[^>]*value="([^"]*)"/)[1];
 const options = (p) => [...p.whole().matchAll(/<option value="(\d+)"( selected)?>([^<]*)</g)].map((m) => [m[1], !!m[2], m[3]]);
-const none = (p, say) => { p.latt(); assert.match(text(p.lattCard()), say); assert.doesNotMatch(text(p.lattCard()), /Latest (Pushback|Acceptable)/); };
+const none = (p, say) => { p.latt(); assert.match(text(p.lattCard()), say); assert.doesNotMatch(text(p.lattCard()), /(Latest (Pushback|Acceptable)|Cautious)/); };
 const shows = (p, time, code) => assert.ok(text(p.lattCard()).includes(time + 'L ' + code), text(p.lattCard()));
 
 test('3 legs of 1:30, limit 21:00: pushback 19:30 for every leg, in the time of its own airport', () => {
@@ -37,7 +37,7 @@ test('3 legs of 1:30, limit 21:00: pushback 19:30 for every leg, in the time of 
     assert.strictEqual(push(p), '19:30');
   }
   type(p, 'f117-latt-txout', '20');
-  assert.strictEqual(hhmm(p.latt().LATT_Z, -300), '19:50');
+  assert.strictEqual(hhmm(p.latt().LATT_Z, -300), '19:30', 'taxi out never makes the takeoff later');
   assert.strictEqual(options(openPage(p.saved(), NOW))[2][1], true, 'the choice is kept after a reload');
 });
 
@@ -94,12 +94,28 @@ test('a typed block counts only for its leg', () => {
   choose(p, 2);
   assert.deepStrictEqual([p.el('f117-latt-block').value, push(p)], ['1:30', '19:30']);
   type(p, 'f117-latt-block', '');
-  none(p, /Block time required/);
+  none(p, /Enter the flight time and taxi in, or the block/);
   choose(p, 1); type(p, 'f117-latt-block', '2:00');
   p.window._f117ToggleDH(1);
   assert.strictEqual(push(p), '19:30', 'it goes with its leg');
   p.window._f117ToggleDH(0); p.window._f117ToggleDH(2);
   none(p, /only deadheads/);
+});
+
+test('flight time and taxi times are those of one leg: they go when another is chosen, and hold their leg', () => {
+  const p = pasted(THREE), boxes = () => ['flight', 'txin', 'txout'].map((k) => p.el('f117-latt-' + k).value);
+  type(p, 'f117-latt-flight', '1:05'); none(p, /Enter the taxi in/);
+  type(p, 'f117-latt-txin', '0:10'); type(p, 'f117-latt-txout', '0:15');
+  const r = p.latt();
+  assert.deepStrictEqual([hhmm(r.LATT_Z, -300), hhmm(r.PUSH_Z, -300)], ['19:45', '19:30']);
+  assert.match(text(p.lattCard()), /Latest Acceptable Takeoff, ATL–MCO/);
+  assert.strictEqual(openPage(p.saved(), '2026-12-24T15:00:00Z').latt().leg, 0, 'also when that leg has left');
+  choose(p, 1);
+  assert.deepStrictEqual(boxes(), ['', '', '']);
+  assert.match(text(p.lattCard()), /Cautious Takeoff, MCO–LGA/);
+  type(p, 'f117-latt-flight', '1:05'); type(p, 'f117-latt-txin', '5');
+  p.paste(THREE);
+  assert.deepStrictEqual([p.saved().latt.flightRaw, p.saved().latt.taxiInRaw], ['', '']);
 });
 
 test('a leg taken out: segments, limit and pushback at once', () => {

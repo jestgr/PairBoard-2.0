@@ -70,39 +70,73 @@ test('not acclimated: 30 minutes less in Tables B and C, off by default', () => 
 
 const at = (z) => { const m = (z - 300 + 2880) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
-test('latest takeoff = latest block-in − block + taxi out; pushback = latest block-in − block', () => {
-  // report 08:00, one segment: 14 hours, 22:00
-  for (const [block, out, push, takeoff] of [['0200', '20', '20:00', '20:20'], ['5:30', '15', '16:30', '16:45'], ['1:10', '0:30', '20:50', '21:20'], ['0200', '0', '20:00', '20:00']]) {
-    const r = openPage(state({ latt: { blockRaw: block, taxiOutRaw: out } }), NOW).latt();
-    assert.deepStrictEqual([at(r.PUSH_Z), at(r.LATT_Z)], [push, takeoff]);
+// report 08:00, 3 segments: 13 hours, limit 21:00
+const latt = (l) => { const p = openPage(state({ segments: 3, latt: l }), NOW), r = p.latt(); return { p, r, card: text(p.lattCard()), push: r && r.PUSH_Z != null ? at(r.PUSH_Z) : null, takeoff: r && r.LATT_Z != null ? at(r.LATT_Z) : null }; };
+const NO_TIME = /Latest (Pushback|Acceptable|Takeoff)|Cautious/;
+
+test('flight time and taxi in give the takeoff; taxi out only the pushback, never a later takeoff', () => {
+  for (const [out, push] of [['', null], ['0:15', '19:00'], ['15', '19:00'], ['0:45', '18:30'], ['0', '19:15']]) {
+    const x = latt({ flightRaw: '1:35', taxiInRaw: '0:10', taxiOutRaw: out });
+    assert.deepStrictEqual([x.takeoff, x.push], ['19:15', push], 'taxi out ' + out);
+    assert.match(x.card, /Latest Acceptable Takeoff LLBI − 01:35 flight − 00:10 taxi in/);
+    if (push) assert.match(x.card, /Latest Pushback Takeoff − 00:(15|45|00) taxi out/);
+    else { assert.doesNotMatch(x.card, /Latest Pushback/); assert.match(x.card, /Enter taxi out for the pushback/); assert.doesNotMatch(text(x.p.countdown()), /To pushback/); }
+    assert.match(text(x.p.countdown()), /To LATT/);
+    assert.match(x.p.results(), />LATT</);
+  }
+  assert.strictEqual(latt({ flightRaw: '135', taxiInRaw: '0' }).takeoff, '19:25', 'a typed 0 is fine');
+});
+
+test('flight time without taxi in: no result, never a silent 0', () => {
+  for (const l of [{ flightRaw: '1:35' }, { flightRaw: '1:35', taxiInRaw: ' ' }, { flightRaw: '1:35', blockRaw: '2:00', taxiOutRaw: '15' }]) {
+    const x = latt(l);
+    assert.match(x.card, /Enter the taxi in/);
+    assert.doesNotMatch(x.card, NO_TIME);
   }
 });
 
-test('without a taxi-out time: only the pushback time, and it says so', () => {
-  const p = openPage(state({ latt: { blockRaw: '0200' } }), NOW), r = p.latt(), card = text(p.lattCard());
-  assert.deepStrictEqual([at(r.PUSH_Z), r.LATT_Z], ['20:00', null]);
-  assert.match(card, /Latest Pushback/);
-  assert.match(card, /No taxi-out time: this is the pushback time, not the takeoff/);
-  assert.doesNotMatch(card, /Latest Acceptable Takeoff/);
-  assert.match(text(p.countdown()), /To pushback/);
-  assert.doesNotMatch(text(p.countdown()), /To LATT/);
-  assert.match(p.results(), />PUSH</);
-});
-
-test('taxi in is gone: a value saved by an older version changes nothing', () => {
-  const r = (latt) => { const x = openPage(state({ latt: { blockRaw: '0200', taxiOutRaw: '20', ...latt } }), NOW).latt(); return [x.PUSH_Z, x.LATT_Z]; };
-  assert.deepStrictEqual(r({ taxiInRaw: '15' }), r({}));
-  assert.doesNotMatch(openPage(state(), NOW).whole(), /Taxi in/i);
-  const e = engine();
-  assert.deepStrictEqual({ ...e.computeLATT(480, 840, 120, 15, 20) }, { LLBI: 1320, LATT: 1220, PUSH: 1200 });
-  assert.deepStrictEqual({ ...e.computeLATT(480, 840, 120, 15, null) }, { LLBI: 1320, LATT: null, PUSH: 1200 });
-});
-
-test('taxi out that can\'t be read, or is as long as the block: no result', () => {
-  for (const out of ['x', '1:75', '2:00', '150']) {
-    const p = openPage(state({ latt: { blockRaw: '0200', taxiOutRaw: out } }), NOW);
-    p.latt();
-    assert.match(text(p.lattCard()), /[Tt]axi[- ]out/, out);
-    assert.doesNotMatch(text(p.lattCard()), /Latest (Acceptable|Pushback)/, out);
+test('only the block: pushback, and the same time as the cautious takeoff; taxi times change nothing', () => {
+  for (const taxi of [{}, { taxiOutRaw: '20' }, { taxiInRaw: '10' }, { taxiOutRaw: '20', taxiInRaw: '10' }]) {
+    const x = latt({ blockRaw: '2:00', ...taxi });
+    assert.deepStrictEqual([x.push, x.takeoff], ['19:00', '19:00']);
+    assert.match(x.card, /Latest Pushback LLBI − 02:00 block/);
+    assert.match(x.card, /Cautious Takeoff From the block only: enter flight time and taxi in for the exact takeoff\./);
+    assert.strictEqual(/The taxi times aren't used/.test(x.card), !!(taxi.taxiOutRaw || taxi.taxiInRaw));
   }
+});
+
+test('flight time and block: flight time decides', () => {
+  const x = latt({ flightRaw: '1:35', taxiInRaw: '10', blockRaw: '2:00' });
+  assert.deepStrictEqual([x.takeoff, x.push], ['19:15', null]);
+  assert.doesNotMatch(x.card, /block only/);
+  assert.strictEqual(latt({ flightRaw: '1:35', taxiInRaw: '10', blockRaw: 'x' }).takeoff, '19:15');
+});
+
+test('the fields say which time is which', () => {
+  const h = openPage(state(), NOW).whole();
+  for (const l of ['Flight time (takeoff to landing)', 'Block (gate to gate)', 'Taxi in (mins)', 'Taxi out (mins, optional)']) assert.ok(h.includes(l), l);
+});
+
+test('a time that can\'t be read: no result, and which one', () => {
+  for (const [l, say] of [[{ flightRaw: 'x', taxiInRaw: '10' }, /flight time can't be read/], [{ flightRaw: '0', taxiInRaw: '10' }, /flight time can't be read/],
+    [{ flightRaw: '1:75', taxiInRaw: '10', blockRaw: '2:00' }, /flight time can't be read/], [{ flightRaw: '1:35', taxiInRaw: '1:75' }, /taxi-in time can't be read/],
+    [{ flightRaw: '1:35', taxiInRaw: '10', taxiOutRaw: 'x' }, /taxi-out time can't be read/], [{ blockRaw: '2:00', taxiOutRaw: 'x' }, /taxi-out time can't be read/],
+    [{ blockRaw: '2:75' }, /block time can't be read/], [{}, /Enter the flight time and taxi in, or the block/]]) {
+    const x = latt(l);
+    assert.match(x.card, say); assert.doesNotMatch(x.card, NO_TIME);
+  }
+});
+
+test('a takeoff or pushback at or before the report: none', () => {
+  assert.match(latt({ flightRaw: '12:30', taxiInRaw: '30' }).card, /No legal takeoff.*takeoff would have to be at 08:00L/);
+  assert.match(latt({ flightRaw: '12:00', taxiInRaw: '30', taxiOutRaw: '40' }).card, /No legal takeoff.*pushback would have to be at 07:50L/);
+});
+
+test('the engine: flight time first, else the block', () => {
+  const e = engine(), f = (...a) => ({ ...e.computeLATT(480, 780, ...a) });
+  assert.deepStrictEqual(f(120, 10, 15, 95), { LLBI: 1260, LATT: 1155, PUSH: 1140 });
+  assert.deepStrictEqual(f(null, 10, null, 95), { LLBI: 1260, LATT: 1155, PUSH: null });
+  assert.deepStrictEqual(f(120, 10, 15, null), { LLBI: 1260, LATT: 1140, PUSH: 1140 });
+  assert.deepStrictEqual(f(120, null, 15, 95), { LLBI: 1260, LATT: null, PUSH: null });
+  assert.deepStrictEqual(f(null, null, null, null), { LLBI: 1260, LATT: null, PUSH: null });
 });

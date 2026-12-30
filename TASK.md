@@ -21,6 +21,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] Update test from v2.0.32, version, help, docs
 - [x] 8 LATT for a duty with several legs
 - [x] 9 LATT for the chosen leg alone (corrects 8); limit follows the legs at once
+- [x] 9, updated: takeoff from flight time and taxi in; taxi out only for the pushback
 
 ## Open questions
 None. Several legs: answered by the Office Manager, done as sections 8 and 9.
