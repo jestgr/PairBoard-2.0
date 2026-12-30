@@ -350,3 +350,21 @@
 - **Local times in the LATT card**: pushback and takeoff at the airport the leg leaves, the limit where it lands, each with its code.
 - **Countdown and the timeline's "now" compare full moments** (minutes from 00:00Z of the duty date the result was worked out for). Alt: the nearest clock time: wrong beyond 12 hours. Without a duty date it is today's duty; if one begun yesterday could still be running, the countdown asks for the date.
 - **A flight line with an airport that can't be read is a leg**, kept as read, with a box to correct it; nothing is guessed, and its time zone isn't asked. Such a line: flight number, then two codes with a dash, or a colon, or one airport the app knows; at least one code has a character that isn't a letter, or not three.
+
+## 2026-12-30 — FAR 117 warnings, reserve simulator, trip length (task/brief-pairboard-audit-2) (opus)
+- **3 or 4 pilots with more than 3 flight segments: no limit at all**, counted without deadheads. A number the pilot typed counts as it is. Alt: a limit with a warning: it would still look usable.
+- **Flight time for LATT** = blocks of the operating legs before the chosen one + its own: flight + taxi in + taxi out as typed; without a taxi out at least its block, as the taxi out is missing. Over the maximum: no takeoff and no pushback. Exactly the maximum is allowed.
+- **A RAP start over 14 hours back keeps its limit, marked "not certain"**, with the warning at the limit and at the takeoff. Alt: no limit: the brief asks for a warning, and the limit is on the safe side.
+- **Contract and federal figure**: maximum duty and segments, each only when it differs. Everything else (limit, LATT) follows the contract figure, never the longer one. With a typed number of segments only that number: nobody knows how many of them are deadheads.
+- **"+1", "+2", "prev" come from one function**, `dayMark`. The result card's own times still have no day mark, as before.
+- **30 / 168: a date or time that doesn't exist is found by reading the result back** (30 Feb, 25:00, the hour the clock change skips).
+- **A guarantee outside 72:00–80:00 gives no result**, also a typed one. A saved one over 80:00 that is its ALV − 2:00 is corrected when Reserve opens.
+- **Absent days may fill the whole period, not more.** Refused in Structure, simulator, Pay and RAW. PTP / PVPP are not added: they are X-days.
+- **Simulator, the rule in our own words**: a run is all days on in a row (on call, CQ, qualification or other training, carry-in). At least A, at most B; blocks of X-days at most C. A run without on-call days may be short, so may one at the period's end. X-days and the absences they touch are one block.
+- **A short on-call run next to an absence other than ALP stays allowed**, as before: the brief doesn't mention it. Asked in the report.
+- **Work days before the period: empty = unknown.** Then the first run gets a note instead of a verdict when the answer matters, and "All rules satisfied" isn't shown. Not saved, like the other simulator inputs.
+- **PTP / PVPP is one number: the X-days used up.** Each is one day on the calendar and counts as an absence that joins a block. Whether PVPP should fill two calendar days (48 hours) is asked in the report.
+- **Carry-in days don't change the short calls**: not in the brief.
+- **PBS text: `differs`** next to `notes`: a line that is written but means something else. Only carry-out does. It is shown at the filter, when adding it, and in the report; the bid text is unchanged.
+- **A trip's length is `tripLength`: check-in + TAFB in calendar days**, written to `days` on import and on every load, so saved packages are right at once and every screen has it. 00:00 exactly is not a new day. Without a check-in or TAFB the old count (day letters, red-eye) stays. Alt: work it out in each filter and calendar: ten places to forget one. Credit per day and the ranking dots use the length too; printed pay and credit don't change.
+- **Not covered**: a trip over a clock change, where check-in + TAFB on the clock is an hour off. It matters only for a release within an hour of midnight.

@@ -3342,7 +3342,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 33,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 34,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -5146,7 +5146,7 @@ PB.help = {
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
       { b: '☆ Favs, Filtered', t: 'show just those trips.', at: [['☆ Favs', 'id="pb-cal-fav-btn" '], ['Filtered', 'id="pb-cal-filtered-btn"']] },
-      { b: 'Tap a day', t: 'trips starting or flying then; mark pre-awards.', at: [['Starts this day (', "{ id: 'starts',"], ['Touches this day (', "{ id: 'touches',"]] },
+      { b: 'Tap a day', t: 'trips starting then or away until release; mark pre-awards.', at: [['Starts this day (', "{ id: 'starts',"], ['Touches this day (', "{ id: 'touches',"]] },
       { b: 'Pre-Awards', t: 'booked days; Pairings can hide trips that clash.', at: [['📋 Pre-Awards', 'id="pb-cal-pa-btn" '], ['⊘ Pre-Awards', "'⊘ Pre-Awards' +"]] }
     ],
     far117: [
@@ -7263,7 +7263,7 @@ PB.helpCard = (function() {
         woclNote,
         dhNote,
         renderTimeline(F, r),
-        '<div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">Not checked: hours of earlier days, extensions, rest.</div>',
+        '<div style="padding:8px 16px 14px;font-size:12px;color:var(--text-secondary);">Not checked: hours of earlier days, extensions, rest.</div>',
       '</div>'
     ].join('');
     PB.renderIcons(resultsEl);
@@ -16916,8 +16916,7 @@ PB.rotationView = (function() {
 
   // Conditions whose PBS words don't mean exactly what the filter does here. Said next to the filter and in the report.
   var DIFFERS = {
-    'carry-out': 'PairBoard goes by dates: trips that end after the bid period. The PBS line goes by credit: more than one minute of it in the next bid period. ' +
-      'The two can pick different trips.'
+    'carry-out': 'PairBoard goes by dates (the trip ends after the bid period), PBS by credit (more than one minute in the next period). They can differ.'
   };
   function differsFrom(f) {
     return [f].concat(f.and || []).map(function(c) { return DIFFERS[c.type]; }).filter(function(t, i, all) { return t && all.indexOf(t) === i; });
@@ -17288,7 +17287,6 @@ PB.rotationView = (function() {
                 return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) +
                   ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;font-size:10px;" onclick="window.pbRemoveIf(' + idx + ', ' + j + ')" title="Remove this If">✕</button></div>';
               }).join('') +
-              PB.bid.differsFrom(f).map(function(t) { return '<div style="margin-top:3px;font-size:11px;font-weight:400;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('') +
             '</span>' +
             '<div class="pb-occ-filter-card__actions" style="display:flex;gap:4px;align-items:center;">' +
               (f.type === 'prefer-off' ? '' : '<button class="btn btn--ghost btn--sm" style="font-size:11px;white-space:nowrap;" onclick="window.pbAddIf(' + idx + ')" title="Add another If to this line: the line then applies only when every If is true">+ If</button>') +
@@ -17296,7 +17294,7 @@ PB.rotationView = (function() {
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', 1)" title="Move Down in Priority Ladder" ' + (isLast ? 'disabled style="opacity:0.3;"' : '') + '>▼</button>' +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbRemoveFilter(' + idx + ')" title="Remove Filter">✕</button>' +
             '</div>' +
-          '</div>';
+          '</div>' + PB.bid.differsFrom(f).map(function(t) { return '<div style="margin:-2px 0 8px;padding:0 12px;font-size:12px;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('');
         }).join('');
 
     mo.innerHTML =
