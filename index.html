@@ -3322,7 +3322,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 30,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 31,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.29',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -5162,7 +5162,8 @@ PB.help = {
     ],
     res_coverage: [
       { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
-      { b: 'Trades', t: 'tap days: can you drop or pick up?' }
+      { b: 'Trades', t: 'tap days: can you drop or pick up?' },
+      { b: 'Months', t: 'follow bid periods; finished ones are removed.' }
     ]
   },
   good: [
@@ -17811,7 +17812,7 @@ PB.rotationView = (function() {
       current: {
         id: 'current',
         label: 'Current Month',
-        monthCode: 'SEP',
+        monthCode: '',          // from the bid periods and today (rollMonths)
         asOf: '',
         meta: '',
         days: []
@@ -17819,14 +17820,99 @@ PB.rotationView = (function() {
       next: {
         id: 'next',
         label: 'Next Month',
-        monthCode: 'OCT',
+        monthCode: '',
         asOf: '',
         meta: '',
         days: []
       }
     },
-    trades: {} // e.g. { '20SEP': 'drop', '01OCT': 'pick' }
+    trades: {}, // e.g. { '20SEP': 'drop', '01OCT': 'pick' }
+    period: null, // the bid month the two slots were last set for, as year * 12 + month
+    gone: []      // finished months just removed, for the line that says so
   };
+
+  var MONTH_CODES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var SLOTS = ['current', 'next'];
+  var _pending = null;   // an import that waits for the pilot to say which month
+
+  // ── Bid months. Counted as year * 12 + month; first and last day from the app's bid period table, so
+  // 31 Dec is already JAN. The loaded package has no say: next month's is often loaded early.
+  function codeOf(idx) { return MONTH_CODES[idx % 12]; }
+  function bidPeriodOf(idx) {
+    var y = Math.floor(idx / 12), cfg = DELTA_BID_SCHEDULE[codeOf(idx)];
+    return {
+      start: new Date(cfg.isPrevYearStart ? y - 1 : y, cfg.startMonth, cfg.startDay),
+      end: new Date(y, cfg.endMonth, cfg.endDay)
+    };
+  }
+  function bidIdxOfDate(date) {
+    var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    var base = day.getFullYear() * 12 + day.getMonth();
+    for (var i = base - 1; i <= base + 1; i++) {
+      var p = bidPeriodOf(i);
+      if (day >= p.start && day <= p.end) return i;
+    }
+    return base;
+  }
+  function todayIdx() { return bidIdxOfDate(new Date()); }
+  // A month without a year: the one from 6 months back to 5 months ahead.
+  function nearIdx(code, ref) { return ref + ((MONTH_CODES.indexOf(code) - ref % 12 + 18) % 12) - 6; }
+  // The bid month most of these days belong to (31DEC counts for JAN).
+  function monthOfDays(days, now) {
+    var count = {}, best = null;
+    days.forEach(function(d) {
+      var cal = nearIdx(d.month, now);
+      var idx = bidIdxOfDate(new Date(Math.floor(cal / 12), cal % 12, d.dayNum));
+      count[idx] = (count[idx] || 0) + 1;
+      if (best === null || count[idx] > count[best]) best = idx;
+    });
+    return Number(best);
+  }
+
+  function slotOffset(key) { return key === 'next' ? 1 : 0; }
+  function emptySlot(key, now) {
+    return { id: key, label: key === 'next' ? 'Next Month' : 'Current Month', monthCode: codeOf(now + slotOffset(key)), asOf: '', meta: '', days: [] };
+  }
+
+  // A Drop / Pick mark lives only as long as its day.
+  function pruneTrades() {
+    var days = getCombinedCoverageMap();
+    Object.keys(_state.trades).forEach(function(k) { if (!days[k]) delete _state.trades[k]; });
+  }
+
+  // Time has moved on (or the data is from before months had a year): each month's numbers go to the slot
+  // they belong to now, a finished month is removed and named. True when the slots were set anew.
+  function rollMonths() {
+    var now = todayIdx();
+    if (_state.period === now) return false;
+    var kept = [], gone = [];
+    SLOTS.forEach(function(key) {
+      var m = _state.months[key];
+      if (!m || !m.days || !m.days.length) return;
+      // Saved days keep their own month. (An old Manual Seed took any letters: those stay where they are.)
+      var known = m.days.every(function(d) { return MONTH_CODES.indexOf(d.month) >= 0; });
+      if (m.idx == null) m.idx = known ? monthOfDays(m.days, now) : now + slotOffset(key);
+      if (known) m.monthCode = codeOf(m.idx);
+      if (m.idx < now) gone.push(m.monthCode);
+      else kept.push({ from: key, data: m });
+    });
+    var slots = {};
+    var place = function(item, key) {
+      if (item.done || slots[key]) return;
+      item.done = true;
+      item.data.id = key;
+      item.data.label = emptySlot(key, now).label;
+      slots[key] = item.data;
+    };
+    kept.forEach(function(item) { var at = item.data.idx - now; if (at === 0 || at === 1) place(item, SLOTS[at]); });
+    kept.forEach(function(item) { place(item, item.from); SLOTS.forEach(function(key) { place(item, key); }); });
+    SLOTS.forEach(function(key) { _state.months[key] = slots[key] || emptySlot(key, now); });
+    _state.period = now;
+    _state.gone = gone;
+    pruneTrades();
+    if (kept.length || gone.length) saveState();
+    return true;
+  }
 
   var _root = null;
   var _tessLoading = false;
@@ -17841,6 +17927,8 @@ PB.rotationView = (function() {
         }
         if (saved.trades) _state.trades = saved.trades;
         if (saved.activeTab) _state.activeTab = saved.activeTab;
+        if (saved.period) _state.period = saved.period;
+        if (saved.gone) _state.gone = saved.gone;
       }
     } catch (e) {
       if (PB.log) PB.log.warn('Could not load res_coverage state', { error: String(e) });
@@ -17852,7 +17940,9 @@ PB.rotationView = (function() {
       PB.storage.set(STORAGE_KEY, {
         activeTab: _state.activeTab,
         months: _state.months,
-        trades: _state.trades
+        trades: _state.trades,
+        period: _state.period,
+        gone: _state.gone
       });
     } catch (e) {
       if (PB.log) PB.log.warn('Could not save res_coverage state', { error: String(e) });
@@ -17924,8 +18014,6 @@ PB.rotationView = (function() {
       });
     }
 
-    res.days.sort(function(a, b) { return a.dayNum - b.dayNum; });
-
     var bestMon = null, maxCount = 0;
     for (var k in monthCounts) {
       if (monthCounts[k] > maxCount) {
@@ -17934,6 +18022,10 @@ PB.rotationView = (function() {
       }
     }
     res.month = bestMon;
+
+    // In date order: a bid period can begin in the month before (31DEC is JAN's first day).
+    var from = function(d) { return (validMonths.indexOf(d.month) - validMonths.indexOf(bestMon) + 18) % 12; };
+    res.days.sort(function(a, b) { return from(a) - from(b) || a.dayNum - b.dayNum; });
 
     return res;
   }
@@ -18153,34 +18245,58 @@ PB.rotationView = (function() {
       toast('Could not find Reserve table columns in text/screenshot', 'warning');
       return;
     }
+    placeImport(parsed, targetMonthKey);
+  }
 
-    // Auto-detect target month if not specified or 'auto'
-    var destKey = targetMonthKey;
-    if (!destKey || destKey === 'auto') {
-      // If parsed month matches next month's existing code or next month is empty
-      if (parsed.month && _state.months.current.monthCode === parsed.month) {
-        destKey = 'current';
-      } else if (parsed.month && _state.months.next.monthCode === parsed.month) {
-        destKey = 'next';
-      } else if (_state.months.current.days.length === 0) {
-        destKey = 'current';
-      } else {
-        destKey = 'next';
-      }
+  // An import goes where its month belongs. Another month, or none read: the pilot says (never a guess).
+  function placeImport(parsed, targetMonthKey) {
+    rollMonths();
+    var now = _state.period;
+    _pending = null;
+    if (!parsed.month) {
+      if (SLOTS.indexOf(targetMonthKey) >= 0) return putImport(targetMonthKey, parsed, now + slotOffset(targetMonthKey));
+      _pending = { parsed: parsed, idx: null };
+    } else {
+      var idx = monthOfDays(parsed.days, now);
+      if (idx === now || idx === now + 1) return putImport(SLOTS[idx - now], parsed, idx);
+      _pending = { parsed: parsed, idx: idx };
     }
+    renderModule(_root);
+  }
 
-    var target = _state.months[destKey];
+  // The answer to the question window: 'current', 'next', or nothing (Cancel).
+  function answerImport(key) {
+    var p = _pending;
+    if (!p) return;
+    _pending = null;
+    if (rollMonths()) return placeImport(p.parsed, 'auto');   // the months moved while it was open
+    if (SLOTS.indexOf(key) < 0) { renderModule(_root); toast('Nothing imported', 'info'); return; }
+    putImport(key, p.parsed, p.idx === null ? _state.period + slotOffset(key) : p.idx);
+  }
+
+  function putImport(key, parsed, idx) {
+    var mon = codeOf(idx);
+    if (!parsed.month) {
+      parsed.days.forEach(function(d) { d.month = mon; d.date = (d.dayNum < 10 ? '0' : '') + d.dayNum + mon; });
+    }
+    var old = _state.months[key], other = key === 'current' ? 'next' : 'current';
+    var replaced = old.days.length && old.idx !== idx ? ' Replaced ' + old.monthCode + '.' : '';
+    if (_state.months[other].days.length && _state.months[other].idx === idx) _state.months[other] = emptySlot(other, _state.period);
+    var target = _state.months[key] = emptySlot(key, _state.period);
+    target.idx = idx;
+    target.monthCode = mon;
     target.days = parsed.days;
-    target.monthCode = parsed.month || target.monthCode;
     target.asOf = parsed.asOf || '';
     target.meta = [parsed.base, parsed.equipment, parsed.position, parsed.bidPeriod].filter(Boolean).join(' · ');
 
+    pruneTrades();
     saveState();
     renderModule(_root);
-    toast('Imported ' + parsed.days.length + ' days for ' + (parsed.month || destKey) + ' coverage', 'success');
+    toast('Imported ' + parsed.days.length + ' days for ' + mon + ' coverage.' + replaced, 'success');
   }
 
   function cycleDayTrade(dateKey) {
+    if (rollMonths()) return renderModule(_root);
     var cur = _state.trades[dateKey];
     if (!cur) {
       _state.trades[dateKey] = 'drop';
@@ -18194,6 +18310,7 @@ PB.rotationView = (function() {
   }
 
   function setDayTrade(dateKey, action) {
+    if (rollMonths()) return renderModule(_root);
     if (_state.trades[dateKey] === action) {
       delete _state.trades[dateKey];
     } else {
@@ -18211,33 +18328,48 @@ PB.rotationView = (function() {
   }
 
   function resetMonthData(mKey) {
+    if (rollMonths()) return renderModule(_root);
     if (!confirm('Clear coverage data for ' + _state.months[mKey].label + '?')) return;
-    _state.months[mKey].days = [];
-    _state.months[mKey].asOf = '';
-    _state.months[mKey].meta = '';
+    _state.months[mKey] = emptySlot(mKey, _state.period);
+    pruneTrades();                                    // its Drop / Pick marks go with it
     saveState();
     renderModule(_root);
     toast('Month cleared', 'info');
   }
 
-  function seedMonth(mKey, monCode, numDays) {
-    var mon = monCode || (mKey === 'current' ? 'SEP' : 'OCT');
-    var count = numDays || 30;
+  // Manual Seed: the days of that month's bid period, all zero.
+  function seedMonth(mKey, mon, numDays) {
+    rollMonths();
+    var now = _state.period;
+    if (MONTH_CODES.indexOf(mon) < 0) { toast('Not a month: ' + mon, 'warning'); return; }
+    var idx = nearIdx(mon, now);
+    var key = idx === now ? 'current' : idx === now + 1 ? 'next' : mKey;
+    if (key !== mKey && _state.months[key].days.length &&
+        !confirm('Replace the ' + _state.months[key].monthCode + ' numbers with empty days?')) return;
+    var period = bidPeriodOf(idx);
+    var length = Math.round((period.end - period.start) / 86400000) + 1;
+    var count = numDays > 0 ? Math.min(numDays, length) : length;
     var days = [];
-    for (var i = 1; i <= count; i++) {
-      var dStr = (i < 10 ? '0' + i : '' + i) + mon;
+    for (var i = 0; i < count; i++) {
+      var date = new Date(period.start.getFullYear(), period.start.getMonth(), period.start.getDate() + i);
+      var dayNum = date.getDate(), m = MONTH_CODES[date.getMonth()];
       days.push({
-        date: dStr,
-        dayNum: i,
-        month: mon,
+        date: (dayNum < 10 ? '0' : '') + dayNum + m,
+        dayNum: dayNum,
+        month: m,
         reqd: 0,
         avail: 0,
         margin: 0
       });
     }
-    _state.months[mKey].days = days;
-    _state.months[mKey].monthCode = mon;
+    var other = key === 'current' ? 'next' : 'current';
+    if (_state.months[other].days.length && _state.months[other].idx === idx) _state.months[other] = emptySlot(other, now);
+    _state.months[key] = emptySlot(key, now);
+    _state.months[key].idx = idx;
+    _state.months[key].monthCode = mon;
+    _state.months[key].days = days;
     _state.editMode = true;
+    pruneTrades();
     saveState();
     renderModule(_root);
     toast('Seeded ' + count + ' days for ' + mon + '. Edit mode enabled.', 'success');
@@ -18284,6 +18416,39 @@ PB.rotationView = (function() {
   }
 
   // --- Render Functions ---
+  function renderGoneLine() {
+    var gone = _state.gone || [];
+    if (!gone.length) return '';
+    return '<div id="rc-month-gone" role="status" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-secondary);">' +
+      '<span>' + gone.join(' and ') + (gone.length > 1 ? ' are over: their' : ' is over: its') + ' numbers were removed.</span>' +
+      '<button class="btn btn--sm btn--ghost" onclick="PB.resCoverage.dismissGone()">OK</button></div>';
+  }
+
+  // Which month is this import? Buttons carry data-ask="current" | "next".
+  function renderAskModal() {
+    if (!_pending) return '';
+    var unread = _pending.idx === null;
+    var cur = _state.months.current, next = _state.months.next;
+    var calCur = codeOf(_state.period), calNext = codeOf(_state.period + 1);
+    var button = function(key, m) {
+      var code = key === 'next' ? calNext : calCur;
+      var name = unread ? code : (key === 'next' ? 'Next Month' : 'Current Month');
+      var has = m.days.length ? ' · replaces ' + m.monthCode : '';
+      return '<button class="btn btn--primary" data-ask="' + key + '" onclick="PB.resCoverage.answerImport(\'' + key + '\')">' + name + has + '</button>';
+    };
+    return '<div class="modal-scrim" id="rc-ask-modal" style="display:flex;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:var(--z-modal);align-items:center;justify-content:center;padding:20px;">' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rc-ask-title" style="max-width:420px;width:100%;">' +
+        '<div class="modal-header"><div>' +
+          '<div class="modal-title" id="rc-ask-title">' + (unread ? 'Which month is this?' : 'This is ' + codeOf(_pending.idx)) + '</div>' +
+          '<div class="modal-sub">' + (unread ? 'The month could not be read.' : 'Not ' + calCur + ' or ' + calNext + '. Where should it go?') + '</div>' +
+        '</div></div>' +
+        '<div class="modal-footer" style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          button('current', cur) + button('next', next) +
+          '<button class="btn btn--secondary" data-ask="" onclick="PB.resCoverage.answerImport(null)">Cancel</button>' +
+        '</div>' +
+      '</div></div>';
+  }
+
   function renderEvaluationPanel(evalResult) {
     var bannerClass = 'rc-status-banner--idle';
     var bannerIcon = 'alert-triangle';
@@ -18459,6 +18624,7 @@ PB.rotationView = (function() {
   function renderModule(root) {
     if (!root) return;
     _root = root;
+    rollMonths();
 
     var coverageMap = getCombinedCoverageMap();
     var evalResult = evaluateTripTrade(coverageMap, _state.trades);
@@ -18497,12 +18663,15 @@ PB.rotationView = (function() {
           '</div>',
         '</div>',
         '<div data-ocr-line></div>',
+        renderGoneLine(),
 
         // Evaluation Panel
         renderEvaluationPanel(evalResult),
 
         // Month Grid Sections
         monthSectionsHtml,
+
+        renderAskModal(),
 
         // Modal for OCR File Drop
         '<div class="modal-scrim" id="rc-ocr-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:var(--z-modal);align-items:center;justify-content:center;padding:20px;">',
@@ -18575,6 +18744,8 @@ PB.rotationView = (function() {
 
     PB.renderIcons(root);
     attachEvents(root);
+    var ask = root.querySelector('#rc-ask-modal [data-ask]');
+    if (ask) ask.focus();
     if (PB.offlineAssets) PB.offlineAssets.showOcrLines(root);
   }
 
@@ -18664,6 +18835,9 @@ PB.rotationView = (function() {
     parseCoverageText: parseCoverageText,
     evaluateTripTrade: evaluateTripTrade,
     getState: function() { return _state; },
+    placeImport: placeImport,
+    answerImport: answerImport,
+    dismissGone: function() { _state.gone = []; saveState(); renderModule(_root); },
     openOcrModal: function(targetKey) { showOcrModal(targetKey); },
     closeOcrModal: hideOcrModal,
     openPasteModal: function(targetKey) { showPasteModal(targetKey); },
@@ -18686,6 +18860,7 @@ PB.rotationView = (function() {
       setDayTrade(dateKey, action);
     },
     updateDayValue: function(mKey, dateKey, field, val) {
+      if (rollMonths()) return renderModule(_root);
       var num = parseInt(val, 10) || 0;
       var m = _state.months[mKey];
       if (m && m.days) {
@@ -18700,10 +18875,15 @@ PB.rotationView = (function() {
     },
     resetMonth: function(mKey) { resetMonthData(mKey); },
     seedMonthPrompt: function(mKey) {
-      var mon = prompt('Enter 3-letter month code (e.g. SEP, OCT):', mKey === 'current' ? 'SEP' : 'OCT');
+      if (rollMonths()) return renderModule(_root);
+      var own = _state.period + slotOffset(mKey);
+      var mon = prompt('Enter 3-letter month code:', codeOf(own));
       if (!mon) return;
-      var count = parseInt(prompt('Number of days in month (e.g. 30, 31):', '30'), 10) || 30;
-      seedMonth(mKey, mon.toUpperCase(), count);
+      mon = mon.trim().toUpperCase();
+      var period = bidPeriodOf(MONTH_CODES.indexOf(mon) >= 0 ? nearIdx(mon, _state.period) : own);
+      var length = Math.round((period.end - period.start) / 86400000) + 1;
+      var count = parseInt(prompt('Number of days in the bid month:', String(length)), 10) || length;
+      seedMonth(mKey, mon, count);
     }
   };
 
