@@ -5141,6 +5141,7 @@ PB.help = {
     ],
     far117: [
       { b: 'FDP / LATT', t: 'duty limit and latest acceptable takeoff.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
+      { b: 'On RAP', t: 'fill in the RAP start, or there is no limit.', at: [['On RAP (§117.21)', 'id="f117-rap-on"']] },
       { b: '📸 📝', t: 'fill it in from a screenshot or pasted text.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
@@ -5817,10 +5818,7 @@ PB.helpCard = (function() {
       return;
     }
     if (window.pb168Module && rest168Ready) window.pb168Module.destroy();   // its clock stops when it isn't shown
-    if (F.reportRaw) {
-      var typedReport = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
-      if (typedReport != null) F.reportMins = typedReport;
-    }
+    F.reportMins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
     placeLegs(F.legs);
 
     root.innerHTML = [
@@ -5853,7 +5851,7 @@ PB.helpCard = (function() {
             fieldHtml('Duty Date',
               '<input class="input input--mono" id="f117-date" type="date" value="' + escapeHtml(F.dutyDate || '') + '">'),
             fieldHtml('Segments',
-              '<input class="input u-mono" id="f117-segs" type="number" min="1" max="10" value="' + F.segments + '">'),
+              '<input class="input u-mono" id="f117-segs" type="number" min="1" max="10" value="' + (F.segments || '') + '">'),
           '</div>',
 
           // Row 3: Crew type | Rest class
@@ -5881,7 +5879,7 @@ PB.helpCard = (function() {
             '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--text-secondary);">',
               '<input type="checkbox" id="f117-rap-on"' + (F.rapEnabled ? ' checked' : '') + '> On RAP (§117.21)',
             '</label>',
-            '<div id="f117-rap-time-wrap" style="' + (F.rapEnabled ? '' : 'display:none;') + 'display:flex;align-items:center;gap:6px;">',
+            '<div id="f117-rap-time-wrap" style="display:' + (F.rapEnabled ? 'flex' : 'none') + ';align-items:center;gap:6px;">',
               '<span style="font-size:11px;color:var(--text-tertiary);">RAP Start:</span>',
               '<input class="input input--mono" id="f117-rap-start" placeholder="HHMM" maxlength="5" inputmode="numeric" value="' + escapeHtml(F.rapStartRaw) + '" style="width:70px;padding:3px 6px;font-size:12px;">',
             '</div>',
@@ -5921,13 +5919,36 @@ PB.helpCard = (function() {
     wireTabBar(root);
     PB.renderIcons(root);
 
-    if (F.reportRaw) {
-      var rm = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
-      if (rm != null) {
-        F.reportMins = rm;
-        doCalc(root, { silent: true });
-      }
-    }
+    if (F.reportRaw) doCalc(root, { silent: true });
+  }
+
+  // What is on the screen is what counts, or there is no result: the field that has to be filled in first, or null.
+  function missingInput() {
+    var parse = PB.legacy.far117.parseFlexMins;
+    if (parse(F.reportRaw, false) == null) return 'Report time must be HHMM or HH:MM (e.g. 0530 or 05:30).';
+    if (!F.segments) return 'Enter the number of segments (1 to 10).';
+    if (F.rapEnabled && parse(F.rapStartRaw, false) == null) return 'Enter the RAP start (HHMM), or switch RAP off.';
+    return null;
+  }
+  function clearLATT(root) {
+    var el = root.querySelector('#f117-latt-results');
+    if (el) el.innerHTML = '';
+    if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
+  }
+  // An input changed: the result on the page is from before it, so it goes.
+  function inputChanged(root) {
+    if (!F.result) return;
+    F.result = null;
+    clearLATT(root);
+    root.querySelector('#f117-results').innerHTML = '<div class="card"><div class="card__body" role="status" style="font-size:13px;color:var(--text-secondary);">' +
+      escapeHtml(F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div>';
+  }
+  // Block or taxi time changed: only the latest takeoff goes.
+  function lattInputChanged(root) {
+    clearLATT(root);
+    if (!F.result) return;
+    F.result.LATT_Z = F.result.PUSH_Z = F.result.noTakeoff = null;
+    renderResults(root);
   }
 
   // Called from DH toggle buttons in leg display
@@ -5937,7 +5958,6 @@ PB.helpCard = (function() {
     saveState();
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
-    if (F.reportMins != null) doCalc(node, { silent: true });
   };
 
   function renderLegsDisplay() {
@@ -5997,6 +6017,7 @@ PB.helpCard = (function() {
       F.reportRaw = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = F.reportRaw;
       saveState();
+      inputChanged(root);
     });
     bind('f117-report', 'blur', function() {
       var mins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
@@ -6013,11 +6034,13 @@ PB.helpCard = (function() {
       F.depApt = e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
       e.target.value = F.depApt;
       saveState();
+      inputChanged(root);
     });
 
     bind('f117-date', 'change', function(e) {
       F.dutyDate = e.target.value || null;
       saveState();
+      inputChanged(root);
       refreshTzBar(root);
     });
 
@@ -6025,46 +6048,57 @@ PB.helpCard = (function() {
       F.baseCity = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
       e.target.value = F.baseCity;
       saveState();
+      inputChanged(root);
       refreshTzBar(root);
     });
 
     bind('f117-segs', 'input', function(e) {
-      F.segments = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
+      var n = /^\d+$/.test(e.target.value) ? +e.target.value : 0;
+      F.segments = n >= 1 && n <= 10 ? n : null;
       saveState();
+      inputChanged(root);
     });
 
-    wireSegmented($('f117-crew'), function(v) { F.crewType = v; saveState(); });
-    wireSegmented($('f117-rest'), function(v) { F.restClass = v; saveState(); });
+    wireSegmented($('f117-crew'), function(v) { F.crewType = v; saveState(); inputChanged(root); });
+    wireSegmented($('f117-rest'), function(v) { F.restClass = v; saveState(); inputChanged(root); });
 
     // RAP
     var rapChk = $('f117-rap-on');
     if (rapChk) rapChk.addEventListener('change', function() {
       F.rapEnabled = rapChk.checked;
       var wrap = $('f117-rap-time-wrap');
-      if (wrap) wrap.style.display = F.rapEnabled ? '' : 'none';
+      if (wrap) wrap.style.display = F.rapEnabled ? 'flex' : 'none';
       saveState();
+      inputChanged(root);
     });
     var rapStart = $('f117-rap-start');
+    var takeRapStart = function(v) {
+      if (v === F.rapStartRaw) return;
+      F.rapStartRaw = v;
+      saveState();
+      inputChanged(root);
+    };
+    if (rapStart) rapStart.addEventListener('input', function() { takeRapStart(rapStart.value); });
     if (rapStart) rapStart.addEventListener('blur', function() {
       var mins = PB.legacy.far117.parseFlexMins(rapStart.value, false);
-      if (mins != null) {
-        F.rapStartRaw = pad2(Math.floor(mins/60)) + pad2(mins%60);
-        rapStart.value = F.rapStartRaw;
+      takeRapStart(rapStart.value);
+      if (mins != null) {                                                // only written out: the same time
+        F.rapStartRaw = rapStart.value = pad2(Math.floor(mins/60)) + pad2(mins%60);
+        saveState();
       }
-      saveState();
     });
 
     wireTzBar(root);
 
-    bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; saveState(); });
-    bind('f117-latt-txout', 'input', function(e) { F.latt.taxiOutRaw = e.target.value; saveState(); });
-    bind('f117-latt-txin',  'input', function(e) { F.latt.taxiInRaw  = e.target.value; saveState(); });
+    bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; saveState(); lattInputChanged(root); });
+    bind('f117-latt-txout', 'input', function(e) { F.latt.taxiOutRaw = e.target.value; saveState(); lattInputChanged(root); });
+    bind('f117-latt-txin',  'input', function(e) { F.latt.taxiInRaw  = e.target.value; saveState(); lattInputChanged(root); });
 
     bind('f117-calc', 'click', function() {
       doCalc(root);
       // the latest takeoff below follows the new limit, so it never shows one from before
       if (F.latt.blockRaw) doLATT(root, { silent: true });
-      else { var le = $('f117-latt-results'); if (le) le.innerHTML = ''; }
+      else clearLATT(root);
     });
     bind('f117-latt-calc', 'click', function() { doLATT(root); });
     bind('f117-reset', 'click', function() { resetAll(root); });
@@ -6151,6 +6185,7 @@ PB.helpCard = (function() {
     window._f117LastOcrText = txt;
     var parsed = parseEzioText(txt);
     if (!parsed) return;
+    clearDuty();
 
     if (parsed.schedReport || parsed.actualReport) {
       var rptSrc = parsed.actualReport || parsed.schedReport;
@@ -6180,6 +6215,11 @@ PB.helpCard = (function() {
     toast('Imported ' + (parsed.legs ? parsed.legs.length : 0) + ' legs from rotation text', 'success');
     if (unknown.length) promptUnknownAirports(unknown, node);
   };
+
+  // Before a new duty is read: nothing of the one before stays. Segments are unknown until flights are read.
+  function clearDuty() {
+    F.reportRaw = ''; F.reportMins = null; F.depApt = ''; F.dutyDate = null; F.segments = null; F.legs = []; F.latt.blockRaw = '';
+  }
 
   // Pasted text also fills the block time for the latest takeoff
   function fillLattBlock(parsed) {
@@ -6456,12 +6496,7 @@ PB.helpCard = (function() {
     window._f117LastOcrText = text;   // store for Raw OCR display
 
     // Clear previous inputs before populating from new screenshot
-    F.reportRaw  = '';
-    F.reportMins = null;
-    F.depApt     = '';
-    F.dutyDate   = null;
-    F.segments   = 1;
-    F.legs       = [];
+    clearDuty();
     var parsed = parseEzioText(text);
     var applied = [];
 
@@ -6497,7 +6532,7 @@ PB.helpCard = (function() {
       if (unknown.length) promptUnknownAirports(unknown, root);
     }
 
-    if (paste) { F.latt.blockRaw = ''; fillLattBlock(parsed); }
+    if (paste) fillLattBlock(parsed);
     _read = { text: text, paste: paste, parsed: parsed };
 
     // NOTE: F.baseCity is intentionally NOT set from OCR.
@@ -6506,7 +6541,7 @@ PB.helpCard = (function() {
     saveState();
     var node = document.getElementById('pb-module-root') || root;
     render(node);
-    if (F.reportMins != null) doCalc(node, { silent: true });
+    doCalc(node, { silent: true });
     if (paste && F.latt.blockRaw) doLATT(node, { silent: true });
     setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
     setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
@@ -6710,13 +6745,11 @@ PB.helpCard = (function() {
   function doCalc(root, opts) {
     opts = opts || {};
     var legacy = PB.legacy.far117;
+    F.result = null;                       // never one from before
+    F.reportMins = legacy.parseFlexMins(F.reportRaw, false);
     try {
-      if (F.reportMins == null) {
-        F.reportMins = legacy.parseFlexMins(F.reportRaw, false);
-      }
-      if (F.reportMins == null) {
-        throw new Error('Report time must be HHMM or HH:MM (e.g. 0530 or 05:30).');
-      }
+      var missing = missingInput();
+      if (missing) throw new Error(missing);
 
       var tzInfo = resolveTz();
 
@@ -6747,20 +6780,18 @@ PB.helpCard = (function() {
 
       // ── Step 5: RAP limit (§117.21) ──────────────────────────
       var rapLimitZ = null, rapStartZ = null;
-      if (F.rapEnabled && F.rapStartRaw) {
-        var rapMins = legacy.parseFlexMins(F.rapStartRaw, false);
-        if (rapMins != null) {
-          // RAP start is local at base city, a clock time without a date: take the last one at or before
-          // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
-          var rapDay = Math.floor((reportZ + baseOffset) / 1440) + 1;
-          do { rapStartZ = base.z(rapDay * 1440 + rapMins); rapDay--; } while (rapStartZ > reportZ);
-          // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
-          // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
-          rapLimitZ = rapStartZ + maxFDP + 4*60;
-          if (F.crewType === '2pilot') rapLimitZ = Math.min(rapLimitZ, rapStartZ + 16*60);
-          // Effective LLBI is the earlier of normal and RAP limits
-          llbiZ = Math.min(llbiZ, rapLimitZ);
-        }
+      if (F.rapEnabled) {
+        var rapMins = legacy.parseFlexMins(F.rapStartRaw, false);     // a time: missingInput() saw to it
+        // RAP start is local at base city, a clock time without a date: take the last one at or before
+        // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
+        var rapDay = Math.floor((reportZ + baseOffset) / 1440) + 1;
+        do { rapStartZ = base.z(rapDay * 1440 + rapMins); rapDay--; } while (rapStartZ > reportZ);
+        // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
+        // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
+        rapLimitZ = rapStartZ + maxFDP + 4*60;
+        if (F.crewType === '2pilot') rapLimitZ = Math.min(rapLimitZ, rapStartZ + 16*60);
+        // Effective LLBI is the earlier of normal and RAP limits
+        llbiZ = Math.min(llbiZ, rapLimitZ);
       }
 
       // ── Step 6: WOCL band in Z ───────────────────────────────
@@ -6786,9 +6817,10 @@ PB.helpCard = (function() {
       var effectiveLLBI = llbiZ;
       var fdpEndsEarly  = false;
       if (trailingDH && lastOpLeg && lastOpLeg.arrZ != null) {
-        // Limit display to last operating arrival — the trailing DH continues beyond FDP
-        effectiveLLBI = lastOpLeg.arrZ;
-        fdpEndsEarly  = true;
+        // Limit display to last operating arrival — the trailing DH continues beyond FDP. A landing planned after
+        // the limit is not the limit.
+        effectiveLLBI = Math.min(lastOpLeg.arrZ, llbiZ);
+        fdpEndsEarly  = lastOpLeg.arrZ <= llbiZ;
       }
 
       F.result = {
@@ -6804,6 +6836,7 @@ PB.helpCard = (function() {
         llbiZ:   llbiZ,           // regulatory limit (report + maxFDP)
         effectiveLLBI: effectiveLLBI, // may be earlier if trailing DH
         fdpEndsEarly: fdpEndsEarly,
+        landsLate: trailingDH && lastOpLeg.arrZ > llbiZ,
         trailingDH: trailingDH,
         rapLimitZ: rapLimitZ,
         rapStartZ: rapStartZ,
@@ -6823,7 +6856,8 @@ PB.helpCard = (function() {
         reportZ: reportZ, llbiZ: llbiZ, maxFDP: maxFDP, maxFT: maxFT, tz: tzInfo.source
       });
     } catch (e) {
-      showError(root.querySelector('#f117-results'), 'Calculation failed', e);
+      showError(root.querySelector('#f117-results'), 'No limit', e);
+      clearLATT(root);
       if (!opts.silent) PB.log.error('FAR 117 calc error', { error: String(e && e.message || e) });
     }
   }
@@ -6919,7 +6953,9 @@ PB.helpCard = (function() {
 
     var overNote = r.overAtReport ? noLegalNote('No legal duty time left.', rapOverText(r)) : '';
 
-    var dhNote = r.trailingDH && !r.overAtReport
+    var dhNote = r.landsLate && !r.overAtReport
+      ? noLegalNote('Too late.', 'The last operating leg is planned to land after the limit (' + fmtEnd(r.llbiZ) + ').')
+      : r.trailingDH && !r.overAtReport
       ? '<div style="margin-top:8px;padding:6px 8px;border-radius:4px;background:rgba(24,95,165,0.08);' +
         'border-left:3px solid var(--info);font-size:12px;color:var(--text-secondary);">' +
         'Trailing DH — FDP and block end at last operating leg arrival (' + fmtEnd(r.effectiveLLBI) + '). ' +
@@ -7008,9 +7044,8 @@ PB.helpCard = (function() {
     var legacy = PB.legacy.far117;
     try {
       // Always from the inputs as they are now (report, crew, RAP), never from an earlier result
-      F.result = null;
       doCalc(root, { silent: true });
-      if (!F.result) throw new Error('Calculate FDP first (enter a report time above).');
+      if (!F.result) throw new Error(missingInput() || 'There is no limit (see above).');
 
       var blockMins = legacy.parseFlexMins(F.latt.blockRaw, false);
       if (blockMins == null || blockMins <= 0) {
@@ -7057,7 +7092,8 @@ PB.helpCard = (function() {
         LLBI_Z: LLBI_Z, LATT_Z: LATT_Z, PUSH_Z: PUSH_Z
       });
     } catch (e) {
-      showError(root.querySelector('#f117-latt-results'), 'LATT calculation failed', e);
+      clearLATT(root);
+      showError(root.querySelector('#f117-latt-results'), 'No latest takeoff', e);
       if (!opts.silent) PB.log.error('FAR 117 LATT error', { error: String(e && e.message || e) });
     }
   }
@@ -7729,13 +7765,14 @@ PB.helpCard = (function() {
     $('r168-date').addEventListener('change', function(e) {
       R.anchorDate = e.target.value;
       saveState();
-      if (R.anchorTime) doCalc(root, { silent: true });
+      doCalc(root, { silent: true });
     });
 
     $('r168-time').addEventListener('input', function(e) {
       R.anchorTime = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = R.anchorTime;
       saveState();
+      dropResult(root);
     });
     $('r168-time').addEventListener('blur', function() {
       var n = normalizeTime(R.anchorTime);
@@ -7756,6 +7793,7 @@ PB.helpCard = (function() {
       R.proposedTime = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = R.proposedTime;
       saveState();
+      dropResult(root);
     });
     $('r168-ptime').addEventListener('blur', function() {
       var n = normalizeTime(R.proposedTime);
@@ -7763,8 +7801,8 @@ PB.helpCard = (function() {
         R.proposedTime = n;
         $('r168-ptime').value = n;
         saveState();
-        if (R.anchorDate && R.anchorTime) doCalc(root, { silent: true });
       }
+      if (R.anchorDate && R.anchorTime) doCalc(root, { silent: true });
     });
 
     $('r168-calc').addEventListener('click', function() {
@@ -7785,9 +7823,16 @@ PB.helpCard = (function() {
   // ============================================================
   // Calculation
   // ============================================================
+  // The result is from before the last change: it goes (and the clock doesn't draw it again)
+  function dropResult(root) {
+    R.result = null;
+    root.querySelector('#r168-results').innerHTML = '';
+  }
+
   function doCalc(root, opts) {
     opts = opts || {};
     var legacy = PB.legacy.far117;
+    dropResult(root);
     try {
       if (!R.anchorDate) throw new Error('Anchor date required.');
       if (!R.anchorTime) throw new Error('Anchor time required (HH:MM).');
@@ -7893,10 +7938,10 @@ PB.helpCard = (function() {
           '<div><b>ILLEGAL</b> · Proposed FDP is after the 168-hour window ends</div>' +
         '</div>';
       }
-    } else if ((R.proposedDate && !R.proposedTime) || (!R.proposedDate && R.proposedTime)) {
+    } else if (R.proposedDate || R.proposedTime) {
       verdictHtml = '<div class="r168-verdict" data-tone="muted">' +
         '<span data-icon="info"></span>' +
-        '<div>Enter both date and time for proposed FDP to check legality.</div>' +
+        '<div>' + (R.proposedDate && R.proposedTime ? 'The proposed time can\'t be read. Use HH:MM or HHMM.' : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
       '</div>';
     }
 

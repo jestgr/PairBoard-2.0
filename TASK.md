@@ -1,22 +1,24 @@
-# Task: SIT pay label, real bid period dates, Rotation crash (v2.0.32)
+# Task: no wrong answer without a warning, contract rules (v2.0.33)
 
-Brief: BRIEF-pairboard-sit-periods (Office Manager, 2026-12-29). Branch `task/brief-pairboard-sit-periods`. No push, no merge.
+Brief: BRIEF-pairboard-safe-limits (Office Manager, 2026-12-29). Branch `task/brief-pairboard-safe-limits`. No push, no merge.
+Checked at the start: v2.0.32 is live.
 
 ## Goal
-1. SIT, EDP, HOL, CARVE pay labels show hours:minutes (stored data unchanged).
-2. One place for bid periods: printed package dates, then the table (December 2026 as printed). Res Coverage removes a finished month only 3 days after its last day.
-3. Rotation: Correct an original → Clear → Read no longer crashes.
+What is on the screen is what counts, or there is no result; reserve, trade and bid-period rules as in the contract.
 
 ## Done when
-- [x] The three are fixed, with tests; `npm run check && npm test` pass; help, version, CHANGELOG updated.
+- [ ] Sections 1-7 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
+- [ ] Report: LATT old and new for three examples; what Android must take over.
 
 ## Progress
-- [x] SIT label
-- [x] Rotation crash
-- [x] Bid periods + Res Coverage
-- [x] Version, help, docs
-
-- [x] Section B: split duty limits no longer read as turns; old vs new import of the real December 73N package (CA and FO): 17 rows in 16 trips, only turn / blkMax / fdpMax differ
+- [x] 1 RAP without a usable start, and the same pattern in other fields
+- [ ] 2 Times in reserve pay and RAW
+- [ ] 3 Res Coverage trade rules
+- [ ] 4 RAW
+- [ ] 5 CQ does not cut X-days
+- [ ] 6 Bid periods
+- [ ] 7 FAR 117: segments, not acclimated, LATT
+- [ ] Update test from v2.0.32, version, help, docs
 
 ## Open questions
-None. (Trips ending just after midnight and "Prefer Off": Jeff decides, not changed.)
+None yet.
