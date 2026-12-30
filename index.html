@@ -2321,7 +2321,8 @@ button.cm-item:hover b { text-decoration:underline; }
 .f117-read .btn { height:44px; }
 .f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
 .f117-leg-time { width:64px; padding:4px 6px; min-height:32px; }
-.f117-leg-time[aria-invalid="true"] { border-color:var(--danger); }
+.f117-leg-apt { width:52px; padding:4px 6px; min-height:32px; }
+.f117-leg-apt[aria-invalid="true"], .f117-leg-time[aria-invalid="true"] { border-color:var(--danger); }
 .f117-leg-note { flex-basis:100%; font-size:12px; color:var(--danger); }
 .f117-leg-note:empty { display:none; }
 .f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
@@ -5132,7 +5133,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'fill it in. Legs without times count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -5996,11 +5997,14 @@ PB.helpCard = (function() {
     var i = lattLeg(), blk = i < 0 ? null : plannedBlock(F.legs[i]);
     return blk == null ? '' : Math.floor(blk / 60) + ':' + pad2(blk % 60);
   }
-  // '' or what is missing of a leg that was read without times
-  function timesMissing(leg) {
-    if (!leg.noTimes || (leg.depLocal != null && leg.arrLocal != null)) return '';
-    return (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + (leg.depLocal == null && leg.arrLocal == null ? 'no times read' :
-      leg.depLocal == null ? 'no takeoff time' : 'no landing time') + '. Check it or take it out.';
+  // '' or what wasn't read of a leg
+  function legMissing(leg) {
+    var what = [], bad = leg.badApt || {};
+    if ((bad.dep && !aptRead(leg.depApt)) || (bad.arr && !aptRead(leg.arrApt))) what.push('airport not read');
+    if (leg.noTimes && (leg.depLocal == null || leg.arrLocal == null)) {
+      what.push(leg.depLocal == null && leg.arrLocal == null ? 'no times read' : leg.depLocal == null ? 'no takeoff time' : 'no landing time');
+    }
+    return what.length ? (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
   }
   // Another leg: the times typed for the one before don't go with it
   function chooseLattLeg(i) {
@@ -6078,6 +6082,12 @@ PB.helpCard = (function() {
         ? '<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--info);color:#fff;letter-spacing:.04em;">DH</span>'
         : '';
 
+      var bad = leg.badApt || {};
+      function airport(end) {
+        var code = leg[end + 'Apt'] || '?';
+        return !bad[end] ? escapeHtml(code) : '<input class="input input--mono f117-leg-apt" id="f117-leg-' + end + 'Apt-' + i + '" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="' +
+          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' value="' + escapeHtml(code) + '">';
+      }
       function fill(end, raw, local) {
         return '<input class="input input--mono f117-leg-time" id="f117-leg-' + end + '-' + i + '" placeholder="HHMM" maxlength="5" aria-label="' +
           (end === 'dep' ? 'Takeoff' : 'Landing') + ' ' + escapeHtml(legName(leg)) + ', local time"' + (raw && local == null ? ' aria-invalid="true"' : '') + ' value="' + escapeHtml(raw || '') + '">';
@@ -6085,7 +6095,7 @@ PB.helpCard = (function() {
 
       return '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
         '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:12px;font-size:12px;">' + (i+1) + '</span>' +
-        '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + (leg.depApt||'?') + '\u2192' + (leg.arrApt||'?') + '</span>' +
+        '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + airport('dep') + '\u2192' + airport('arr') + '</span>' +
         dhBadge +
         (leg.noTimes ? fill('dep', leg.depRaw, leg.depLocal) : fmtStack(leg.depLocal, leg.depZ, depOff)) +
         '<span style="color:var(--text-muted);font-size:11px;">\u2192</span>' +
@@ -6097,7 +6107,7 @@ PB.helpCard = (function() {
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
         (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
-        (leg.noTimes ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(timesMissing(leg)) + '</div>' : '') +
+        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legMissing(leg)) + '</div>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -6232,18 +6242,33 @@ PB.helpCard = (function() {
       }
     });
 
-    // times of a leg that was read without them; the page isn't drawn again, so the next field keeps the tap
+    // what wasn't read of a leg, filled in by the pilot; the page isn't drawn again, so the next field keeps the tap
     F.legs.forEach(function(leg, i) {
+      var done = function() {
+        placeLegs(F.legs);
+        saveState();
+        $('f117-leg-note-' + i).textContent = legMissing(leg);
+        $('f117-latt-block').value = lattBlockText();
+        recalc(root);
+      };
+      ['dep', 'arr'].forEach(function(end) {
+        if (!leg.badApt || !leg.badApt[end]) return;
+        bind('f117-leg-' + end + 'Apt-' + i, 'change', function(e) {
+          var code = e.target.value.trim().toUpperCase() || '?', before = leg[end + 'Apt'];
+          e.target.value = leg[end + 'Apt'] = code;
+          if (aptRead(code)) e.target.removeAttribute('aria-invalid'); else e.target.setAttribute('aria-invalid', 'true');
+          if (i === 0 && end === 'dep' && F.depApt === before) $('f117-depApt').value = F.depApt = code;      // the report's airport came from here
+          var option = root.querySelector('#f117-latt-leg option[value="' + i + '"]');
+          if (option) option.textContent = (i + 1) + '. ' + legName(leg);
+          done();
+        });
+      });
       if (leg.noTimes) ['dep', 'arr'].forEach(function(end) {
         bind('f117-leg-' + end + '-' + i, 'change', function(e) {
           leg[end + 'Raw'] = e.target.value;
           leg[end + 'Local'] = PB.legacy.far117.parseFlexMins(e.target.value, false);
           if (e.target.value.trim() && leg[end + 'Local'] == null) e.target.setAttribute('aria-invalid', 'true'); else e.target.removeAttribute('aria-invalid');
-          placeLegs(F.legs);
-          saveState();
-          $('f117-leg-note-' + i).textContent = timesMissing(leg);
-          $('f117-latt-block').value = lattBlockText();
-          recalc(root);
+          done();
         });
       });
     });
@@ -6391,13 +6416,17 @@ PB.helpCard = (function() {
     root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
   }
 
-  // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD' (this year), or null.
+  // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD', or null.
   function dutyDateFrom(parsed) {
     var MO = {JAN:'01',FEB:'02',MAR:'03',APR:'04',MAY:'05',JUN:'06',
               JUL:'07',AUG:'08',SEP:'09',OCT:'10',NOV:'11',DEC:'12'};
     var mm = parsed && parsed.dateStr ? parsed.dateStr.match(/^(\d{1,2})([A-Z]{3})/) : null;
     if (!mm || !MO[mm[2]]) return null;
-    return new Date().getFullYear() + '-' + MO[mm[2]] + '-' + String(mm[1]).padStart(2,'0');
+    // no year in the text: the one that brings the date nearest to today (a January duty read in December)
+    var now = new Date().getTime() / 60000, year = new Date().getFullYear();
+    var dates = [year, year - 1, year + 1].map(function(y) { return y + '-' + MO[mm[2]] + '-' + String(mm[1]).padStart(2,'0'); });
+    var away = function(d) { return Math.abs(APTTZ.dayStart(d) + 720 - now); };
+    return dates.reduce(function(best, d) { return away(d) < away(best) ? d : best; });
   }
 
   // Duty text → legs with local and Z times.
@@ -6406,6 +6435,7 @@ PB.helpCard = (function() {
       return {
         flight:    leg.flight,
         noTimes:   !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
+        badApt:    { dep: !aptRead(leg.depApt), arr: !aptRead(leg.arrApt) },      // the pilot can correct them
         depApt:    leg.depApt,
         arrApt:    leg.arrApt,
         depLocal:  leg.depLocalHHMM ? (parseInt(leg.depLocalHHMM.slice(0,2))*60 + parseInt(leg.depLocalHHMM.slice(2,4))) : null,
@@ -6416,14 +6446,16 @@ PB.helpCard = (function() {
     }));
   }
 
-  // Airports in the legs whose time zone the app doesn't know (asked one by one).
+  function aptRead(code) { return /^[A-Z]{3}$/.test(code || ''); }
+
+  // Airports in the legs whose time zone the app doesn't know (asked one by one). One that wasn't read is no question of its zone.
   function unknownAirports(legs) {
     var unknown = [];
     legs.forEach(function(l) {
       if (!airportClock(l.depApt)) unknown.push(l.depApt);
       if (!airportClock(l.arrApt)) unknown.push(l.arrApt);
     });
-    return unknown.filter(function(v,i,a){return a.indexOf(v)===i;});
+    return unknown.filter(function(v,i,a){return a.indexOf(v)===i && aptRead(v);});
   }
 
   function setOcrStatus(root, text, hide) {
@@ -6513,9 +6545,28 @@ PB.helpCard = (function() {
       var dep = hm[4].toUpperCase();
       var arr = hm[6].toUpperCase();
       if (!reservedWords.includes(dep) && !reservedWords.includes(arr)) {
-        headers.push({ depApt: dep, arrApt: arr, pos: hm.index, flight: hm[1].toUpperCase() + cleanDigits(hm[2]), sure: looksLikeFlight(hm, dep, arr) });
+        headers.push({ depApt: dep, arrApt: arr, pos: hm.index, end: hdrRe.lastIndex, flight: hm[1].toUpperCase() + cleanDigits(hm[2]), sure: looksLikeFlight(hm, dep, arr) });
       }
     }
+
+    // A flight line with an airport that can't be read ("MC0-LGA", "MC0LGA"): one of the two isn't three letters. Kept as read.
+    // With a colon or a dash, or next to an airport the app knows
+    var badRe = /(^|[^A-Za-z0-9])([A-Z]{2})\s*([0-9IO]{2,4})(\s*[:.]?\s*)([A-Z0-9|!$€&@?]{3}(?=[A-Z0-9|!$€&@?]{3}(?![A-Za-z0-9]))|[A-Z0-9|!$€&@?]{2,4})(\s*[-–]\s*|[ \t]*)([A-Z0-9|!$€&@?]{2,4})(?![A-Za-z0-9])/g;
+    var clean = function(c) { return /^[A-Z]{3}$/.test(c); };
+    var clear = headers.slice();
+    while ((hm = badRe.exec(text)) !== null) {
+      var from = hm[5], to = hm[7], at = hm.index + hm[1].length, stop = badRe.lastIndex;
+      var colon = hm[4].indexOf(':') >= 0, dash = /[-–]/.test(hm[6]);
+      var letters = /[A-Z]/.test(from) && /[A-Z]/.test(to) && !/^\d+[A-Z]{3}$/.test(from) && !/^\d+[A-Z]{3}$/.test(to);
+      var knows = function(c) { return typeof APTTZ !== 'undefined' && clean(c) && APTTZ.known(c); };
+      var fits = clean(from) || clean(to) || (from.length === 3 && to.length === 3);
+      if (letters && fits && !(clean(from) && clean(to)) && !reservedWords.includes(from) && !reservedWords.includes(to) &&
+          (dash || (from.length === 3 && to.length === 3 && (colon || knows(from) || knows(to)))) &&
+          !clear.some(function(h) { return h.pos < stop && h.end > at; })) {
+        headers.push({ depApt: from, arrApt: to, pos: at, flight: hm[2] + cleanDigits(hm[3]), sure: true });
+      }
+    }
+    headers.sort(function(a, b) { return a.pos - b.pos; });
 
     var depRe = /Dep\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
     var arrRe = /Arr\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
@@ -6551,7 +6602,9 @@ PB.helpCard = (function() {
 
       // no times: still a flight, unless the same one stands somewhere else too (a list above the details)
       var again = function(h, k) {
-        if (k === i || h.flight !== hdr.flight || h.depApt !== hdr.depApt || h.arrApt !== hdr.arrApt) return false;
+        if (k === i || h.flight !== hdr.flight) return false;
+        var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
+        if (!(sameFrom && sameTo) && !(sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) && !(sameTo && !(clean(h.depApt) && clean(hdr.depApt)))) return false;
         var to = k + 1 < headers.length ? headers[k+1].pos : null;
         return k < i || !!(firstAfter(allDeps, h.pos, to) || firstAfter(allArrs, h.pos, to));
       };
@@ -6979,6 +7032,7 @@ PB.helpCard = (function() {
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
         noBlock: blockLegs.filter(function(l) { return !(l.blockMins || plannedBlock(l)); }).length,
+        day0: APTTZ.dayStart(F.dutyDate || todayISO()),
         endRead: !!lastOpLeg && lastOpLeg.arrZ != null,
         offsetMins: depOffset,
         baseOffset: baseOffset,
@@ -7141,7 +7195,7 @@ PB.helpCard = (function() {
           '</div>',
         '</div>',
         unsureNote(r),
-        r.legs.map(timesMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
+        r.legs.map(legMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
         '<div class="f117-summary">',
           stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
           stat('Max block',         legacy.formatTime(r.maxBlock)),
@@ -7336,6 +7390,9 @@ PB.helpCard = (function() {
     ].join('');
   }
 
+  // Now in the minutes of this result: from 00:00Z of its duty date, so another day is another number
+  function nowOf(r) { return Math.floor(new Date().getTime() / 60000) - r.day0; }
+
   // ---- Countdown ----
   function startCountdown(root) {
     if (F._countdownTimer) { clearInterval(F._countdownTimer); }
@@ -7349,27 +7406,25 @@ PB.helpCard = (function() {
     if (!r || (r.LATT_Z == null && r.PUSH_Z == null)) return;
     var legacy = PB.legacy.far117;
 
-    var nowZ = new Date();
-    var nowZMins = nowZ.getUTCHours() * 60 + nowZ.getUTCMinutes();
-    var nowOff = r.depAt(nowZ.getTime() / 60000 - APTTZ.dayStart(F.dutyDate || todayISO()));   // of now, not of the duty date
+    var now = nowOf(r), nowOff = r.depAt(now);         // of now, not of the duty date
     var offLabel = legacy.offsetLabel(nowOff);
-    var nowLocal = legacy.zuluMinsToLocal(nowZMins, nowOff);
+    var nowLocal = legacy.zuluMinsToLocal(now, nowOff);
 
     function cd(targetMins) {
-      var wrapped = ((targetMins % 1440) + 1440) % 1440;
-      var delta = wrapped - nowZMins;
-      if (delta >  720) delta -= 1440;
-      if (delta < -720) delta += 1440;
-      if (delta < 0) {
-        return '<span style="color:var(--danger); font-weight:600;">PAST (' + fmtElapsed(Math.abs(delta)) + ' ago)</span>';
-      }
+      var delta = targetMins - now;
+      if (delta < 0) return '<span style="color:var(--danger); font-weight:600;">PAST ' + fmtElapsed(-delta) + '</span>';
       var color = delta < 30 ? 'var(--danger)' : delta < 60 ? 'var(--warning)' : 'var(--success)';
       return '<span style="color:' + color + '; font-weight:600;">' + fmtElapsed(delta) + '</span>';
     }
 
     var parts = [
-      '<span>Now: <b>' + pad2(nowZ.getUTCHours()) + ':' + pad2(nowZ.getUTCMinutes()) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>'
+      '<span>Now: <b>' + APTTZ.fmtHHMM(now) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>'
     ];
+    // No duty date: it is today's, unless one that began yesterday could still be running
+    if (r.unsure.noDate && now < r.reportZ && now + 1440 < r.llbiZ) {
+      el.innerHTML = parts[0] + '<span>Enter the duty date for the countdown.</span>';
+      return;
+    }
     if (r.PUSH_Z != null) parts.push('<span>To pushback: ' + cd(r.PUSH_Z) + '</span>');
     if (r.LATT_Z != null) parts.push('<span>To LATT: ' + cd(r.LATT_Z) + '</span>');
     el.innerHTML = parts.join('');
@@ -7485,14 +7540,7 @@ PB.helpCard = (function() {
     if (windowZ <= 0) return '';
 
     // Current time in Z
-    var nowUTC = new Date();
-    var nowZ   = nowUTC.getUTCHours() * 60 + nowUTC.getUTCMinutes();
-    // Adjust for day wrap relative to reportZ
-    var nowZadj = null;
-    for (var dOff = -1; dOff <= 2; dOff++) {
-      var test = nowZ + dOff * 1440;
-      if (test >= reportZ && test <= llbiZ) { nowZadj = test; break; }
-    }
+    var nowZ = nowOf(r), nowZadj = nowZ >= reportZ && nowZ <= llbiZ ? nowZ : null;      // only while the duty runs
 
     var W = 600, H = 120, pad = 44, barY = 58, barH = 12;
     var barX = pad, barW = W - pad * 2;

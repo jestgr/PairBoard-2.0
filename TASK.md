@@ -7,7 +7,7 @@ Checked at the start: v2.0.32 is live.
 What is on the screen is what counts, or there is no result; reserve, trade and bid-period rules as in the contract.
 
 ## Done when
-- [x] Sections 1-10 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
+- [x] Sections 1-11 done, one commit each, tests first; `npm run check && npm test` pass; help, version, CHANGELOG, DECISIONS updated.
 - [x] Report: LATT old and new for three examples; what Android must take over.
 
 ## Progress
@@ -23,6 +23,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 - [x] 9 LATT for the chosen leg alone (corrects 8); limit follows the legs at once
 - [x] 9, updated: takeoff from flight time and taxi in; taxi out only for the pushback
 - [x] 10 A flight line without times counts and is said; a takeoff only from flight time and taxi in
+- [x] 11 Countdown by full moments; a misread airport counts and is said
 
 ## Open questions
 None. Several legs: answered by the Office Manager, done as sections 8 and 9.
