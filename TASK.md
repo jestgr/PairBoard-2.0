@@ -1,6 +1,27 @@
-# TASK: "How to use PairBoard" in Settings, kept true by a test (task/brief-pairboard-help) — CURRENT
+# TASK: Res Coverage shows the right months (task/brief-pairboard-coverage-months) — CURRENT
 
-Brief (Office Manager, 29 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-help.md. From `main` v2.0.29. New version v2.0.30.
+Brief (Office Manager, 29 Dec 2026): BRIEF-pairboard-coverage-months.md. From `main` v2.0.30. New version v2.0.31. No push, no merge.
+
+## Goal
+Current and next month follow the bid periods and today's date; numbers never stand under a wrong month.
+
+## Done when
+- [ ] Current / next from the app's bid period table and today (31 Dec is JAN)
+- [ ] An import goes to its month; another month or an unread one asks, nothing is overwritten silently
+- [ ] Time moves on: next becomes current with days and marks; a past month goes with a line saying so
+- [ ] Old saved `SEP` / `OCT` defaults get the right months; saved days keep their own month
+- [ ] Reset clears the month's trade marks; Manual Seed fills the right month and days
+- [ ] Trade verdict unchanged; `PBX.coverage` names and ids unchanged; TASK.md has no server names or outside paths
+- [ ] Tests, help, v2.0.31, CHANGELOG, DECISIONS
+
+## Progress
+
+## Open questions
+None.
+
+# TASK: "How to use PairBoard" in Settings, kept true by a test (task/brief-pairboard-help)
+
+Brief (Office Manager, 29 Dec 2026): BRIEF-pairboard-help.md. From `main` v2.0.29. New version v2.0.30.
 No push, no merge.
 
 ## Goal
@@ -24,7 +45,7 @@ None.
 
 # TASK: The web app gets what only the Android app has (task/brief-pairboard-web-extras) — done, in `main` (v2.0.29)
 
-Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-web-extras.md. From `main` 78dfba6 (v2.0.28).
+Brief (Office Manager, 28 Dec 2026): BRIEF-pairboard-web-extras.md. From `main` 78dfba6 (v2.0.28).
 Rules are ported from pairboard-android (task/brief-pairboard-android-obtainium, 4ee53e1), not redesigned. No push, no merge. Port 5103 is left alone.
 
 ## Goal
@@ -61,8 +82,8 @@ None.
 
 # TASK: Rotation view + screenshot reading that is ready (task/brief-pairboard-rotation-view) — done, live in v2.0.28
 
-Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-view.md. From `main` b6c56c5 (v2.0.27).
-Drawings: /home/dev/apps/homelab-audit/ideas/rotation-look/ (look and behavior, not code). No push, no merge. Port 5103 is left alone.
+Brief (Office Manager, 28 Dec 2026): BRIEF-pairboard-rotation-view.md. From `main` b6c56c5 (v2.0.27).
+Drawings: rotation-look/ (look and behavior, not code). No push, no merge. Port 5103 is left alone.
 
 ## Goal
 The trip that was read is shown as day bars under a map; a tap opens a day and lights up its legs. Nothing the page shows now gets lost,
@@ -99,7 +120,7 @@ None that block.
 
 # TASK: Rotation check, as planned vs as flown, part 1 (task/brief-pairboard-rotation-check) — done, live in v2.0.27
 
-Brief (Office Manager, 28 Dec 2026): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-rotation-check.md. From `main` 05996d1.
+Brief (Office Manager, 28 Dec 2026): BRIEF-pairboard-rotation-check.md. From `main` 05996d1.
 No push, no merge until Jeff has tested. Jeff is flying: careful option, write it down, go on.
 
 ## Goal
@@ -146,7 +167,7 @@ real trip CR was exactly the package's TAFB);
 
 # TASK: right airport time zones in FAR 117 (task/brief-pairboard-far117-timezones) — done, live in v2.0.26
 
-Brief (Office Manager, 28 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-far117-timezones.md. From `main` 05996d1, goes live before
+Brief (Office Manager, 28 Dec): BRIEF-pairboard-far117-timezones.md. From `main` 05996d1, goes live before
 the rotation check. No push, no merge until Jeff has tested.
 
 ## Goal
@@ -202,7 +223,7 @@ None that block.
 
 # TASK: Check-Out Time filter = clock time (task/brief-pairboard-checkout-filter) — done, live in v2.0.23
 
-Brief (Jeff agreed 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-checkout-filter.md. From `main` 8575e72.
+Brief (Jeff agreed 25 Dec): BRIEF-pairboard-checkout-filter.md. From `main` 8575e72.
 No push, no merge until Jeff has tested.
 
 ## Goal
@@ -239,7 +260,7 @@ None that block. Seen, not changed: see the summary.
 
 # TASK: Trip dates, three follow-ups (task/brief-pairboard-trip-dates-2) — done, live in v2.0.22
 
-Brief (Jeff's answers, 25 Dec): /home/dev/apps/homelab-audit/ideas/BRIEF-pairboard-trip-dates-2.md. On top of
+Brief (Jeff's answers, 25 Dec): BRIEF-pairboard-trip-dates-2.md. On top of
 task/trip-dates (c1e5791, not merged); both go to `main` together after Jeff tested. No push, no merge.
 
 ## Goal
@@ -403,7 +424,7 @@ each tagged "Day X of Y".
 
 ## Progress
 - [x] TASK.md written from the brief and the recent history
-- [x] Day view switch (561803b), CACHE v2.0.16. Check: /home/dev/data/pairboard-android/tools/ui_dayview.py —
+- [x] Day view switch (561803b), CACHE v2.0.16. Check: (private) tools/ui_dayview.py —
       Dec 10: Starts 10 / Touches 38, 10 first then divider then 28 tagged; length pills follow the switch;
       choice kept after reload; phone width OK; no page errors. (First run found the switch squeezed to 0 height
       by a long list: fixed with flex-shrink:0.)
@@ -449,7 +470,7 @@ Fix 14369ca, CACHE v2.0.15.
 
 ## Checks
 - npm run check (38) + npm test (54 pass)
-- /home/dev/data/pairboard-android/tools/ui_far117.py (old vs new): old = no window + "ensureModal is not defined";
+- (private) tools/ui_far117.py (old vs new): old = no window + "ensureModal is not defined";
   new = window opens/closes, legs "06:15 L 11:15Z → 08:00 L 13:00Z", date 2026-12-06, unknown QQX asked, leg
   markers on the timeline, 30/168 calculates, page remembered, FDP values kept, no page errors
 - Android golden smoke run against this web app: all OK (the phone's bridge still works with it)
@@ -469,7 +490,7 @@ Jeff (10 Nov, phone): NYC package loaded and NYC in Settings, sidebar still said
 Cause: `updateSidebarDatablock` read `appState.base` (never set) with fallback 'ATL', and equipment the same way
 with '73N'. Fix (328094a): package `baseCityCode` / `aircraftCode` first, then Settings, else '—'; `aircraftCode` now
 loaded in `loadAllData`; sidebar redrawn after load and when Settings base/equipment change. CACHE v2.0.14.
-Check: `/home/dev/data/pairboard-android/tools/ui_sidebar.py` (new: Base NYC after import and after reload).
+Check: `(private) tools/ui_sidebar.py` (new: Base NYC after import and after reload).
 
 ## Done when
 Jeff OKs the preview → merge to main → Jeff pushes. A package imported before the bug-4 fix may have ATL
@@ -504,12 +525,12 @@ bumped; Jeff OKs the preview; merged to main (Jeff pushes).
 - [x] 7 Calendar heat map (fc9d680): `Array.from(dayCountMap.values())` (was `[].slice.call` on an iterator = []).
 - [x] Tests `tests/format/time_and_base.test.js` (54 green); CACHE_VERSION v2.0.13.
 - Browser check old (main) vs new, real package, private: 
-  `/home/dev/apps/pairboard-android/tools/.venv/bin/python /home/dev/data/pairboard-android/tools/ui_webbugs.py`
+  `python (private) tools/ui_webbugs.py`
   Results: base ATL→NYC; Avg Credit 0.0h→19.5h; heat shades all-darkest→3 shades; pay grid 6→18 cells with
   Total inside; tap kept after reload False→True. No page errors.
 - [x] Preview OK'd by Jeff, merged to main 1e8a368.
 - Then (Jeff's plan for this run): Android — sync web copy, update tools/golden.py, "+ If" / report options /
-  Prefer Off order on the native Filters screen, debug build. See /home/dev/apps/homelab-audit/PASSDOWN.md.
+  Prefer Off order on the native Filters screen, debug build. See the homelab PASSDOWN.
 
 ## Open questions
 None.
@@ -525,9 +546,9 @@ Bid lines are kept as structured data so a later on-board LLM can read filters +
 Nothing is merged or pushed without Jeff testing the preview and saying OK.
 
 ## Sources (read, not in git)
-/home/dev/data/pairboard-rag/lab/clean/: PBS-Reference-Handbook (v4 Feb 2025), navblue-pbs-bidder-guide (21-3),
+the private reference folder: : PBS-Reference-Handbook (v4 Feb 2025), navblue-pbs-bidder-guide (21-3),
 pbs-basics, pbs-quick-start, pbs-notepad-19-04/05. Test bid (personal, never in git):
-/home/dev/data/pairboard-android/test-bids/jeff-dec-2026.txt.
+(private) test-bids/jeff-dec-2026.txt.
 
 ## PBS rules this must follow (from the sources)
 - A bid = bid groups (Pairing, Reserve, …) of numbered lines; numbering runs across groups (group header is a
@@ -604,7 +625,7 @@ Later (not this task): on-board LLM reads filters + intent → writes the bid do
     ≥/≤ become >/< one minute (or one unit) further out; commutable alone = two Avoid lines; has-dh-position
     has no PBS line (note).
   - Old-vs-new check on the real package (private, outside git):
-    `/home/dev/apps/pairboard-android/tools/.venv/bin/python /home/dev/data/pairboard-android/tools/diff_filters.py`
+    `python (private) tools/diff_filters.py`
     117 cases; the only differences are the 10 Award cases named above (marked 0 → marked N), as intended.
   - Builder (FILTER BUILDER block): "+ If" on every ladder row except Prefer Off → `pbAddIf(idx)` sets the
     module-level `stackTarget`; the type picker then hides Prefer Off, forms hide the Mode toggle
@@ -612,7 +633,7 @@ Later (not this task): on-board LLM reads filters + intent → writes the bid do
     {type, subtype, params} into that line's `and`. `pbRemoveIf(idx, j)` removes one If. `filterDescription`
     and `ifDescription` (also `window.pbIfDescription`) show every If. `pbOpenFiltersPanel` clears `stackTarget`.
   - Tests: `tests/filters/filter_matching.test.js`, `tests/bid/from_filter.test.js` (41 tests green).
-    Browser walk-through (private, outside git): `…/.venv/bin/python /home/dev/data/pairboard-android/tools/ui_stack.py`
+    Browser walk-through (private, outside git): `python (private) tools/ui_stack.py`
   - **Step 2 done (5f73332, engine e35862d).** Not done on purpose, belongs to step 3: `pbGeneratePBSReport` does not
     know about `and` yet, so today's report prints a stacked filter as its first If only. Step 3 replaces the
     report with `PB.bid.linesFromFilter` + `PB.bid.render`. Android: the native filter list shows the stacked
@@ -625,14 +646,14 @@ Later (not this task): on-board LLM reads filters + intent → writes the bid do
   `window.pbBuildBid()`; options live in `_appStateRef.bidOptions` (memory only until step 5) and change through
   `window.pbReportOpt(key, value)`. The old invented lines are gone. The modal keeps the ids the Android bridge
   reads (`#pb-panel-interactive` = one box per bid group + summary last, `#pb-raw-script-area`); checked with
-  `/home/dev/data/pairboard-android/tools/ui_report.py`. Android's golden check still expects the old script text
+  `(private) tools/ui_report.py`. Android's golden check still expects the old script text
   ("Line 1: Prefer layovers in XXA") → update tools/golden.py at step 7. 47 tests green.
 - **Step 4 done (69bfc14).** Prefer Off form has no Mode toggle (always mode 'avoid'); dates are stored ISO
   ('YYYY-MM-DD') in tap order, days as numbers 0-6 in tap order (never sorted: order = PBS priority); range has
   `params.reverse`. Old filters with 'DEC25' dates still match while browsing and print via
   `PB.bid.isoFromKey(key, periodStart)`; `linesFromFilter(f, ctx)` / `fromFilters(filters, options, ctx)` take
   `ctx = {periodStart}`. Ladder shows an "OFF" badge and the PBS line. Walk-through:
-  `/home/dev/data/pairboard-android/tools/ui_preferoff.py`. 49 tests green.
+  `(private) tools/ui_preferoff.py`. 49 tests green.
   Known: an OLD Prefer Off filter saved with mode 'award' still does nothing while browsing (as on main) but
   prints a Prefer Off line; step 5's import can turn such filters into mode 'avoid'.
 - **Step 5 done (6482fc4).** `PB.bid.savedForm(filters, options)` → {app:'pairboard-bid', version:1, filters,
@@ -642,20 +663,20 @@ Later (not this task): on-board LLM reads filters + intent → writes the bid do
   above `loadAllData`), called at the end of every `applyFilters` and from `pbReportOpt`; writes only when changed
   and only after the saved copy was read. Read back in `loadAllData` (results[16]). Not in PAIRING_META_KEYS on
   purpose: loading a new month keeps the bid. Export file: pairboard-bid.json. Browser check:
-  `/home/dev/data/pairboard-android/tools/ui_saved.py` (12 checks). 52 tests green.
+  `(private) tools/ui_saved.py` (12 checks). 52 tests green.
 - **Step 6 done (005502a), except bug #8 (waits for Jeff's OK).** `filterDescription` now returns the PBS line(s)
   from `PB.bid.linesFromFilter` (same text as the report; commutable shows its two Avoid lines; ≥/≤ shown as PBS
   writes them; HHH:MM; Duty Legs Any/Every as the filter really tests; Departing On / Layover On with day
   names). The old text lives on as `plainDescription` for filters PBS has no line for (deadhead position,
   layover date range: marked "PairBoard only"). Badge and Mode toggle say "Award", not "Prefer" (data-v unchanged,
   so Android's form driving still works). Landings In already counts deadhead legs and now says so. No matching
-  changed. Old-vs-new wording list: `/home/dev/data/pairboard-android/tools/descriptions.py`.
+  changed. Old-vs-new wording list: `(private) tools/descriptions.py`.
 - **Bug #8 fixed (221c90e, Jeff OK'd 2026-11-10):** `pbCommitDH` Position=Any always saves value:true. Filters saved
-  before keep what they say. Check: `/home/dev/data/pairboard-android/tools/ui_dh.py`.
+  before keep what they say. Check: `(private) tools/ui_dh.py`.
 - **Step 7 in progress:** CACHE_VERSION v2.0.12 committed (289f1fb), all browser checks green, preview
-  started 2026-11-10 on port 5103 — waiting for Jeff's OK to merge. Then: bump CACHE_VERSION in sw.js (done); run all browser checks in /home/dev/data/pairboard-android/tools
+  started 2026-11-10 on port 5103 — waiting for Jeff's OK to merge. Then: bump CACHE_VERSION in sw.js (done); run all browser checks in (private) tools
   (diff_filters, ui_stack, ui_report, ui_preferoff, ui_saved); preview for Jeff
-  (`python3 -m http.server 5103 --bind 0.0.0.0` from the repo root → http://192.168.68.85:5103, stop it after);
+  (`python3 -m http.server 5103 ` from the repo root, stop it after);
   Jeff's OK → merge to main (Jeff pushes). Then Android: sync web copy, update tools/golden.py report/description
   expectations, "+ If" + report options in the native Filters screen.
   - Known web bug to keep as is until step 6 (#8 on Jeff's reminder list): Deadhead builder, Mode=Avoid +
