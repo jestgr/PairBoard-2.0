@@ -17,7 +17,7 @@ No usable FAR 117 limit when another limit is broken; reserve simulator by the A
 - [x] 4 PBS text
 - [x] 5 Trips that end after midnight
 - [x] Version v2.0.34, help, docs
+- [x] 6 Answers: PVPP two days, no short run beside an absence; Res Coverage import dates
 
 ## Open questions
-1. PVPP: does it fill one calendar day or two (48 hours)? Now one day, one X-day.
-2. On-call days between an X-day and vacation, fewer than the minimum: allowed (as now) or not?
+None. PVPP and the short run were answered in section 6 of the brief.

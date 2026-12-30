@@ -5172,7 +5172,7 @@ PB.help = {
       { b: 'The PDF', t: 'read it and find text, offline too.', at: [['Find', 'id="pdfv-found"']] }
     ],
     res_coverage: [
-      { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
+      { b: 'Coverage', t: 'Import Screenshot or Paste Text; type numbers where it shows ?.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
       { b: 'Trades', t: 'tap days: will the trade go through, and by which rule?' },
       { b: 'Released after midnight', t: 'select that next day too.' },
       { b: 'Days you work either way', t: 'don\'t select them.' },
@@ -14883,14 +14883,13 @@ PB.rotationView = (function() {
     if (list.length === 0) return { ok: true, errors: errors, notes: notes };
     var ruleName = 'rule ' + String(s.resRule).split(/[\/·\-\s]+/).filter(Boolean).join('-');
 
-    // Per day: 'R' on call, 'W' other work (CQ, training, a carry-in trip), 'X' X-day, 'ALP', 'A' other absence
+    // Per day: 'R' on call, 'W' other work (CQ, training, a carry-in trip), 'X' X-day (PTP and PVPP days too), 'A' absence
     var preAwards = (window._appStateRef && window._appStateRef.preAwards) || new Map();
     var sched = list.map(function(d) {
       var t = dayTypeAt(d.key);
-      if (t) return t.k === 'xday' ? 'X' : t.k === 'alp' ? 'ALP' : t.work ? 'W' : 'A';
+      if (t) return t.k === 'xday' || t.k === 'pre' ? 'X' : t.work ? 'W' : 'A';
       if (!preAwards.has(d.key)) return 'R';
-      var pa = preAwards.get(d.key);
-      return pa === 'ALP' ? 'ALP' : pa === 'TRAINING' ? 'W' : 'A';
+      return preAwards.get(d.key) === 'TRAINING' ? 'W' : 'A';
     });
     var isWork = function(c) { return c === 'R' || c === 'W'; };
     var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -14919,11 +14918,9 @@ PB.rotationView = (function() {
 
       if (length > rule.maxWork) errors.push(name + '; ' + ruleName + ' allows at most ' + rule.maxWork + '.');
 
-      // Too short is allowed for a run that goes on after the period, for work alone (CQ, a carry-in trip), and as before
-      // next to an absence other than ALP. On-call days next to other work count together with it.
-      var left = first ? 'X' : sched[r.start - 1], right = sched[r.end + 1];
-      var mustBeLong = !last && sched.slice(r.start, r.end + 1).indexOf('R') >= 0 &&
-        (left === 'ALP' || right === 'ALP' || (left === 'X' && right === 'X'));
+      // Too short is allowed for a run that goes on after the period and for work alone (CQ, a carry-in trip), whatever
+      // stands beside it. On-call days next to other work count together with it.
+      var mustBeLong = !last && sched.slice(r.start, r.end + 1).indexOf('R') >= 0;
       var tooShort = mustBeLong && length < rule.minWorkRow;
       if (tooShort && known) errors.push(name + '; ' + ruleName + ' needs at least ' + rule.minWorkRow + '.');
       if (!known && (tooShort || (length <= rule.maxWork && length + 31 > rule.maxWork))) {
@@ -15276,7 +15273,7 @@ PB.rotationView = (function() {
       shortCallDays: shortCallDays, bracket72: bracket72, prorationCol: prorationCol,
       source: source,
       // Allowances for sim — number of cells you can place per type
-      allow: { xday: xdays - pre, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other, carry: carry, pre: pre },      // a PTP day and a PVPP each use one X-day
+      allow: { xday: xdays - pre, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other, carry: carry, pre: pre },      // each PTP day uses one X-day, a PVPP two (48 hours)
       guarDec: guarDec
     };
     simState.calc = calc;
@@ -15288,7 +15285,7 @@ PB.rotationView = (function() {
       '<div class="card"><div class="card__header"><h3 class="card__title">Absence & Leave Days This Period</h3></div>' +
         '<div class="card__body">' +
           '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">' +
-            'Enter days where you are not available. ALP, CQ and carry-in days don\'t cut your X-days. PTP / PVPP: 1 for a pre-training day, 1 for the 48 hours before vacation; each uses one X-day. ' +
+            'Enter days where you are not available. ALP, CQ and carry-in days don\'t cut your X-days. PTP / PVPP: 1 for each pre-training day, 2 for the 48 hours right before a vacation; only days in this period. Each uses one X-day. ' +
             'Numbers persist while the app is open and feed the X-Day Simulator.</div>' +
           '<div class="field-row" style="display:flex;flex-wrap:wrap;gap:8px;">' +
             absField('Vacation','vac') + absField('CQ','cq') + absField('Qual','qual') +
@@ -18416,7 +18413,9 @@ PB.rotationView = (function() {
       position: null,
       bidPeriod: null,
       asOf: null,
-      days: []
+      days: [],
+      noDate: [],     // dates that don't exist, left out
+      unclear: []     // dates read twice with different numbers: kept without numbers
     };
 
     // Header patterns
@@ -18437,9 +18436,9 @@ PB.rotationView = (function() {
     cleaned = cleaned.replace(/\b[l|I]([0-9][A-Za-z]{3})\b/g, '1$1');
 
     // Day tuples: Date (DDMMM), Reqd (integer), Avail (integer)
-    var dayRegex = /\b([0-3]?[0-9])\s*([A-Za-z]{3})\b[|\s]+(\d+)[|\s]+(\d+)\b/g;
+    var dayRegex = /\b([0-9]{1,2})\s*([A-Za-z]{3})\b[|\s]+(\d+)[|\s]+(\d+)\b/g;
     var m;
-    var seenDates = {};
+    var seenDates = {}, now = todayIdx();
     var monthCounts = {};
     var validMonths = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
@@ -18450,15 +18449,25 @@ PB.rotationView = (function() {
       var avail = parseInt(m[4], 10);
 
       if (validMonths.indexOf(mon) === -1) continue;
-      if (dayNum < 1 || dayNum > 31) continue;
 
       var dateStr = (dayNum < 10 ? '0' + dayNum : '' + dayNum) + mon;
-      if (seenDates[dateStr]) continue;
-      seenDates[dateStr] = true;
+      var cal = nearIdx(mon, now);
+      if (dayNum < 1 || dayNum > new Date(Math.floor(cal / 12), cal % 12 + 1, 0).getDate()) {
+        if (res.noDate.indexOf(dateStr) < 0) res.noDate.push(dateStr);
+        continue;
+      }
+      var seen = seenDates[dateStr];
+      if (seen) {
+        if (seen.reqd !== null && (seen.reqd !== reqd || seen.avail !== avail)) {
+          seen.reqd = seen.avail = seen.margin = null;
+          res.unclear.push(dateStr);
+        }
+        continue;
+      }
 
       monthCounts[mon] = (monthCounts[mon] || 0) + 1;
 
-      res.days.push({
+      res.days.push(seenDates[dateStr] = {
         date: dateStr,
         dayNum: dayNum,
         month: mon,
@@ -18662,8 +18671,19 @@ PB.rotationView = (function() {
     });
   }
 
+  // What an import left out or couldn't decide, for its message
+  function importDoubts(parsed) {
+    var noDate = parsed.noDate || [], unclear = parsed.unclear || [];
+    return (noDate.length ? ' Left out, no such date: ' + noDate.join(', ') + '.' : '') +
+      (unclear.length ? ' Read twice with different numbers: ' + unclear.join(', ') + '. No numbers there until you type them in (Edit Values).' : '');
+  }
+
   function applyParsedText(text, targetMonthKey) {
     var parsed = parseCoverageText(text);
+    if (parsed && !parsed.days.length && parsed.noDate.length) {
+      toast('Nothing imported.' + importDoubts(parsed), 'warning');
+      return;
+    }
     if (!parsed || parsed.days.length === 0) {
       toast('Could not find Reserve table columns in text/screenshot', 'warning');
       return;
@@ -18715,7 +18735,7 @@ PB.rotationView = (function() {
     pruneTrades();
     saveState();
     renderModule(_root);
-    toast('Imported ' + parsed.days.length + ' days for ' + mon + ' coverage.' + replaced, 'success');
+    toast('Imported ' + parsed.days.length + ' days for ' + mon + ' coverage.' + replaced + importDoubts(parsed), importDoubts(parsed) ? 'warning' : 'success');
   }
 
   // A month stands in one place only.

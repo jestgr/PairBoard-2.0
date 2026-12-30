@@ -62,6 +62,36 @@ test('CQ and a carry-in trip may stand alone; on-call days attached to them fill
   passes('4/99/3', 'XQQXRRRR');
 });
 
+test('no short on-call run beside any absence; only one that reaches the period\'s end is free', () => {
+  fails('3/99/3', 'XRVVRRR', /Dec 2: 1 work day in a row.*at least 3/, 0);
+  fails('3/99/3', 'VRXRRRR', /Dec 2: 1 work day/, 0);
+  passes('3/99/3', 'RRRVRRR', 0);
+  for (const c of 'VLPQ') if (c !== 'Q') { fails('3/99/3', 'RRR' + c + 'RR' + c + 'RRR', /Dec 5–6: 2 work days/, 0); passes('3/99/3', 'RRR' + c + 'RR', 0); }
+  fails('3/99/3', 'RRVVRRR', /Dec 1–2/, 0); passes('3/99/3', 'RRVVRRR', 1);
+  assert.match(check('3/99/3', 'RRVVRRR').notes.join(), /can't be judged/);
+  passes('3/99/3', 'VCVRRR', 0);                                            // work alone
+});
+
+// A reference of its own: the rule read off the string, nothing shared with the app
+function reference(days, least, most, blocks) {
+  const short = [...days.matchAll(/R+/g)].some((m) => m[0].length < least && m.index + m[0].length < days.length);
+  const long = days.split(/[XV]+/).some((r) => r.length > most);
+  return !short && !long && days.split(/R+/).filter((b) => b.includes('X')).length <= blocks;
+}
+test('all 2,187 weeks of R, X and V with 3/99/2 agree with the reference', () => {
+  let weeks = ['']; for (let i = 0; i < 7; i++) weeks = weeks.flatMap((w) => [...'RXV'].map((c) => w + c));
+  const accepted = [], refused = [];
+  weeks.forEach((w) => { const app = check('3/99/2', w, 0).ok, ref = reference(w, 3, 99, 2); if (app && !ref) accepted.push(w); if (!app && ref) refused.push(w); });
+  assert.deepStrictEqual([weeks.length, accepted.length, refused.length], [2187, 0, 0], accepted.slice(0, 5) + ' / ' + refused.slice(0, 5));
+});
+
+test('PTP and PVPP days are X-days: one block with the vacation, and a block of their own', () => {
+  passes('3/99/1', 'RRRPPVVRRR', 0);
+  passes('3/99/1', 'RRRXPPVVXRRR', 0);
+  fails('3/99/1', 'RRRXRRRPPVVRRR', /2 X-day blocks \(Dec 4, Dec 8–11\)/, 0);
+  passes('3/99/1', 'PVVRRRR', 0);                                           // only one of the two days is in the period
+});
+
 test('pre-awards: training is work, the others are absences', () => {
   const run = (type) => { const p = open({ bidPeriodStart: '2026-12-01', bidPeriodDays: 8, resGuarantee: '74:00', resRule: '3/99/1', preAwards: new Map([['2026-12-05', type]]) });
     ['04', '06'].forEach((d) => p.reserve.state.days.xday.add('2026-12-' + d)); return p.reserve.validateReserveRules(p.state).ok; };
@@ -76,6 +106,7 @@ test('carry-in days come off the on-call days; PTP and PVPP each use one X-day',
   assert.deepStrictEqual(at({ carry: 2 }), [13, 13, 15]);
   assert.deepStrictEqual(at({ carry: 2, cq: 3 }), [13, 13, 12]);
   assert.deepStrictEqual(at({ pre: 2 }), [13, 11, 17]);
+  assert.deepStrictEqual(at({ pre: 1 }), [13, 12, 17]);
   assert.strictEqual(at({ pre: 14 }), null);
   assert.strictEqual(at({ carry: 3, vac: 28 }), null);
 });
