@@ -16,7 +16,8 @@ function block(startText) {
   if (a < 0) throw new Error(startText + ' not found in index.html');
   return html.slice(a, html.indexOf('\n})();', a) + 6);
 }
-const engineSource = block('PB.legacy.far117 = (function');
+const readTime = html.slice(html.indexOf('/* PB.readTime: start */'), html.indexOf('/* PB.readTime: end */'));
+const engineSource = readTime + block('PB.legacy.far117 = (function');
 const zonesSource = block(html.slice(html.lastIndexOf('\n(function', html.indexOf('window.APTTZ={')) + 1, html.indexOf('window.APTTZ={')));
 const pageSource = block('(function registerFar117() {');
 const restSource = block('(function register168() {');
@@ -41,7 +42,7 @@ function fakeElement() {
 
 // Opens the page with this saved state. nowUtc: the clock, for the countdown. store: other saved values (the tab, 30 / 168).
 function openPage(state, nowUtc, store) {
-  const logs = [], errors = [], modals = [], saved = {}, onPage = {};
+  const ticks = [], logs = [], errors = [], modals = [], saved = {}, onPage = {};
   const RealDate = Date;
   const now = nowUtc || '2026-12-24T18:00:00Z';
   class FixedDate extends RealDate {
@@ -50,7 +51,7 @@ function openPage(state, nowUtc, store) {
   let registered = null;
   const sb = {
     console, Intl, Date: FixedDate,
-    setInterval: () => 1, clearInterval() {}, setTimeout() {},
+    setInterval: (fn) => { ticks.push(fn); return 1; }, clearInterval() {}, setTimeout() {},
     document: { getElementById: (id) => onPage[id] || (onPage[id] = fakeElement()), querySelector: () => null, addEventListener() {}, createElement: fakeElement, body: fakeElement() },
     PB: {
       legacy: {},
@@ -92,6 +93,7 @@ function openPage(state, nowUtc, store) {
     legs() { sb._f117ToggleDH(0); sb._f117ToggleDH(0); return saved['far117.state'].legs; },
     saved: () => saved['far117.state'],
     whole: () => root.innerHTML,
+    tick: () => ticks[ticks.length - 1](),              // the countdown's 30 seconds are over
     countdown: () => el('f117-countdown').innerHTML,
   };
 }

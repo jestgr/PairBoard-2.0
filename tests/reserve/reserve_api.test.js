@@ -12,6 +12,8 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 
+const { readTimeSource } = require('./reserve_page.js');
+
 // The module is one (function() { … })(); between these two banner comments.
 function reserveModuleSource() {
   const start = html.indexOf('// RESERVE MODULE — 4 tabs');
@@ -35,7 +37,7 @@ function loadReserve(appState) {
   };
   sandbox.window = sandbox;
   sandbox._appStateRef = appState || {};
-  vm.runInNewContext(reserveModuleSource(), sandbox, { filename: 'index.html#reserve' });
+  vm.runInNewContext(readTimeSource + reserveModuleSource(), sandbox, { filename: 'index.html#reserve' });
   return { reserve: sandbox.PB.reserve, registered };
 }
 
@@ -124,6 +126,30 @@ test('Structure: every day of the period is counted once, CQ days too (P10)', ()
     Object.assign(reserve.state.inputs, { cq, vac, alp });
     const c = reserve.calcReserveStructure(Object.assign({ resGuarantee: '72:00' }, NOV));
     assert.strictEqual(c.xdays + c.onCallDays + cq + vac + alp, 30, `CQ ${cq}, vacation ${vac}, ALP ${alp}`);
-    assert.strictEqual(c.daysFor12M, 30 - cq - vac, 'only ALP counts as available for X-days');
+    assert.strictEqual(c.daysFor12M, 30 - vac, 'CQ and ALP days count as available for X-days');
+  }
+});
+
+test('Structure: CQ does not cut X-days; vacation and qualification do', () => {
+  const at = (inputs, extra) => {
+    const { reserve } = loadReserve();
+    Object.assign(reserve.state.inputs, inputs);
+    const c = reserve.calcReserveStructure(Object.assign({ resGuarantee: '73:00', extraXDay: !!extra }, NOV));
+    return [c.xdays, c.onCallDays];
+  };
+  assert.deepStrictEqual(at({}), [13, 17]);
+  assert.deepStrictEqual(at({ cq: 2 }), [13, 15]);
+  assert.deepStrictEqual(at({ cq: 2 }, true), [14, 14]);
+  assert.strictEqual(at({ vac: 7 })[0], 10);
+  assert.strictEqual(at({ qual: 16 })[0], 6);
+  assert.deepStrictEqual(at({ cq: 2, vac: 7 }), [10, 11]);
+});
+
+test('Structure: short calls are still prorated for CQ days', () => {
+  for (const [cq, days] of [[0, 30], [2, 28], [5, 25]]) {
+    const { reserve } = loadReserve();
+    reserve.state.inputs.cq = cq;
+    const table = { 30: 6, 28: 5, 25: 5 };                 // the short-call table, guarantee under 75:00
+    assert.strictEqual(reserve.calcReserveStructure(Object.assign({ resGuarantee: '73:00' }, NOV)).shortCallDays, table[days], 'CQ ' + cq);
   }
 });

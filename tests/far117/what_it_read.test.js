@@ -26,7 +26,7 @@ test('corrected and read again gives the same as the right text pasted at once',
   b.paste(RIGHT);
   const keep = ({ latt, legs, reportRaw, reportMins, depApt, dutyDate, segments }) => ({ latt, legs, reportRaw, reportMins, depApt, dutyDate, segments });
   assert.deepStrictEqual(keep(a.saved()), keep(b.saved()));
-  assert.strictEqual(a.saved().latt.blockRaw, '4:15');
+  assert.match(a.whole(), /id="f117-latt-block"[^>]*value="1:30"/);           // the first leg's block
 });
 
 test('read again with nothing in it that can be read: said, and no old flights or block time left', () => {

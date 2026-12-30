@@ -325,3 +325,28 @@
 - **Deadlines needed no change of its own**: it reads the loaded package's dates, which are corrected on loading.
 - **Split duty limits are joined only among a leg's trailing fields**, so the last-day "BLK/  MINREST" line and the hotel line are untouched. A duty's last leg has no turn: the parser clears it, and `legTurn` ignores it in saved packages.
 - **Saved packages keep their missing PWA maximum** until imported again: only the false turn is ignored. Alt: rebuild limits from saved lines (not asked).
+
+## 2026-12-30 — no wrong answer without a warning (task/brief-pairboard-safe-limits) (opus)
+- **A field that can't be read gives no result**, is marked, and is named. Alt: keep the last good value or a default: that is how a wrong limit looked right.
+- **A changed input clears the FAR 117 result** until Calculate. Alt: calculate on every key: half-typed times would flash limits. Exception: legs and segments, see below.
+- **One time reader, `PB.readTime(text, kind)`** (clock, hours, minutes). Alt: fix the old readers one by one.
+- **A day without coverage numbers has null, not 0**, and a trade with one gets no verdict. Days seeded as 0/0 by v2.0.32 in a month never imported become null.
+- **`dropSum` / `pickSum` add only the days below 0**: positive days neither cost nor help.
+- **Bid dates carry a mark `bidPeriodPrinted`** when read from a package or typed. Unmarked dates that match the old wrong table are ignored. Not covered: a saved period with one printed end and one from the old table.
+- **Segments: all legs up to the last operating one.** Only deadheads: all count. A typed number stays (`segmentsTyped`); saved by v2.0.32, a number other than the legs is taken as typed.
+- **Not acclimated takes 30 minutes off Tables B and C**, not off flight time; the 72 h / 36 h rule is said, not worked out. Alt: work it out: the app doesn't know the pilot's last days.
+- **LATT = block-in limit − flight time − taxi in** (Jeff, 30 Dec): after the takeoff only the flight and the taxi in are left. Taxi out only gives the pushback, LATT − taxi out. Alt, tried on this branch: pushback + taxi out: a longer taxi out made the takeoff later, the unsafe direction.
+- **Taxi in is never counted as 0 unseen**: a flight time without it gives no result; a typed 0 is fine.
+- **From the block alone: only the pushback** (limit − block) and a line saying what the takeoff needs (Jeff, 30 Dec). A takeoff is shown only with flight time and taxi in. The block holds both taxis, so neither taxi time is used with it. With flight time and block both there, flight time decides. `computeLATT` got the flight time as its last argument.
+- **LATT is for the chosen leg alone** (Jeff, 30 Dec): only that leg's own flight or block counts. Later legs and ground times don't count: a leg that no longer fits is taken off the pilot. Alt: the sum of all blocks (up to v2.0.32), or the planned times up to the last landing (tried on this branch): both too early for most legs.
+- **First shown: the next operating leg not yet at its planned departure**; all past: the last; duty on another day: the first. Worked out when the page is drawn and at each calculation, so the boxes always show the leg that counts. A typed time fixes its leg.
+- **The limit follows the legs on the screen**: a leg taken out (✕), a deadhead marked, another number of segments or a new duty read works out limit and LATT at once. Never guessed that legs drop off. A typed number of segments stays when a leg is taken out. "Read again" brings legs back.
+- **A flight line without times is a leg** and counts as a segment: one too few made the limit too long. It is said by the result and on the leg, which gets two boxes for its times; ✕ takes it out. Alt: only a warning: the limit would still be wrong.
+- **What counts as such a line**: capitals with a colon or a dash, or two airports the app knows; not the same flight a second time (a list above the details). Lines with times are read as before.
+- **A pasted duty gets the year that brings its date nearest to today**: the countdown now needs the right year (a January duty read in December would be "PAST" by a year).
+- **Typed times (flight, block, taxis) belong to the chosen leg** and go when another leg is chosen, taken out or marked deadhead. The read block is not saved: it comes from the leg each time.
+- **Saved by v2.0.32 with several legs: its block is dropped**, summed or typed, as nobody knows which leg it was for. With one leg a typed one stays. Not covered: legs cleared there first; the block left in the box then counts as typed.
+- **Printed block and times that don't fit together: the times count, and it is said** for the chosen leg. Without times the printed block counts; without both, no result.
+- **Local times in the LATT card**: pushback and takeoff at the airport the leg leaves, the limit where it lands, each with its code.
+- **Countdown and the timeline's "now" compare full moments** (minutes from 00:00Z of the duty date the result was worked out for). Alt: the nearest clock time: wrong beyond 12 hours. Without a duty date it is today's duty; if one begun yesterday could still be running, the countdown asks for the date.
+- **A flight line with an airport that can't be read is a leg**, kept as read, with a box to correct it; nothing is guessed, and its time zone isn't asked. Such a line: flight number, then two codes with a dash, or a colon, or one airport the app knows; at least one code has a character that isn't a letter, or not three.

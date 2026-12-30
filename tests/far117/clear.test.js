@@ -30,7 +30,7 @@ function fillAll(page, h, how) {
 const differ = (a, b, except) => assert.deepStrictEqual(Object.keys(b).filter((k) => !except.includes(k) && JSON.stringify(a[k]) === JSON.stringify(b[k])), [], 'not filled in by this test');
 
 const FDP = { 'f117-report': type('0600'), 'f117-depApt': type('MCO'), 'f117-date': type('2026-12-25', 'change'), 'f117-segs': type('4'), 'f117-crew': choose('4pilot'), 'f117-rest': choose('3'),
-  'f117-base': type('ATL'), 'f117-rap-on': tick, 'f117-rap-start': type('0300', 'blur'), 'f117-latt-block': type('2:33'), 'f117-latt-txout': type('15'), 'f117-latt-txin': type('8'), 'f117-read-text': type(TEXT + 'x') };
+  'f117-base': type('ATL'), 'f117-rap-on': tick, 'f117-rap-start': type('0300', 'blur'), 'f117-latt-block': type('2:33'), 'f117-latt-txout': type('15'), 'f117-latt-flight': type('1:35'), 'f117-latt-txin': type('8'), 'f117-not-acclimated': tick, 'f117-read-text': type(TEXT + 'x') };
 const ZONES = { XQX: { like: 'ATL' }, XQY: { mins: -300, date: '2026-12-24' } };
 
 test('FDP / LATT: after Clear everything is as on first opening, also after a reload; airport answers stay', () => {

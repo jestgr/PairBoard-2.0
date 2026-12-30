@@ -1437,6 +1437,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 
 .input:hover, .select:hover, .textarea:hover { border-color: var(--border-strong); }
 
+.input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-subtle);
@@ -2318,6 +2319,12 @@ button.cm-item:hover b { text-decoration:underline; }
 [data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
 .f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
 .f117-read .btn { height:44px; }
+.f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
+.f117-leg-time { width:64px; padding:4px 6px; min-height:32px; }
+.f117-leg-apt { width:52px; padding:4px 6px; min-height:32px; }
+.f117-leg-apt[aria-invalid="true"], .f117-leg-time[aria-invalid="true"] { border-color:var(--danger); }
+.f117-leg-note { flex-basis:100%; font-size:12px; color:var(--danger); }
+.f117-leg-note:empty { display:none; }
 .f117-read-buttons { display:flex; gap:8px; margin-top:10px; }
 /* Find similar, Compare */
 #pb-list-notes:empty { display:none; }
@@ -3322,12 +3329,31 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 32,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
-  build: '2026.12.29',
+  patch: 33,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
 };
+
+/* PB.readTime: start */
+// The one reader for times a pilot types → minutes, or null when it can't be read (the caller then gives no result).
+// A dot or colon separates hours and minutes, always two digits of minutes: ".45" = 0:45, "5.30" = 5:30; "5.75" and "5.5" are refused.
+//   'clock'    a time of day: 0300, 3:00
+//   'hours'    hours, also over 24: 76:30, 7630, 530; one or two digits alone are whole hours
+//   'minutes'  a short time: up to three digits alone are minutes, 0:20 and 0020 too
+// (Printed texts have their own strict readers: Rotation's and PB.bid's.)
+PB.readTime = function(text, kind) {
+  var s = String(text == null ? '' : text).trim(), h, m;
+  var parts = s.match(/^(\d{0,3})[.:](\d\d)$/);
+  if (parts) { h = +(parts[1] || 0); m = +parts[2]; }
+  else if (/^\d{1,3}$/.test(s) && kind === 'minutes') return +s;
+  else if (/^\d{1,2}$/.test(s) && kind === 'hours') return s * 60;
+  else if (/^\d{3,5}$/.test(s)) { h = +s.slice(0, -2); m = +s.slice(-2); }
+  else return null;
+  return m > 59 || (kind === 'clock' && h > 23) ? null : h * 60 + m;
+};
+/* PB.readTime: end */
 
 PB.forceUpdate = function() {
   if (typeof toast === 'function') toast('Force pulling update v' + PB.version.toString() + '…', 'info');
@@ -4745,49 +4771,9 @@ PB.legacy.far117 = (function() {
   };
 
   // ── Time parsing ────────────────────────────────────────────────
-  // Accepts: "HHMM", "HH:MM", "HH.MM", "H:MM", decimal hours like "1.5"
-  // Returns minutes, or null if unparseable. Set durationMode=true for
-  // durations (allows values >= 24:00). Returns null for negatives.
+  // Minutes, or null: PB.readTime. durationMode: a short time (taxi), digits alone are minutes.
   function parseFlexMins(str, durationMode) {
-    if (str == null) return null;
-    var s = String(str).trim();
-    if (!s) return null;
-
-    // HH:MM or H:MM
-    var mColon = s.match(/^(\d{1,2}):(\d{1,2})$/);
-    if (mColon) {
-      var hC = parseInt(mColon[1], 10), mC = parseInt(mColon[2], 10);
-      if (mC > 59) return null;
-      if (!durationMode && hC > 23) return null;
-      return hC * 60 + mC;
-    }
-    // HH.MM (where MM is literal minutes, NOT decimal fraction — matches pilot convention)
-    var mDot = s.match(/^(\d{1,2})\.(\d{1,2})$/);
-    if (mDot) {
-      var hD = parseInt(mDot[1], 10), mD = parseInt(mDot[2], 10);
-      if (mD > 59) return null;
-      if (!durationMode && hD > 23) return null;
-      return hD * 60 + mD;
-    }
-    // HHMM (3 or 4 digit, no separator)
-    var mRaw = s.match(/^(\d{3,4})$/);
-    if (mRaw) {
-      var raw = mRaw[1].padStart(4, '0');
-      var hR = parseInt(raw.slice(0, 2), 10), mR = parseInt(raw.slice(2), 10);
-      if (mR > 59) return null;
-      if (!durationMode && hR > 23) return null;
-      return hR * 60 + mR;
-    }
-    // MM only (durations — taxi times usually)
-    if (durationMode) {
-      var mMin = s.match(/^(\d{1,3})$/);
-      if (mMin) {
-        var n = parseInt(mMin[1], 10);
-        if (n > 999) return null;
-        return n;
-      }
-    }
-    return null;
+    return PB.readTime(str, durationMode ? 'minutes' : 'clock');
   }
 
   // ── Timezone offset helpers ─────────────────────────────────────
@@ -4869,13 +4855,18 @@ PB.legacy.far117 = (function() {
 
   // ── LATT math (§117.17 derivative) ──────────────────────────────
   // LLBI = Latest Legal Block-In      = reportMins + maxFDP
-  // LATT = Latest Acceptable Takeoff  = LLBI − block − taxiIn
-  // PUSH = Latest Pushback            = LATT − taxiOut
-  function computeLATT(reportMins, maxFDP, blockMins, taxiInMins, taxiOutMins) {
+  // With the flight time (takeoff to landing): LATT = LLBI − flight − taxi in (needed), PUSH = LATT − taxi out (null without it).
+  // With the block alone (gate to gate, both taxis in it): PUSH = LLBI − block, and no LATT.
+  // Taxi out never makes the takeoff later.
+  function computeLATT(reportMins, maxFDP, blockMins, taxiInMins, taxiOutMins, flightMins) {
     if (reportMins == null || maxFDP == null) return null;
-    var LLBI = reportMins + maxFDP;
-    var LATT = blockMins != null ? LLBI - blockMins - (taxiInMins || 0) : null;
-    var PUSH = (LATT != null && taxiOutMins != null && taxiOutMins > 0) ? LATT - taxiOutMins : null;
+    var LLBI = reportMins + maxFDP, LATT = null, PUSH = null;
+    if (flightMins != null) {
+      if (taxiInMins != null) LATT = LLBI - flightMins - taxiInMins;
+      if (LATT != null && taxiOutMins != null) PUSH = LATT - taxiOutMins;
+    } else if (blockMins != null) {
+      PUSH = LLBI - blockMins;
+    }
     return { LLBI: LLBI, LATT: LATT, PUSH: PUSH };
   }
 
@@ -5140,8 +5131,9 @@ PB.help = {
       { b: 'Pre-Awards', t: 'booked days; Pairings can hide trips that clash.', at: [['📋 Pre-Awards', 'id="pb-cal-pa-btn" '], ['⊘ Pre-Awards', "'⊘ Pre-Awards' +"]] }
     ],
     far117: [
-      { b: 'FDP / LATT', t: 'duty limit and latest acceptable takeoff.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
-      { b: '📸 📝', t: 'fill it in from a screenshot or pasted text.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
+      { b: 'On RAP', t: 'needs its start. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
+      { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -5152,17 +5144,19 @@ PB.help = {
     ],
     reserve: [
       { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
-      { b: 'Structure', t: 'X-days, on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
-      { b: 'Pay', t: 'reserve pay for your category.', at: [['Pay', 'data-v="pay"']] },
+      { b: 'Structure', t: 'X-days (CQ doesn\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
+      { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
       { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
-      { b: 'RAW', t: 'your RAW score and group.', at: [['RAW', 'data-v="raw"']] }
+      { b: 'RAW', t: 'your score, rounded, and group; D is a full month.', at: [['RAW', 'data-v="raw"']] }
     ],
     pdf: [
       { b: 'The PDF', t: 'read it and find text, offline too.', at: [['Find', 'id="pdfv-found"']] }
     ],
     res_coverage: [
       { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
-      { b: 'Trades', t: 'tap days: can you drop or pick up?' },
+      { b: 'Trades', t: 'tap days: will the trade go through, and by which rule?' },
+      { b: 'Released after midnight', t: 'select that next day too.' },
+      { b: 'Days you work either way', t: 'don\'t select them.' },
       { b: 'Months', t: 'follow bid periods; finished ones go 3 days later.' }
     ]
   },
@@ -5492,13 +5486,13 @@ PB.helpCard = (function() {
         var el = root.querySelector('#' + pair[0]);
         if (!el) return;
         el.addEventListener('change', function() {
-          var raw = el.value.trim().replace(/[^\d:]/g, '');
-          if (!raw && pair[1] === 'commuteEarly') raw = s.schema.commuteEarly.default;   // emptied: back to 02:00, not 00:00
-          if (/^\d{3,4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);        // 0300 = 03:00
-          var parts = raw.split(':');
-          var h = parseInt(parts[0]||0), m = parseInt(parts[1]||0);
-          h = Math.min(23, Math.max(0, h)); m = Math.min(59, Math.max(0, m));
-          var norm = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+          var mins = PB.readTime(el.value.trim() || s.schema[pair[1]].default, 'clock');       // emptied: back to the default, not 00:00
+          if (mins == null) {                                                                 // can't be read: the one that counts comes back
+            el.value = s.get(pair[1], s.schema[pair[1]].default);
+            toast('Write the time as hours:minutes, like 08:00', 'error');
+            return;
+          }
+          var norm = String(Math.floor(mins / 60)).padStart(2,'0') + ':' + String(mins % 60).padStart(2,'0');
           el.value = norm;
           s.set(pair[1], norm);
         });
@@ -5689,6 +5683,8 @@ PB.helpCard = (function() {
       reportMins: null,        // local minutes (at departure airport)
       depApt: '',              // departure airport IATA (for Z conversion)
       segments: 1,
+      segmentsTyped: false,    // the pilot typed the number: marking a leg deadhead doesn't change it
+      notAcclimated: false,    // 30 minutes less (Tables B and C)
       crewType: '2pilot',
       restClass: '1',
       baseCity: '',
@@ -5704,9 +5700,13 @@ PB.helpCard = (function() {
       rapStartRaw: '',         // HHMM local at base (Z for calculations)
 
       // LATT inputs
-      latt: { blockRaw: '', taxiOutRaw: '', taxiInRaw: '' }
+      latt: freshLatt()
     };
   }
+
+  // leg: the leg the pilot chose (null: the next one to leave, see nextLeg). blockRaw: what the pilot typed; with legs read in it
+  // counts only when blockTyped, and only for the chosen leg. Otherwise the leg's own times count.
+  function freshLatt() { return { leg: null, flightRaw: '', blockRaw: '', blockTyped: false, taxiOutRaw: '', taxiInRaw: '' }; }
 
   var F = Object.assign(freshInputs(), {
     // the pilot's answers for airports the app doesn't know: {XYZ: {like:'ATL'}} or {XYZ: {mins:-300, date:'YYYY-MM-DD'}}.
@@ -5817,11 +5817,9 @@ PB.helpCard = (function() {
       return;
     }
     if (window.pb168Module && rest168Ready) window.pb168Module.destroy();   // its clock stops when it isn't shown
-    if (F.reportRaw) {
-      var typedReport = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
-      if (typedReport != null) F.reportMins = typedReport;
-    }
+    F.reportMins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
     placeLegs(F.legs);
+    refreshAutoLeg();
 
     root.innerHTML = [
       tabBar(tab),
@@ -5853,7 +5851,7 @@ PB.helpCard = (function() {
             fieldHtml('Duty Date',
               '<input class="input input--mono" id="f117-date" type="date" value="' + escapeHtml(F.dutyDate || '') + '">'),
             fieldHtml('Segments',
-              '<input class="input u-mono" id="f117-segs" type="number" min="1" max="10" value="' + F.segments + '">'),
+              '<input class="input u-mono" id="f117-segs" type="number" min="1" max="10" value="' + (F.segments || '') + '">'),
           '</div>',
 
           // Row 3: Crew type | Rest class
@@ -5881,11 +5879,16 @@ PB.helpCard = (function() {
             '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--text-secondary);">',
               '<input type="checkbox" id="f117-rap-on"' + (F.rapEnabled ? ' checked' : '') + '> On RAP (§117.21)',
             '</label>',
-            '<div id="f117-rap-time-wrap" style="' + (F.rapEnabled ? '' : 'display:none;') + 'display:flex;align-items:center;gap:6px;">',
+            '<div id="f117-rap-time-wrap" style="display:' + (F.rapEnabled ? 'flex' : 'none') + ';align-items:center;gap:6px;">',
               '<span style="font-size:11px;color:var(--text-tertiary);">RAP Start:</span>',
               '<input class="input input--mono" id="f117-rap-start" placeholder="HHMM" maxlength="5" inputmode="numeric" value="' + escapeHtml(F.rapStartRaw) + '" style="width:70px;padding:3px 6px;font-size:12px;">',
             '</div>',
           '</div>',
+
+          '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--text-secondary);margin-top:8px;">',
+            '<input type="checkbox" id="f117-not-acclimated"' + (F.notAcclimated ? ' checked' : '') + '> Not acclimated',
+          '</label>',
+          '<div class="field__hint">30 minutes less. 72 hours in the new theater or 36 hours free from duty makes you acclimated; until then base time counts.</div>',
 
           '<div id="f117-ocr-status" style="display:none;margin-top:10px;padding:8px 12px;border-radius:6px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);font-size:12px;color:var(--text-secondary);"></div>',
 
@@ -5902,10 +5905,15 @@ PB.helpCard = (function() {
           '</div>',
         '</div>',
         '<div class="card__body" style="padding:12px 16px;">',
+          lattLegField(),
           '<div class="field-row" style="margin-bottom:8px;">',
-            fieldHtml('Block (scheduled)',
-              '<input class="input input--mono" id="f117-latt-block" placeholder="H:MM" maxlength="6" value="' + escapeHtml(F.latt.blockRaw) + '">'),
-            fieldHtml('Taxi out (mins)',
+            fieldHtml('Flight time (takeoff to landing)',
+              '<input class="input input--mono" id="f117-latt-flight" placeholder="H:MM" maxlength="6" value="' + escapeHtml(F.latt.flightRaw) + '">'),
+            fieldHtml('Block (gate to gate)',
+              '<input class="input input--mono" id="f117-latt-block" placeholder="H:MM" maxlength="6" value="' + escapeHtml(lattBlockText()) + '">'),
+          '</div>',
+          '<div class="field-row" style="margin-bottom:8px;">',
+            fieldHtml('Taxi out (mins, optional)',
               '<input class="input input--mono" id="f117-latt-txout" placeholder="MM" maxlength="6" value="' + escapeHtml(F.latt.taxiOutRaw) + '">'),
             fieldHtml('Taxi in (mins)',
               '<input class="input input--mono" id="f117-latt-txin" placeholder="MM" maxlength="6" value="' + escapeHtml(F.latt.taxiInRaw) + '">'),
@@ -5921,24 +5929,137 @@ PB.helpCard = (function() {
     wireTabBar(root);
     PB.renderIcons(root);
 
-    if (F.reportRaw) {
-      var rm = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
-      if (rm != null) {
-        F.reportMins = rm;
-        doCalc(root, { silent: true });
-      }
+    if (F.reportRaw) doCalc(root, { silent: true });
+  }
+
+  // What is on the screen is what counts, or there is no result: the field that has to be filled in first, or null.
+  function missingInput() {
+    var parse = PB.legacy.far117.parseFlexMins;
+    if (parse(F.reportRaw, false) == null) return 'Report time must be HHMM or HH:MM (e.g. 0530 or 05:30).';
+    if (!F.segments) return 'Enter the number of segments (1 to 10).';
+    if (F.rapEnabled && parse(F.rapStartRaw, false) == null) return 'Enter the RAP start (HHMM), or switch RAP off.';
+    return null;
+  }
+  function clearLATT(root) {
+    var el = root.querySelector('#f117-latt-results');
+    if (el) el.innerHTML = '';
+    if (F._countdownTimer) { clearInterval(F._countdownTimer); F._countdownTimer = null; }
+  }
+  // An input changed: the result on the page is from before it, so it goes.
+  function inputChanged(root) {
+    if (!F.result) return;
+    F.result = null;
+    clearLATT(root);
+    root.querySelector('#f117-results').innerHTML = '<div class="card"><div class="card__body" role="status" style="font-size:13px;color:var(--text-secondary);">' +
+      '<div style="font-weight:600;">No limit yet</div><div>' + escapeHtml(F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div></div>';
+  }
+  // Block or taxi time changed: only the latest takeoff goes.
+  function lattInputChanged(root) {
+    clearLATT(root);
+    if (!F.result) return;
+    F.result.LATT_Z = F.result.PUSH_Z = F.result.noTakeoff = null;
+    renderResults(root);
+  }
+
+  // ── The leg the latest takeoff is for: always one flight, an operating one
+  function legName(leg) { return leg.depApt + '–' + leg.arrApt; }
+  // The next operating leg that hasn't reached its planned departure; all past: the last one; duty on another day: the first one
+  function nextLeg() {
+    var ops = F.legs.map(function(l, i) { return i; }).filter(function(i) { return !F.legs[i].isDH; });
+    if (!ops.length) return -1;
+    var day0 = APTTZ.dayStart(F.dutyDate || todayISO()), now = new Date().getTime() / 60000 - day0;
+    var dayOf = function(z) { return Math.floor((z + dutyClocks().dep.at(z)) / 1440); };
+    var lastDay = F.legs.reduce(function(d, l) { return Math.max(d, l.arrZ != null ? dayOf(l.arrZ) : 0, l.depZ != null ? dayOf(l.depZ) : 0); }, 0);
+    if (dayOf(now) < 0 || dayOf(now) > lastDay) return ops[0];
+    var left = -1;                                    // the last one that is past its planned departure
+    ops.forEach(function(i, k) { if (F.legs[i].depZ != null && F.legs[i].depZ <= now) left = k; });
+    return ops[Math.min(left + 1, ops.length - 1)];
+  }
+  // Worked out when the page is drawn and at each calculation, never in between: the boxes show the leg that counts
+  var autoLeg = -1;
+  function lattLeg() { return F.latt.leg != null ? F.latt.leg : autoLeg; }
+  function refreshAutoLeg(root) {
+    var before = lattLeg();
+    autoLeg = nextLeg();
+    if (F.latt.leg != null && (!F.legs[F.latt.leg] || F.legs[F.latt.leg].isDH)) chooseLattLeg(null);
+    if (!root || lattLeg() === before) return;
+    var sel = root.querySelector('#f117-latt-leg'), blk = root.querySelector('#f117-latt-block');
+    if (sel) sel.value = String(lattLeg());
+    if (blk) blk.value = lattBlockText();
+  }
+  // Planned block of a leg: from its times, else as printed. null: not known.
+  function plannedBlock(leg) {
+    return leg.depZ != null && leg.arrZ != null ? leg.arrZ - leg.depZ : leg.blockMins > 0 ? leg.blockMins : null;
+  }
+  // What the block box shows
+  function lattBlockText() {
+    if (!F.legs.length || F.latt.blockTyped) return F.latt.blockRaw;
+    var i = lattLeg(), blk = i < 0 ? null : plannedBlock(F.legs[i]);
+    return blk == null ? '' : Math.floor(blk / 60) + ':' + pad2(blk % 60);
+  }
+  // '' or what wasn't read of a leg
+  function legMissing(leg) {
+    var what = [], bad = leg.badApt || {};
+    if ((bad.dep && !aptRead(leg.depApt)) || (bad.arr && !aptRead(leg.arrApt))) what.push('airport not read');
+    if (leg.noTimes && (leg.depLocal == null || leg.arrLocal == null)) {
+      what.push(leg.depLocal == null && leg.arrLocal == null ? 'no times read' : leg.depLocal == null ? 'no takeoff time' : 'no landing time');
     }
+    return what.length ? (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
+  }
+  // Another leg: the times typed for the one before don't go with it
+  function chooseLattLeg(i) {
+    F.latt = freshLatt();
+    F.latt.leg = i;
+  }
+  // There is something to work the latest takeoff out from
+  function lattWanted() { return !!(F.legs.length || F.latt.blockRaw || F.latt.flightRaw); }
+  function lattLegField() {
+    var on = lattLeg(), ops = F.legs.map(function(l, i) { return i; }).filter(function(i) { return !F.legs[i].isDH; });
+    if (ops.length < 2) return '';
+    return '<div style="margin-bottom:8px;">' + fieldHtml('Leg', '<select class="select" id="f117-latt-leg">' + ops.map(function(i) {
+      return '<option value="' + i + '"' + (i === on ? ' selected' : '') + '>' + escapeHtml((i + 1) + '. ' + legName(F.legs[i])) + '</option>';
+    }).join('') + '</select>') + '</div>';
+  }
+  // The printed block isn't what the leg's times say: one of the two was misread
+  function blockDoubt(leg) {
+    var fmt = PB.legacy.far117.formatTime;
+    return leg.blockMins > 0 && plannedBlock(leg) !== leg.blockMins
+      ? legName(leg) + ': the text says block ' + fmt(leg.blockMins) + ', its times say ' + fmt(plannedBlock(leg)) + '.' : '';
+  }
+
+  // Segments of the flight duty period: deadheads inside it count, those after the last operating leg don't
+  function countSegments(legs) {
+    for (var i = legs.length - 1; i >= 0; i--) if (!legs[i].isDH) return i + 1;
+    return legs.length;
   }
 
   // Called from DH toggle buttons in leg display
   window._f117ToggleDH = function(idx) {
     if (!F.legs[idx]) return;
     F.legs[idx].isDH = !F.legs[idx].isDH;
-    saveState();
+    legsChanged();
+  };
+  // The leg isn't flown any more
+  window._f117RemoveLeg = function(idx) {
+    if (!F.legs[idx] || F.legs.length < 2) return;
+    F.legs.splice(idx, 1);
+    if (F.latt.leg === idx) chooseLattLeg(null);
+    else if (F.latt.leg > idx) F.latt.leg--;
+    legsChanged();
+  };
+  function legsChanged() {
+    if (!F.segmentsTyped) F.segments = countSegments(F.legs);
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
-    if (F.reportMins != null) doCalc(node, { silent: true });
-  };
+    saveState();
+    recalc(node);
+  }
+  // Limit and latest takeoff from what is on the screen now
+  function recalc(root) {
+    if (missingInput()) { inputChanged(root); return; }
+    if (lattWanted()) doLATT(root, { silent: true });      // works out the limit too
+    else { doCalc(root, { silent: true }); clearLATT(root); }
+  }
 
   function renderLegsDisplay() {
     var rows = F.legs.map(function(leg, i) {
@@ -5950,7 +6071,7 @@ PB.helpCard = (function() {
           ? pad2(Math.floor(localMins/60)) + ':' + pad2(localMins%60) + ' L'
           : (off != null && zMins != null ? APTTZ.fmtHHMM(zMins + off) + ' L' : '?');
         var zStr = zMins != null ? APTTZ.fmtHHMM(zMins) + 'Z' : '';
-        return '<div style="display:flex;flex-direction:column;gap:0;font-family:var(--font-mono);font-size:11px;">' +
+        return '<div style="display:flex;flex-direction:column;gap:0;font-family:var(--font-mono);font-size:11px;white-space:nowrap;">' +
           '<span>' + lStr + '</span>' +
           (zStr ? '<span style="color:var(--text-muted);font-size:10px;">' + zStr + '</span>' : '') +
         '</div>';
@@ -5961,19 +6082,32 @@ PB.helpCard = (function() {
         ? '<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--info);color:#fff;letter-spacing:.04em;">DH</span>'
         : '';
 
-      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
-        '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:20px;font-size:12px;">' + (i+1) + '</span>' +
-        '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + (leg.depApt||'?') + '\u2192' + (leg.arrApt||'?') + '</span>' +
+      var bad = leg.badApt || {};
+      function airport(end) {
+        var code = leg[end + 'Apt'] || '?';
+        return !bad[end] ? escapeHtml(code) : '<input class="input input--mono f117-leg-apt" id="f117-leg-' + end + 'Apt-' + i + '" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="' +
+          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' value="' + escapeHtml(code) + '">';
+      }
+      function fill(end, raw, local) {
+        return '<input class="input input--mono f117-leg-time" id="f117-leg-' + end + '-' + i + '" placeholder="HHMM" maxlength="5" aria-label="' +
+          (end === 'dep' ? 'Takeoff' : 'Landing') + ' ' + escapeHtml(legName(leg)) + ', local time"' + (raw && local == null ? ' aria-invalid="true"' : '') + ' value="' + escapeHtml(raw || '') + '">';
+      }
+
+      return '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);">' +
+        '<span style="font-family:var(--font-mono);font-weight:700;color:var(--accent);min-width:12px;font-size:12px;">' + (i+1) + '</span>' +
+        '<span style="min-width:64px;font-size:12px;color:var(--text-secondary);">' + airport('dep') + '\u2192' + airport('arr') + '</span>' +
         dhBadge +
-        fmtStack(leg.depLocal, leg.depZ, depOff) +
+        (leg.noTimes ? fill('dep', leg.depRaw, leg.depLocal) : fmtStack(leg.depLocal, leg.depZ, depOff)) +
         '<span style="color:var(--text-muted);font-size:11px;">\u2192</span>' +
-        fmtStack(leg.arrLocal, leg.arrZ, arrOff) +
+        (leg.noTimes ? fill('arr', leg.arrRaw, leg.arrLocal) : fmtStack(leg.arrLocal, leg.arrZ, arrOff)) +
         (blkStr ? '<span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">' + blkStr + '</span>' : '') +
         '<button onclick="window._f117ToggleDH(' + i + ')" style="font-size:10px;padding:2px 6px;border-radius:3px;' +
           'border:1px solid var(--border-subtle);background:transparent;color:var(--text-muted);cursor:pointer;flex-shrink:0;" ' +
           'title="' + (leg.isDH ? 'Mark as operating' : 'Mark as deadhead') + '">' +
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
+        (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
+        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legMissing(leg)) + '</div>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -5997,6 +6131,7 @@ PB.helpCard = (function() {
       F.reportRaw = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = F.reportRaw;
       saveState();
+      inputChanged(root);
     });
     bind('f117-report', 'blur', function() {
       var mins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
@@ -6013,11 +6148,13 @@ PB.helpCard = (function() {
       F.depApt = e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
       e.target.value = F.depApt;
       saveState();
+      inputChanged(root);
     });
 
     bind('f117-date', 'change', function(e) {
       F.dutyDate = e.target.value || null;
       saveState();
+      inputChanged(root);
       refreshTzBar(root);
     });
 
@@ -6025,46 +6162,74 @@ PB.helpCard = (function() {
       F.baseCity = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
       e.target.value = F.baseCity;
       saveState();
+      inputChanged(root);
       refreshTzBar(root);
     });
 
     bind('f117-segs', 'input', function(e) {
-      F.segments = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
+      var n = /^\d+$/.test(e.target.value) ? +e.target.value : 0;
+      F.segments = n >= 1 && n <= 10 ? n : null;
+      F.segmentsTyped = true;
       saveState();
+      recalc(root);
     });
 
-    wireSegmented($('f117-crew'), function(v) { F.crewType = v; saveState(); });
-    wireSegmented($('f117-rest'), function(v) { F.restClass = v; saveState(); });
+    wireSegmented($('f117-crew'), function(v) { F.crewType = v; saveState(); inputChanged(root); });
+    wireSegmented($('f117-rest'), function(v) { F.restClass = v; saveState(); inputChanged(root); });
 
     // RAP
     var rapChk = $('f117-rap-on');
     if (rapChk) rapChk.addEventListener('change', function() {
       F.rapEnabled = rapChk.checked;
       var wrap = $('f117-rap-time-wrap');
-      if (wrap) wrap.style.display = F.rapEnabled ? '' : 'none';
+      if (wrap) wrap.style.display = F.rapEnabled ? 'flex' : 'none';
       saveState();
+      inputChanged(root);
     });
     var rapStart = $('f117-rap-start');
+    var takeRapStart = function(v) {
+      if (v === F.rapStartRaw) return;
+      F.rapStartRaw = v;
+      saveState();
+      inputChanged(root);
+    };
+    if (rapStart) rapStart.addEventListener('input', function() { takeRapStart(rapStart.value); });
     if (rapStart) rapStart.addEventListener('blur', function() {
       var mins = PB.legacy.far117.parseFlexMins(rapStart.value, false);
-      if (mins != null) {
-        F.rapStartRaw = pad2(Math.floor(mins/60)) + pad2(mins%60);
-        rapStart.value = F.rapStartRaw;
+      takeRapStart(rapStart.value);
+      if (mins != null) {                                                // only written out: the same time
+        F.rapStartRaw = rapStart.value = pad2(Math.floor(mins/60)) + pad2(mins%60);
+        saveState();
       }
-      saveState();
     });
 
     wireTzBar(root);
 
-    bind('f117-latt-block', 'input', function(e) { F.latt.blockRaw = e.target.value; saveState(); });
-    bind('f117-latt-txout', 'input', function(e) { F.latt.taxiOutRaw = e.target.value; saveState(); });
-    bind('f117-latt-txin',  'input', function(e) { F.latt.taxiInRaw  = e.target.value; saveState(); });
+    // a time typed is one of the leg shown: that leg stays until another is chosen
+    [['block', 'blockRaw'], ['flight', 'flightRaw'], ['txout', 'taxiOutRaw'], ['txin', 'taxiInRaw']].forEach(function(x) {
+      bind('f117-latt-' + x[0], 'input', function(e) {
+        if (F.legs.length && lattLeg() >= 0) F.latt.leg = lattLeg();
+        F.latt[x[1]] = e.target.value;
+        if (x[0] === 'block') F.latt.blockTyped = true;
+        saveState();
+        lattInputChanged(root);
+      });
+    });
+    bind('f117-latt-leg', 'change', function(e) {
+      chooseLattLeg(+e.target.value);
+      saveState();
+      $('f117-latt-block').value = lattBlockText();
+      $('f117-latt-flight').value = $('f117-latt-txout').value = $('f117-latt-txin').value = '';
+      lattInputChanged(root);
+      doLATT(root, { silent: true });
+    });
+    bind('f117-not-acclimated', 'change', function(e) { F.notAcclimated = e.target.checked; saveState(); inputChanged(root); });
 
     bind('f117-calc', 'click', function() {
       doCalc(root);
       // the latest takeoff below follows the new limit, so it never shows one from before
-      if (F.latt.blockRaw) doLATT(root, { silent: true });
-      else { var le = $('f117-latt-results'); if (le) le.innerHTML = ''; }
+      if (lattWanted()) doLATT(root, { silent: true });
+      else clearLATT(root);
     });
     bind('f117-latt-calc', 'click', function() { doLATT(root); });
     bind('f117-reset', 'click', function() { resetAll(root); });
@@ -6077,10 +6242,42 @@ PB.helpCard = (function() {
       }
     });
 
+    // what wasn't read of a leg, filled in by the pilot; the page isn't drawn again, so the next field keeps the tap
+    F.legs.forEach(function(leg, i) {
+      var done = function() {
+        placeLegs(F.legs);
+        saveState();
+        $('f117-leg-note-' + i).textContent = legMissing(leg);
+        $('f117-latt-block').value = lattBlockText();
+        recalc(root);
+      };
+      ['dep', 'arr'].forEach(function(end) {
+        if (!leg.badApt || !leg.badApt[end]) return;
+        bind('f117-leg-' + end + 'Apt-' + i, 'change', function(e) {
+          var code = e.target.value.trim().toUpperCase() || '?', before = leg[end + 'Apt'];
+          e.target.value = leg[end + 'Apt'] = code;
+          if (aptRead(code)) e.target.removeAttribute('aria-invalid'); else e.target.setAttribute('aria-invalid', 'true');
+          if (i === 0 && end === 'dep' && F.depApt === before) $('f117-depApt').value = F.depApt = code;      // the report's airport came from here
+          var option = root.querySelector('#f117-latt-leg option[value="' + i + '"]');
+          if (option) option.textContent = (i + 1) + '. ' + legName(leg);
+          done();
+        });
+      });
+      if (leg.noTimes) ['dep', 'arr'].forEach(function(end) {
+        bind('f117-leg-' + end + '-' + i, 'change', function(e) {
+          leg[end + 'Raw'] = e.target.value;
+          leg[end + 'Local'] = PB.legacy.far117.parseFlexMins(e.target.value, false);
+          if (e.target.value.trim() && leg[end + 'Local'] == null) e.target.setAttribute('aria-invalid', 'true'); else e.target.removeAttribute('aria-invalid');
+          done();
+        });
+      });
+    });
+
     var clearLegs = $('f117-clear-legs');
     if (clearLegs) clearLegs.addEventListener('click', function() {
       _read = null;
       F.legs = [];
+      chooseLattLeg(null);
       saveState();
       render(root);
     });
@@ -6151,6 +6348,7 @@ PB.helpCard = (function() {
     window._f117LastOcrText = txt;
     var parsed = parseEzioText(txt);
     if (!parsed) return;
+    clearDuty();
 
     if (parsed.schedReport || parsed.actualReport) {
       var rptSrc = parsed.actualReport || parsed.schedReport;
@@ -6165,10 +6363,8 @@ PB.helpCard = (function() {
     if (parsed.legs && parsed.legs.length > 0) {
       F.legs = legsFrom(parsed);
       F.depApt = parsed.legs[0].depApt;
-      F.segments = parsed.legs.length;
+      F.segments = countSegments(F.legs);
       unknown = unknownAirports(F.legs);
-
-      fillLattBlock(parsed);
     }
 
     _read = { text: txt, paste: true, parsed: parsed };
@@ -6176,16 +6372,14 @@ PB.helpCard = (function() {
     var node = document.getElementById('pb-module-root') || document.body;
     render(node);
     doCalc(node, { silent: false });
-    if (F.latt.blockRaw) doLATT(node, { silent: true });
+    if (lattWanted()) doLATT(node, { silent: true });
     toast('Imported ' + (parsed.legs ? parsed.legs.length : 0) + ' legs from rotation text', 'success');
     if (unknown.length) promptUnknownAirports(unknown, node);
   };
 
-  // Pasted text also fills the block time for the latest takeoff
-  function fillLattBlock(parsed) {
-    var totBlk = 0;
-    parsed.legs.forEach(function(l) { if (l.blockMins) totBlk += l.blockMins; });
-    if (totBlk > 0) F.latt.blockRaw = Math.floor(totBlk / 60) + ':' + String(totBlk % 60).padStart(2, '0');
+  // Before a new duty is read: nothing of the one before stays. Segments are unknown until flights are read.
+  function clearDuty() {
+    F.reportRaw = ''; F.reportMins = null; F.depApt = ''; F.dutyDate = null; F.segments = null; F.segmentsTyped = false; F.legs = []; chooseLattLeg(null);
   }
 
   // "What it read": the text behind the inputs after a screenshot or a paste, to correct and read again. Not saved.
@@ -6195,7 +6389,7 @@ PB.helpCard = (function() {
     var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
     var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
       n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
-    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text;
+    var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text, fewer = F.legs.length < n;     // legs taken out: reading it again brings them back
     return '<div class="card f117-read" id="f117-read-card">' +
       '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
         '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
@@ -6204,33 +6398,44 @@ PB.helpCard = (function() {
         '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
           'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
         '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
-        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed ? '' : ' disabled') + '>Read again</button>' +
+        '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed || fewer ? '' : ' disabled') + '>Read again</button>' +
           '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
       '</div></div>';
   }
   function wireReadCard(root) {
     if (!_read) return;
     var box = root.querySelector('#f117-read-text'), again = root.querySelector('#f117-read-again'), undo = root.querySelector('#f117-read-undo');
-    var show = function() { again.disabled = undo.disabled = box.value === _read.text; if (!box.value.trim()) again.disabled = true; };
+    var show = function() {
+      undo.disabled = box.value === _read.text;
+      again.disabled = undo.disabled && F.legs.length >= _read.parsed.legs.length;
+      if (!box.value.trim()) again.disabled = true;
+    };
     box.addEventListener('input', function() { _read.draft = box.value; show(); });
     undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
     again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
     root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
   }
 
-  // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD' (this year), or null.
+  // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD', or null.
   function dutyDateFrom(parsed) {
     var MO = {JAN:'01',FEB:'02',MAR:'03',APR:'04',MAY:'05',JUN:'06',
               JUL:'07',AUG:'08',SEP:'09',OCT:'10',NOV:'11',DEC:'12'};
     var mm = parsed && parsed.dateStr ? parsed.dateStr.match(/^(\d{1,2})([A-Z]{3})/) : null;
     if (!mm || !MO[mm[2]]) return null;
-    return new Date().getFullYear() + '-' + MO[mm[2]] + '-' + String(mm[1]).padStart(2,'0');
+    // no year in the text: the one that brings the date nearest to today (a January duty read in December)
+    var now = new Date().getTime() / 60000, year = new Date().getFullYear();
+    var dates = [year, year - 1, year + 1].map(function(y) { return y + '-' + MO[mm[2]] + '-' + String(mm[1]).padStart(2,'0'); });
+    var away = function(d) { return Math.abs(APTTZ.dayStart(d) + 720 - now); };
+    return dates.reduce(function(best, d) { return away(d) < away(best) ? d : best; });
   }
 
   // Duty text → legs with local and Z times.
   function legsFrom(parsed) {
     return placeLegs(parsed.legs.map(function(leg) {
       return {
+        flight:    leg.flight,
+        noTimes:   !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
+        badApt:    { dep: !aptRead(leg.depApt), arr: !aptRead(leg.arrApt) },      // the pilot can correct them
         depApt:    leg.depApt,
         arrApt:    leg.arrApt,
         depLocal:  leg.depLocalHHMM ? (parseInt(leg.depLocalHHMM.slice(0,2))*60 + parseInt(leg.depLocalHHMM.slice(2,4))) : null,
@@ -6241,14 +6446,16 @@ PB.helpCard = (function() {
     }));
   }
 
-  // Airports in the legs whose time zone the app doesn't know (asked one by one).
+  function aptRead(code) { return /^[A-Z]{3}$/.test(code || ''); }
+
+  // Airports in the legs whose time zone the app doesn't know (asked one by one). One that wasn't read is no question of its zone.
   function unknownAirports(legs) {
     var unknown = [];
     legs.forEach(function(l) {
       if (!airportClock(l.depApt)) unknown.push(l.depApt);
       if (!airportClock(l.arrApt)) unknown.push(l.arrApt);
     });
-    return unknown.filter(function(v,i,a){return a.indexOf(v)===i;});
+    return unknown.filter(function(v,i,a){return a.indexOf(v)===i && aptRead(v);});
   }
 
   function setOcrStatus(root, text, hide) {
@@ -6324,16 +6531,42 @@ PB.helpCard = (function() {
     // Find all flight header positions in the full text.
     // Header formats: DL2404 : LGA-TPA, DL2404 LGA-TPA, DL 2404 LGA TPA, 2404 LGA-TPA,
     // and DL2404: LGATPA — phone OCR often drops the dash between the airports (11 Nov 2026)
-    var hdrRe = /[A-Z]{2}\s*[0-9IO]{2,4}\s*[:\.\s-]*\s*([A-Z]{3})\s*[-–\s:]*\s*([A-Z]{3})\b/gi;
+    var hdrRe = /([A-Z]{2})\s*([0-9IO]{2,4})(\s*[:\.\s-]*\s*)([A-Z]{3})(\s*[-–\s:]*\s*)([A-Z]{3})\b/gi;
+    // Without times below it, only a line that is written like a flight is one (not "AT 45 STREET"):
+    // capitals with a colon or a dash, or two airports the app knows
+    function looksLikeFlight(m, dep, arr) {
+      var form = m[3].indexOf(':') >= 0 || /[-–]/.test(m[5]), caps = m[4] === dep && m[6] === arr;
+      var known = typeof APTTZ !== 'undefined' && APTTZ.known(dep) && APTTZ.known(arr);
+      return dep !== arr && (caps ? form || known : form && known);
+    }
     var headers = [];
     var hm;
     while ((hm = hdrRe.exec(text)) !== null) {
-      var dep = hm[1].toUpperCase();
-      var arr = hm[2].toUpperCase();
+      var dep = hm[4].toUpperCase();
+      var arr = hm[6].toUpperCase();
       if (!reservedWords.includes(dep) && !reservedWords.includes(arr)) {
-        headers.push({ depApt: dep, arrApt: arr, pos: hm.index });
+        headers.push({ depApt: dep, arrApt: arr, pos: hm.index, end: hdrRe.lastIndex, flight: hm[1].toUpperCase() + cleanDigits(hm[2]), sure: looksLikeFlight(hm, dep, arr) });
       }
     }
+
+    // A flight line with an airport that can't be read ("MC0-LGA", "MC0LGA"): one of the two isn't three letters. Kept as read.
+    // With a colon or a dash, or next to an airport the app knows
+    var badRe = /(^|[^A-Za-z0-9])([A-Z]{2})\s*([0-9IO]{2,4})(\s*[:.]?\s*)([A-Z0-9|!$€&@?]{3}(?=[A-Z0-9|!$€&@?]{3}(?![A-Za-z0-9]))|[A-Z0-9|!$€&@?]{2,4})(\s*[-–]\s*|[ \t]*)([A-Z0-9|!$€&@?]{2,4})(?![A-Za-z0-9])/g;
+    var clean = function(c) { return /^[A-Z]{3}$/.test(c); };
+    var clear = headers.slice();
+    while ((hm = badRe.exec(text)) !== null) {
+      var from = hm[5], to = hm[7], at = hm.index + hm[1].length, stop = badRe.lastIndex;
+      var colon = hm[4].indexOf(':') >= 0, dash = /[-–]/.test(hm[6]);
+      var letters = /[A-Z]/.test(from) && /[A-Z]/.test(to) && !/^\d+[A-Z]{3}$/.test(from) && !/^\d+[A-Z]{3}$/.test(to);
+      var knows = function(c) { return typeof APTTZ !== 'undefined' && clean(c) && APTTZ.known(c); };
+      var fits = clean(from) || clean(to) || (from.length === 3 && to.length === 3);
+      if (letters && fits && !(clean(from) && clean(to)) && !reservedWords.includes(from) && !reservedWords.includes(to) &&
+          (dash || (from.length === 3 && to.length === 3 && (colon || knows(from) || knows(to)))) &&
+          !clear.some(function(h) { return h.pos < stop && h.end > at; })) {
+        headers.push({ depApt: from, arrApt: to, pos: at, flight: hm[2] + cleanDigits(hm[3]), sure: true });
+      }
+    }
+    headers.sort(function(a, b) { return a.pos - b.pos; });
 
     var depRe = /Dep\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
     var arrRe = /Arr\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
@@ -6367,8 +6600,17 @@ PB.helpCard = (function() {
       var blk = firstAfter(allBlks, hdr.pos, nextPos);
       var isDH = /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section);
 
-      if (dep || arr) {
+      // no times: still a flight, unless the same one stands somewhere else too (a list above the details)
+      var again = function(h, k) {
+        if (k === i || h.flight !== hdr.flight) return false;
+        var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
+        if (!(sameFrom && sameTo) && !(sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) && !(sameTo && !(clean(h.depApt) && clean(hdr.depApt)))) return false;
+        var to = k + 1 < headers.length ? headers[k+1].pos : null;
+        return k < i || !!(firstAfter(allDeps, h.pos, to) || firstAfter(allArrs, h.pos, to));
+      };
+      if (dep || arr || (hdr.sure && !headers.some(again))) {
         result.legs.push({
+          flight: hdr.flight,
           depApt: hdr.depApt,
           arrApt: hdr.arrApt,
           depLocalHHMM: dep ? dep.val : null,
@@ -6456,12 +6698,7 @@ PB.helpCard = (function() {
     window._f117LastOcrText = text;   // store for Raw OCR display
 
     // Clear previous inputs before populating from new screenshot
-    F.reportRaw  = '';
-    F.reportMins = null;
-    F.depApt     = '';
-    F.dutyDate   = null;
-    F.segments   = 1;
-    F.legs       = [];
+    clearDuty();
     var parsed = parseEzioText(text);
     var applied = [];
 
@@ -6489,7 +6726,7 @@ PB.helpCard = (function() {
       if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
         F.depApt = F.legs[0].depApt;
       }
-      F.segments = F.legs.length;
+      F.segments = countSegments(F.legs);
       applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
 
       // Check for unknown airports
@@ -6497,7 +6734,6 @@ PB.helpCard = (function() {
       if (unknown.length) promptUnknownAirports(unknown, root);
     }
 
-    if (paste) { F.latt.blockRaw = ''; fillLattBlock(parsed); }
     _read = { text: text, paste: paste, parsed: parsed };
 
     // NOTE: F.baseCity is intentionally NOT set from OCR.
@@ -6506,8 +6742,8 @@ PB.helpCard = (function() {
     saveState();
     var node = document.getElementById('pb-module-root') || root;
     render(node);
-    if (F.reportMins != null) doCalc(node, { silent: true });
-    if (paste && F.latt.blockRaw) doLATT(node, { silent: true });
+    doCalc(node, { silent: true });
+    if (F.legs.length) doLATT(node, { silent: true });
     setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
     setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
   }
@@ -6569,7 +6805,7 @@ PB.helpCard = (function() {
         render(node);
         if (F.reportMins != null) {
           doCalc(node, { silent: true });
-          if (F.latt.blockRaw) doLATT(node, { silent: true });
+          if (lattWanted()) doLATT(node, { silent: true });
         }
         return;
       }
@@ -6710,13 +6946,11 @@ PB.helpCard = (function() {
   function doCalc(root, opts) {
     opts = opts || {};
     var legacy = PB.legacy.far117;
+    F.result = null;                       // never one from before
+    F.reportMins = legacy.parseFlexMins(F.reportRaw, false);
     try {
-      if (F.reportMins == null) {
-        F.reportMins = legacy.parseFlexMins(F.reportRaw, false);
-      }
-      if (F.reportMins == null) {
-        throw new Error('Report time must be HHMM or HH:MM (e.g. 0530 or 05:30).');
-      }
+      var missing = missingInput();
+      if (missing) throw new Error(missing);
 
       var tzInfo = resolveTz();
 
@@ -6733,6 +6967,7 @@ PB.helpCard = (function() {
 
       // ── Step 3: table lookup using base-adjusted report time ──
       var maxFDP = legacy.maxFDP(reportBase, F.segments, F.crewType, F.restClass);
+      if (F.notAcclimated) maxFDP -= 30;             // §117.13(b), §117.17(b)
       var maxFT  = legacy.maxFTFromReport
         ? legacy.maxFTFromReport(F.crewType, reportBase)
         : legacy.maxFT(F.crewType);
@@ -6747,20 +6982,18 @@ PB.helpCard = (function() {
 
       // ── Step 5: RAP limit (§117.21) ──────────────────────────
       var rapLimitZ = null, rapStartZ = null;
-      if (F.rapEnabled && F.rapStartRaw) {
-        var rapMins = legacy.parseFlexMins(F.rapStartRaw, false);
-        if (rapMins != null) {
-          // RAP start is local at base city, a clock time without a date: take the last one at or before
-          // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
-          var rapDay = Math.floor((reportZ + baseOffset) / 1440) + 1;
-          do { rapStartZ = base.z(rapDay * 1440 + rapMins); rapDay--; } while (rapStartZ > reportZ);
-          // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
-          // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
-          rapLimitZ = rapStartZ + maxFDP + 4*60;
-          if (F.crewType === '2pilot') rapLimitZ = Math.min(rapLimitZ, rapStartZ + 16*60);
-          // Effective LLBI is the earlier of normal and RAP limits
-          llbiZ = Math.min(llbiZ, rapLimitZ);
-        }
+      if (F.rapEnabled) {
+        var rapMins = legacy.parseFlexMins(F.rapStartRaw, false);     // a time: missingInput() saw to it
+        // RAP start is local at base city, a clock time without a date: take the last one at or before
+        // the report, compared in Zulu (RAP 15:00, report 00:30 → 15:00 the day before).
+        var rapDay = Math.floor((reportZ + baseOffset) / 1440) + 1;
+        do { rapStartZ = base.z(rapDay * 1440 + rapMins); rapDay--; } while (rapStartZ > reportZ);
+        // §117.21(c), RAP + FDP measured from the RAP start: (3) 2 pilots: Table B + 4 hrs, at most 16 hrs;
+        // (4) 3 or 4 pilots: Table C + 4 hrs, no 16-hr cap.
+        rapLimitZ = rapStartZ + maxFDP + 4*60;
+        if (F.crewType === '2pilot') rapLimitZ = Math.min(rapLimitZ, rapStartZ + 16*60);
+        // Effective LLBI is the earlier of normal and RAP limits
+        llbiZ = Math.min(llbiZ, rapLimitZ);
       }
 
       // ── Step 6: WOCL band in Z ───────────────────────────────
@@ -6780,22 +7013,27 @@ PB.helpCard = (function() {
       // - front/middle DH counts toward block
       // - trailing DH legs (after last operating leg) do NOT count
       var blockLegs = trailingDH ? F.legs.slice(0, lastOpIdx + 1) : F.legs;
-      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||0);},0);
+      var totalBlockMins = blockLegs.reduce(function(s,l){return s+(l.blockMins||plannedBlock(l)||0);},0);
 
       // Effective FDP end: if trailing DH, FDP ends at last operating leg arrival
       var effectiveLLBI = llbiZ;
       var fdpEndsEarly  = false;
       if (trailingDH && lastOpLeg && lastOpLeg.arrZ != null) {
-        // Limit display to last operating arrival — the trailing DH continues beyond FDP
-        effectiveLLBI = lastOpLeg.arrZ;
-        fdpEndsEarly  = true;
+        // Limit display to last operating arrival — the trailing DH continues beyond FDP. A landing planned after
+        // the limit is not the limit.
+        effectiveLLBI = Math.min(lastOpLeg.arrZ, llbiZ);
+        fdpEndsEarly  = lastOpLeg.arrZ <= llbiZ;
       }
 
       F.result = {
         maxFDP: maxFDP,
+        notAcclimated: F.notAcclimated,
         maxFT:  maxFT,
         maxBlock: maxBlock,
         totalBlock: totalBlockMins,
+        noBlock: blockLegs.filter(function(l) { return !(l.blockMins || plannedBlock(l)); }).length,
+        day0: APTTZ.dayStart(F.dutyDate || todayISO()),
+        endRead: !!lastOpLeg && lastOpLeg.arrZ != null,
         offsetMins: depOffset,
         baseOffset: baseOffset,
         tzSource: tzInfo.source,
@@ -6804,6 +7042,7 @@ PB.helpCard = (function() {
         llbiZ:   llbiZ,           // regulatory limit (report + maxFDP)
         effectiveLLBI: effectiveLLBI, // may be earlier if trailing DH
         fdpEndsEarly: fdpEndsEarly,
+        landsLate: trailingDH && lastOpLeg.arrZ > llbiZ,
         trailingDH: trailingDH,
         rapLimitZ: rapLimitZ,
         rapStartZ: rapStartZ,
@@ -6823,7 +7062,8 @@ PB.helpCard = (function() {
         reportZ: reportZ, llbiZ: llbiZ, maxFDP: maxFDP, maxFT: maxFT, tz: tzInfo.source
       });
     } catch (e) {
-      showError(root.querySelector('#f117-results'), 'Calculation failed', e);
+      showError(root.querySelector('#f117-results'), 'No limit', e);
+      clearLATT(root);
       if (!opts.silent) PB.log.error('FAR 117 calc error', { error: String(e && e.message || e) });
     }
   }
@@ -6845,7 +7085,7 @@ PB.helpCard = (function() {
         list.push({ code: code, text: 'Its takeoffs and landings have no Zulu time: whether they are inside the limit is not certain.' });
       }
     });
-    return { list: list, limit: limit, noBase: !F.baseCity ? label(clocks.base) : '' };
+    return { list: list, limit: limit, noBase: !F.baseCity ? label(clocks.base) : '', noDate: !F.dutyDate };
   }
   function unsureNote(r) {
     var u = r.unsure, box = function(border, bg, inner) {
@@ -6861,6 +7101,7 @@ PB.helpCard = (function() {
     if (u.noBase) {
       out += box('var(--info)', 'var(--bg-subtle)', 'No base city filled in: the table is read with the time of ' + escapeHtml(u.noBase) + '.');
     }
+    if (u.noDate) out += box('var(--info)', 'var(--bg-subtle)', 'No duty date filled in: today\'s date is used for summer or winter time.');
     return out;
   }
   function wireUnsure(host, root, r) {
@@ -6919,7 +7160,9 @@ PB.helpCard = (function() {
 
     var overNote = r.overAtReport ? noLegalNote('No legal duty time left.', rapOverText(r)) : '';
 
-    var dhNote = r.trailingDH && !r.overAtReport
+    var dhNote = r.landsLate && !r.overAtReport
+      ? noLegalNote('Too late.', 'The last operating leg is planned to land after the limit (' + fmtEnd(r.llbiZ) + ').')
+      : r.trailingDH && r.endRead && !r.overAtReport
       ? '<div style="margin-top:8px;padding:6px 8px;border-radius:4px;background:rgba(24,95,165,0.08);' +
         'border-left:3px solid var(--info);font-size:12px;color:var(--text-secondary);">' +
         'Trailing DH — FDP and block end at last operating leg arrival (' + fmtEnd(r.effectiveLLBI) + '). ' +
@@ -6952,8 +7195,9 @@ PB.helpCard = (function() {
           '</div>',
         '</div>',
         unsureNote(r),
+        r.legs.map(legMissing).filter(Boolean).map(function(t) { return noLegalNote('Check the legs.', t); }).join(''),
         '<div class="f117-summary">',
-          stat('Max FDP',           legacy.formatTime(r.maxFDP)),
+          stat(r.notAcclimated ? 'Max FDP (not acclimated, −0:30)' : 'Max FDP', legacy.formatTime(r.maxFDP)),
           stat('Max block',         legacy.formatTime(r.maxBlock)),
           stat('Report (Z/local)',  reportZStr),
           r.overAtReport ? stat('LLBI', 'None', 'warn') : r.unsure.limit ? stat('LLBI (not certain)', llbiStr, 'warn') : stat('LLBI', llbiStr, r.llbiZ >= r.reportZ + r.maxFDP - 30 ? 'warn' : null),
@@ -6963,7 +7207,7 @@ PB.helpCard = (function() {
           r.totalBlock > 0
             ? '<div style="grid-column:1/-1;margin-top:4px;">' +
                 '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:3px;">' +
-                  '<span>Total block ' + legacy.formatTime(r.totalBlock) + ' of ' + legacy.formatTime(r.maxBlock) + ' max</span>' +
+                  '<span>Total block ' + legacy.formatTime(r.totalBlock) + (r.noBlock ? ' + ' + r.noBlock + ' leg' + (r.noBlock > 1 ? 's' : '') + ' without a block' : '') + ' of ' + legacy.formatTime(r.maxBlock) + ' max</span>' +
                   '<span style="color:' + blockColor + ';">' + blockPct + '%</span>' +
                 '</div>' +
                 '<div style="background:var(--bg-subtle);border-radius:3px;height:5px;">' +
@@ -7008,23 +7252,44 @@ PB.helpCard = (function() {
     var legacy = PB.legacy.far117;
     try {
       // Always from the inputs as they are now (report, crew, RAP), never from an earlier result
-      F.result = null;
       doCalc(root, { silent: true });
-      if (!F.result) throw new Error('Calculate FDP first (enter a report time above).');
+      if (!F.result) throw new Error(missingInput() || 'There is no limit (see above).');
 
-      var blockMins = legacy.parseFlexMins(F.latt.blockRaw, false);
-      if (blockMins == null || blockMins <= 0) {
-        throw new Error('Block time required. Use HH:MM, HH.MM, or HHMM.');
+      refreshAutoLeg(root);
+      var i = lattLeg(), leg = i < 0 ? null : F.legs[i];
+      if (F.legs.length && !leg) throw new Error('There are only deadheads: no takeoff to work out.');
+      // A field that is filled in has to be readable; null: empty
+      var readField = function(raw, minutes, name, like) {
+        if (!raw.trim()) return null;
+        var m = legacy.parseFlexMins(raw, minutes);
+        if (m == null || (!minutes && m <= 0)) throw new Error('The ' + name + ' time can\'t be read. Use ' + like + '.');
+        return m;
+      };
+      var flightMins = readField(F.latt.flightRaw, false, 'flight', 'H:MM, like 1:35');
+      var txInMins   = readField(F.latt.taxiInRaw, true, 'taxi-in', 'minutes, like 10');
+      var txOutMins  = readField(F.latt.taxiOutRaw, true, 'taxi-out', 'minutes, like 15');
+      var blockMins = null, read = false;
+      if (flightMins != null) {                      // flight time decides, whatever the block says
+        if (txInMins == null) throw new Error('Enter the taxi in (0 if there is none).');
+      } else {
+        read = leg && !F.latt.blockTyped;            // the leg's own times count, not a typed block
+        blockMins = read ? plannedBlock(leg) : readField(F.latt.blockRaw, false, 'block', 'H:MM, like 2:00');
+        if (blockMins == null) {
+          throw new Error(read ? legName(leg) + ' has no block time. Enter the flight time and taxi in, or the block.' : 'Enter the flight time and taxi in, or the block.');
+        }
       }
-      var txOutMins = F.latt.taxiOutRaw ? legacy.parseFlexMins(F.latt.taxiOutRaw, true) : 0;
-      var txInMins  = F.latt.taxiInRaw  ? legacy.parseFlexMins(F.latt.taxiInRaw,  true) : 0;
-      if (F.latt.taxiOutRaw && txOutMins == null) throw new Error('Invalid taxi out.');
-      if (F.latt.taxiInRaw  && txInMins  == null) throw new Error('Invalid taxi in.');
 
       // From the legal limit: report + max FDP, or the RAP limit when that is earlier. All in Zulu.
       var r = F.result;
-      var atDep = function(z) { return legacy.zuluMinsToLocal(z, r.depAt(z)) + 'L'; };
-      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, txInMins, txOutMins);
+      // Local times: of the airports the leg leaves and lands at; without legs of the departure airport
+      var placeOf = function(code) {
+        if (!leg) return { code: '', at: r.depAt };
+        var clock = airportClock(code), day0 = APTTZ.dayStart(F.dutyDate || todayISO());
+        return { code: code, at: function(z) { return clock ? clock(day0 + z) : null; } };
+      };
+      r.lattFrom = placeOf(leg && leg.depApt);
+      r.lattTo = placeOf(leg && leg.arrApt);
+      var calc = legacy.computeLATT(r.reportZ, r.llbiZ - r.reportZ, blockMins, txInMins, txOutMins, flightMins);
       var LLBI_Z = calc.LLBI, LATT_Z = calc.LATT, PUSH_Z = calc.PUSH;
 
       // No takeoff possible any more: say why, and keep no time that looks normal
@@ -7032,9 +7297,8 @@ PB.helpCard = (function() {
       if (r.overAtReport) {
         r.noTakeoff = rapOverText(r);
       } else if ((PUSH_Z != null ? PUSH_Z : LATT_Z) <= r.reportZ) {
-        r.noTakeoff = 'To block in by the limit (' + atDep(LLBI_Z) + '), ' +
-          (PUSH_Z != null ? 'pushback' : 'takeoff') + ' would have to be at ' +
-          atDep(PUSH_Z != null ? PUSH_Z : LATT_Z) + ', not after the report (' + atDep(r.reportZ) + ').';
+        r.noTakeoff = 'To block in by the limit (' + localAt(LLBI_Z, r.lattTo) + '), ' + (PUSH_Z != null ? 'pushback' : 'takeoff') + (leg ? ' of ' + legName(leg) : '') + ' would have to be at ' +
+          localAt(PUSH_Z != null ? PUSH_Z : LATT_Z, r.lattFrom) + ', not after the report (' + localAt(r.reportZ, r.lattFrom) + ').';
       }
       if (r.noTakeoff) { LATT_Z = null; PUSH_Z = null; }
 
@@ -7045,21 +7309,31 @@ PB.helpCard = (function() {
       r.LATT_Z = LATT_Z;
       r.PUSH_Z = PUSH_Z;
       F.result.blockMins = blockMins;
-      F.result.txInMins = txInMins;
-      F.result.txOutMins = txOutMins;
+      r.lattName = leg ? ', ' + legName(leg) : '';
+      r.lattDoubt = read ? blockDoubt(leg) : '';
+      r.flightMins = flightMins;
+      r.txInMins = txInMins;
+      r.txOutMins = txOutMins;
 
       renderResults(root); // re-render main result card so timeline picks up LATT marker
       renderLATT(root);
       startCountdown(root);
       updateRawDump(root);
       if (!opts.silent) PB.log.info('FAR 117 LATT calculated', {
-        blockMins: blockMins, txIn: txInMins, txOut: txOutMins,
+        blockMins: blockMins, flight: flightMins, leg: leg ? i : null, txIn: txInMins, txOut: txOutMins,
         LLBI_Z: LLBI_Z, LATT_Z: LATT_Z, PUSH_Z: PUSH_Z
       });
     } catch (e) {
-      showError(root.querySelector('#f117-latt-results'), 'LATT calculation failed', e);
+      clearLATT(root);
+      showError(root.querySelector('#f117-latt-results'), 'No latest takeoff', e);
       if (!opts.silent) PB.log.error('FAR 117 LATT error', { error: String(e && e.message || e) });
     }
+  }
+
+  // '17:20L', with legs '17:20L MCO'
+  function localAt(z, place) {
+    var off = place.at(z);
+    return off == null ? place.code + ' local time unknown' : PB.legacy.far117.zuluMinsToLocal(z, off) + 'L' + (place.code ? ' ' + place.code : '');
   }
 
   function renderLATT(root) {
@@ -7069,21 +7343,24 @@ PB.helpCard = (function() {
       wireUnsure(root.querySelector('#f117-latt-results'), root, r);
       return;
     }
-    if (!r || r.LATT_Z == null) return;
+    if (!r || (r.LATT_Z == null && r.PUSH_Z == null)) return;
     var legacy = PB.legacy.far117;
     var rows = [];
-    rows.push(lattRow('LLBI',  'Latest Legal Block-In',  r.LLBI_Z, r.depAt(r.LLBI_Z), 'success'));
-    rows.push(lattRow('LATT',  'Latest Acceptable Takeoff', r.LATT_Z, r.depAt(r.LATT_Z), 'warning',
-      'LLBI − ' + legacy.formatTime(r.blockMins) + ' block' +
-      (r.txInMins > 0 ? ' − ' + legacy.formatTime(r.txInMins) + ' taxi-in' : '')));
+    rows.push(lattRow('LLBI',  'Latest Legal Block-In',  r.LLBI_Z, r.lattTo, 'success'));
     if (r.PUSH_Z != null) {
-      rows.push(lattRow('PUSH', 'Latest Pushback', r.PUSH_Z, r.depAt(r.PUSH_Z), 'info',
-        'LATT − ' + legacy.formatTime(r.txOutMins) + ' taxi-out'));
+      rows.push(lattRow('PUSH', 'Latest Pushback' + r.lattName, r.PUSH_Z, r.lattFrom, 'info',
+        r.LATT_Z != null ? 'Takeoff − ' + legacy.formatTime(r.txOutMins) + ' taxi out'
+          : 'LLBI − ' + legacy.formatTime(r.blockMins) + ' block. For the latest takeoff enter flight time and taxi in.'));
+    }
+    if (r.LATT_Z != null) {
+      rows.push(lattRow('LATT', 'Latest Acceptable Takeoff' + r.lattName, r.LATT_Z, r.lattFrom, 'warning',
+        'LLBI − ' + legacy.formatTime(r.flightMins) + ' flight − ' + legacy.formatTime(r.txInMins) + ' taxi in' + (r.PUSH_Z == null ? '. Enter taxi out for the pushback.' : '')));
     }
 
     var el = root.querySelector('#f117-latt-results');
     el.innerHTML = [
       r.unsure.limit ? unsureNote(r) + '<div style="height:10px;"></div>' : '',
+      r.lattDoubt ? noLegalNote('Check the times.', r.lattDoubt) + '<div style="height:10px;"></div>' : '',
       '<div style="display:grid; gap:10px;">', rows.join(''), '</div>',
       '<div id="f117-countdown" class="u-mono" style="margin-top:14px; padding:12px 14px; background:var(--bg-subtle); border-radius:var(--r-lg); font-size:var(--text-footnote); color:var(--text-tertiary); display:flex; gap:24px; flex-wrap:wrap;"></div>'
     ].join('');
@@ -7091,12 +7368,12 @@ PB.helpCard = (function() {
     renderCountdown(root);
   }
 
-  function lattRow(code, label, zMins, offsetMins, tone, note) {
+  function lattRow(code, label, zMins, place, tone, note) {
     var legacy = PB.legacy.far117;
     var zWrapped = ((zMins % 1440) + 1440) % 1440;
     var dayNote = zMins < 0 ? ' (prev)' : zMins >= 1440 ? ' (+1)' : '';
     var zStr = pad2(Math.floor(zWrapped/60)) + ':' + pad2(zWrapped%60) + 'Z' + dayNote;
-    var lStr = legacy.zuluMinsToLocal(zWrapped, offsetMins) + 'L';
+    var lStr = localAt(zMins, place);
     var toneClass = 'badge--' + (tone || 'default');
     return [
       '<div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:var(--bg-subtle); border-radius:var(--r-md);">',
@@ -7107,11 +7384,14 @@ PB.helpCard = (function() {
         '</div>',
         '<div style="text-align:right;">',
           '<div class="u-mono" style="font-size:var(--text-md); font-weight:600; color:var(--text-primary);">' + zStr + '</div>',
-          '<div class="u-mono" style="font-size:11px; color:var(--text-tertiary); margin-top:2px;">' + lStr + '</div>',
+          '<div class="u-mono" style="font-size:11px; color:var(--text-tertiary); margin-top:2px; white-space:nowrap;">' + escapeHtml(lStr) + '</div>',
         '</div>',
       '</div>'
     ].join('');
   }
+
+  // Now in the minutes of this result: from 00:00Z of its duty date, so another day is another number
+  function nowOf(r) { return Math.floor(new Date().getTime() / 60000) - r.day0; }
 
   // ---- Countdown ----
   function startCountdown(root) {
@@ -7123,32 +7403,30 @@ PB.helpCard = (function() {
     var el = root.querySelector('#f117-countdown');
     if (!el) return;
     var r = F.result;
-    if (!r || r.LATT_Z == null) return;
+    if (!r || (r.LATT_Z == null && r.PUSH_Z == null)) return;
     var legacy = PB.legacy.far117;
 
-    var nowZ = new Date();
-    var nowZMins = nowZ.getUTCHours() * 60 + nowZ.getUTCMinutes();
-    var nowOff = r.depAt(nowZ.getTime() / 60000 - APTTZ.dayStart(F.dutyDate || todayISO()));   // of now, not of the duty date
+    var now = nowOf(r), nowOff = r.depAt(now);         // of now, not of the duty date
     var offLabel = legacy.offsetLabel(nowOff);
-    var nowLocal = legacy.zuluMinsToLocal(nowZMins, nowOff);
+    var nowLocal = legacy.zuluMinsToLocal(now, nowOff);
 
     function cd(targetMins) {
-      var wrapped = ((targetMins % 1440) + 1440) % 1440;
-      var delta = wrapped - nowZMins;
-      if (delta >  720) delta -= 1440;
-      if (delta < -720) delta += 1440;
-      if (delta < 0) {
-        return '<span style="color:var(--danger); font-weight:600;">PAST (' + fmtElapsed(Math.abs(delta)) + ' ago)</span>';
-      }
+      var delta = targetMins - now;
+      if (delta < 0) return '<span style="color:var(--danger); font-weight:600;">PAST ' + fmtElapsed(-delta) + '</span>';
       var color = delta < 30 ? 'var(--danger)' : delta < 60 ? 'var(--warning)' : 'var(--success)';
       return '<span style="color:' + color + '; font-weight:600;">' + fmtElapsed(delta) + '</span>';
     }
 
     var parts = [
-      '<span>Now: <b>' + pad2(nowZ.getUTCHours()) + ':' + pad2(nowZ.getUTCMinutes()) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>',
-      '<span>To LATT: ' + cd(r.LATT_Z) + '</span>'
+      '<span>Now: <b>' + APTTZ.fmtHHMM(now) + 'Z</b> · ' + nowLocal + 'L (' + offLabel + ')</span>'
     ];
+    // No duty date: it is today's, unless one that began yesterday could still be running
+    if (r.unsure.noDate && now < r.reportZ && now + 1440 < r.llbiZ) {
+      el.innerHTML = parts[0] + '<span>Enter the duty date for the countdown.</span>';
+      return;
+    }
     if (r.PUSH_Z != null) parts.push('<span>To pushback: ' + cd(r.PUSH_Z) + '</span>');
+    if (r.LATT_Z != null) parts.push('<span>To LATT: ' + cd(r.LATT_Z) + '</span>');
     el.innerHTML = parts.join('');
   }
 
@@ -7262,14 +7540,7 @@ PB.helpCard = (function() {
     if (windowZ <= 0) return '';
 
     // Current time in Z
-    var nowUTC = new Date();
-    var nowZ   = nowUTC.getUTCHours() * 60 + nowUTC.getUTCMinutes();
-    // Adjust for day wrap relative to reportZ
-    var nowZadj = null;
-    for (var dOff = -1; dOff <= 2; dOff++) {
-      var test = nowZ + dOff * 1440;
-      if (test >= reportZ && test <= llbiZ) { nowZadj = test; break; }
-    }
+    var nowZ = nowOf(r), nowZadj = nowZ >= reportZ && nowZ <= llbiZ ? nowZ : null;      // only while the duty runs
 
     var W = 600, H = 120, pad = 44, barY = 58, barH = 12;
     var barX = pad, barW = W - pad * 2;
@@ -7385,12 +7656,13 @@ PB.helpCard = (function() {
 
     // LATT marker if computed
     var lattHtml = '';
-    if (r.LATT_Z != null) {
-      var lx = xOf(r.LATT_Z);
-      var lStr = APTTZ.fmtHHMM(r.LATT_Z) + 'Z';
+    var latest = r.LATT_Z != null ? r.LATT_Z : r.PUSH_Z;
+    if (latest != null) {
+      var lx = xOf(latest);
+      var lStr = APTTZ.fmtHHMM(latest) + 'Z';
       lattHtml = '<line x1="' + lx.toFixed(1) + '" y1="' + (barY-8) + '" x2="' + lx.toFixed(1) +
         '" y2="' + (barY+barH+8) + '" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="4,2"/>' +
-        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">LATT</text>' +
+        '<text x="' + lx.toFixed(1) + '" y="' + (barY-24) + '" text-anchor="middle" fill="var(--warning)" font-weight="700" font-size="9">' + (r.LATT_Z != null ? 'LATT' : 'PUSH') + '</text>' +
         '<text x="' + lx.toFixed(1) + '" y="' + (barY-13) + '" text-anchor="middle" fill="var(--warning)" font-size="8">' + lStr + '</text>';
     }
 
@@ -7493,7 +7765,8 @@ PB.helpCard = (function() {
     PB.ui.modal({
       title: title,
       width: 780,
-      body: '<div style="max-height:60vh; overflow-y:auto;">' + body + '</div>' + footnote
+      body: (r.notAcclimated ? '<p style="margin-bottom:10px;font-size:13px;"><b>Not acclimated:</b> 30 minutes less than the marked value.</p>' : '') +
+        '<div style="max-height:60vh; overflow-y:auto;">' + body + '</div>' + footnote
     });
     // On a phone the table is wider than the window: bring the used cell into view
     var used = document.querySelector('.f117-table td.active-cell');
@@ -7567,6 +7840,17 @@ PB.helpCard = (function() {
     if (!saved) return;
     Object.assign(F, saved);
     if (!F.aptZones) F.aptZones = {};
+    var latt = saved.latt || {};
+    F.latt = freshLatt();
+    Object.keys(F.latt).forEach(function(k) { if (latt[k] != null) F.latt[k] = latt[k]; });
+    if (latt.blockTyped == null && F.legs && F.legs.length) {
+      // Saved before v2.0.33: the block of all legs added up, or one typed for nobody knows which. With one leg it can only be that leg's.
+      F.latt.blockTyped = F.legs.length === 1 && !!F.latt.blockRaw && PB.legacy.far117.parseFlexMins(F.latt.blockRaw, false) !== F.legs[0].blockMins;
+      if (F.latt.blockTyped) F.latt.leg = 0;
+      else F.latt.blockRaw = '';
+    }
+    // Saved before v2.0.33: another number than the legs is one the pilot typed
+    if (saved.segmentsTyped == null) F.segmentsTyped = !!(F.legs && F.legs.length && F.segments !== F.legs.length);
     if (!saved.aptZones) {
       // Saved before v2.0.26: the pilot's answer for an airport the app doesn't know is only in the legs
       (F.legs || []).forEach(function(l) {
@@ -7729,13 +8013,14 @@ PB.helpCard = (function() {
     $('r168-date').addEventListener('change', function(e) {
       R.anchorDate = e.target.value;
       saveState();
-      if (R.anchorTime) doCalc(root, { silent: true });
+      doCalc(root, { silent: true });
     });
 
     $('r168-time').addEventListener('input', function(e) {
       R.anchorTime = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = R.anchorTime;
       saveState();
+      dropResult(root);
     });
     $('r168-time').addEventListener('blur', function() {
       var n = normalizeTime(R.anchorTime);
@@ -7756,6 +8041,7 @@ PB.helpCard = (function() {
       R.proposedTime = e.target.value.replace(/[^0-9:]/g, '').slice(0, 5);
       e.target.value = R.proposedTime;
       saveState();
+      dropResult(root);
     });
     $('r168-ptime').addEventListener('blur', function() {
       var n = normalizeTime(R.proposedTime);
@@ -7763,8 +8049,8 @@ PB.helpCard = (function() {
         R.proposedTime = n;
         $('r168-ptime').value = n;
         saveState();
-        if (R.anchorDate && R.anchorTime) doCalc(root, { silent: true });
       }
+      if (R.anchorDate && R.anchorTime) doCalc(root, { silent: true });
     });
 
     $('r168-calc').addEventListener('click', function() {
@@ -7785,9 +8071,16 @@ PB.helpCard = (function() {
   // ============================================================
   // Calculation
   // ============================================================
+  // The result is from before the last change: it goes (and the clock doesn't draw it again)
+  function dropResult(root) {
+    R.result = null;
+    root.querySelector('#r168-results').innerHTML = '';
+  }
+
   function doCalc(root, opts) {
     opts = opts || {};
     var legacy = PB.legacy.far117;
+    dropResult(root);
     try {
       if (!R.anchorDate) throw new Error('Anchor date required.');
       if (!R.anchorTime) throw new Error('Anchor time required (HH:MM).');
@@ -7893,10 +8186,10 @@ PB.helpCard = (function() {
           '<div><b>ILLEGAL</b> · Proposed FDP is after the 168-hour window ends</div>' +
         '</div>';
       }
-    } else if ((R.proposedDate && !R.proposedTime) || (!R.proposedDate && R.proposedTime)) {
+    } else if (R.proposedDate || R.proposedTime) {
       verdictHtml = '<div class="r168-verdict" data-tone="muted">' +
         '<span data-icon="info"></span>' +
-        '<div>Enter both date and time for proposed FDP to check legality.</div>' +
+        '<div>' + (R.proposedDate && R.proposedTime ? 'The proposed time can\'t be read. Use HH:MM or HHMM.' : 'Enter both date and time for proposed FDP to check legality.') + '</div>' +
       '</div>';
     }
 
@@ -8045,20 +8338,8 @@ PB.helpCard = (function() {
   }
 
   function normalizeTime(s) {
-    if (!s) return null;
-    s = String(s).trim();
-    var colon = s.match(/^(\d{1,2}):(\d{2})$/);
-    if (colon) {
-      var h = parseInt(colon[1], 10), m = parseInt(colon[2], 10);
-      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return pad2(h) + ':' + pad2(m);
-    }
-    var flat = s.match(/^(\d{3,4})$/);
-    if (flat) {
-      var raw = flat[1].padStart(4, '0');
-      var fh = parseInt(raw.slice(0, 2), 10), fm = parseInt(raw.slice(2), 10);
-      if (fh >= 0 && fh <= 23 && fm >= 0 && fm <= 59) return pad2(fh) + ':' + pad2(fm);
-    }
-    return null;
+    var m = PB.readTime(s, 'clock');
+    return m == null ? null : pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
   }
 
   function todayISO() {
@@ -8183,6 +8464,7 @@ var state = {
   bidPeriodStart: null,
   bidPeriodEnd: null,
   bidPeriodDays: null,
+  bidPeriodPrinted: false,      // its dates stood in the package (or the pilot typed them): not from the table
   favorites: new Map(),        // pairingNumber -> tier (1 = Green/Best, 2 = Yellow/Maybe)
   avoided: new Set(),          // pairingNumber Set (avoided / dislike)
   occurrenceFilters: [],       // full filter system (builder in separate module)
@@ -8278,40 +8560,37 @@ function getUSHoliday(year, month, day) {
 }
 
 var DELTA_BID_SCHEDULE = {
-  JAN: { startMonth: 11, startDay: 31, endMonth: 0, endDay: 30, isPrevYearStart: true },
-  FEB: { startMonth: 0, startDay: 31, endMonth: 2, endDay: 1 },   // 31 Jan – 1 Mar, leap years too
-  MAR: { startMonth: 2, startDay: 2, endMonth: 2, endDay: 31 },
-  APR: { startMonth: 3, startDay: 1, endMonth: 3, endDay: 30 },
-  MAY: { startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 },
-  JUN: { startMonth: 4, startDay: 31, endMonth: 5, endDay: 29 },
-  JUL: { startMonth: 5, startDay: 30, endMonth: 6, endDay: 30 },
-  AUG: { startMonth: 6, startDay: 31, endMonth: 7, endDay: 30 },
-  SEP: { startMonth: 7, startDay: 31, endMonth: 8, endDay: 30 },
-  OCT: { startMonth: 9, startDay: 1, endMonth: 9, endDay: 30 },
-  NOV: { startMonth: 9, startDay: 31, endMonth: 10, endDay: 29 },
-  DEC: { startMonth: 10, startDay: 30, endMonth: 11, endDay: 30 }
+  JAN: { startMonth: 0,  startDay: 1,  endMonth: 0,  endDay: 30 },
+  FEB: { startMonth: 0,  startDay: 31, endMonth: 2,  endDay: 1 },   // 31 Jan – 1 Mar, leap years too
+  MAR: { startMonth: 2,  startDay: 2,  endMonth: 2,  endDay: 31 },
+  APR: { startMonth: 3,  startDay: 1,  endMonth: 4,  endDay: 1 },
+  MAY: { startMonth: 4,  startDay: 2,  endMonth: 5,  endDay: 1 },
+  JUN: { startMonth: 5,  startDay: 2,  endMonth: 6,  endDay: 1 },
+  JUL: { startMonth: 6,  startDay: 2,  endMonth: 6,  endDay: 31 },
+  AUG: { startMonth: 7,  startDay: 1,  endMonth: 7,  endDay: 30 },
+  SEP: { startMonth: 7,  startDay: 31, endMonth: 8,  endDay: 30 },
+  OCT: { startMonth: 9,  startDay: 1,  endMonth: 9,  endDay: 31 },
+  NOV: { startMonth: 10, startDay: 1,  endMonth: 10, endDay: 30 },
+  DEC: { startMonth: 11, startDay: 1,  endMonth: 11, endDay: 31 }
 };
 
 // When a bid month runs, for the whole app: the printed dates of the packages this device has (loaded or kept), then the
 // table. A period begins the day after the one before it ends. A month is counted as year * 12 + month (0–11).
 var BidPeriods = (function() {
   var CODES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  var OFFICIAL = {};                                       // where the table's days are wrong for one year
-  OFFICIAL[2026 * 12 + 11] = ['2026-12-01', '2026-12-31']; // December 2026 as the packages print it
-  // What v2.0.31 and earlier saved for a package whose page 1 had no dates: the table's, known wrong
-  var OUTDATED = ['2026-11-30|2026-12-30', '2026-12-31|2027-01-30'];
+  // Up to v2.0.32 the table was wrong for these months (FEB, MAR and SEP were right), and its dates were saved for a
+  // package whose page 1 had none. Without the mark `printed` (saved since v2.0.33) such dates are not believed.
+  var OLD_TABLE = ['12-31|01-30', '04-01|04-30', '05-01|05-30', '05-31|06-29', '06-30|07-30', '07-31|08-30', '10-01|10-30', '10-31|11-29', '11-30|12-30',
+    '10-31|11-30'];                                        // November 2026 beside the printed December
   var printed = {};
 
   function day(v) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
   function plus(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
-  function outdated(start, end) { return OUTDATED.indexOf(String(start).slice(0, 10) + '|' + String(end).slice(0, 10)) >= 0; }
-  function own(i) {
-    if (printed[i]) return printed[i];
-    return OFFICIAL[i] ? { start: day(OFFICIAL[i][0]), end: day(OFFICIAL[i][1]) } : null;
-  }
+  function outdated(start, end, isPrinted) { return !isPrinted && OLD_TABLE.indexOf(String(start).slice(5, 10) + '|' + String(end).slice(5, 10)) >= 0; }
+  function own(i) { return printed[i] || null; }
   function table(i) {
     var y = Math.floor(i / 12), c = DELTA_BID_SCHEDULE[CODES[i % 12]];
-    return { start: new Date(c.isPrevYearStart ? y - 1 : y, c.startMonth, c.startDay), end: new Date(y, c.endMonth, c.endDay) };
+    return { start: new Date(y, c.startMonth, c.startDay), end: new Date(y, c.endMonth, c.endDay) };
   }
   function run(i) {
     var mine = own(i), before = own(i - 1), after = own(i + 1);
@@ -8334,12 +8613,12 @@ var BidPeriods = (function() {
       var ref = date.getFullYear() * 12 + date.getMonth();
       return ref + ((month - ref % 12 + 18) % 12) - 6;
     },
-    // [{ start, end }] as 'YYYY-MM-DD', the loaded package first: all the packages there are
+    // [{ start, end, printed }], the days as 'YYYY-MM-DD', the loaded package first: all the packages there are
     learn: function(list) {
       printed = {};
       list.forEach(function(x) {
         var s = x && day(x.start), e = x && day(x.end);
-        if (!s || !e || e < s || outdated(x.start, x.end)) return;
+        if (!s || !e || e < s || outdated(x.start, x.end, x.printed)) return;
         var mid = new Date((s.getTime() + e.getTime()) / 2), i = mid.getFullYear() * 12 + mid.getMonth();
         if (!printed[i]) printed[i] = { start: s, end: e };
       });
@@ -8357,7 +8636,7 @@ function deriveBidPeriodFromMonth() {
 }
 
 function ensureBidPeriod() {
-  if (BidPeriods.outdated(appState.bidPeriodStart, appState.bidPeriodEnd)) {
+  if (BidPeriods.outdated(appState.bidPeriodStart, appState.bidPeriodEnd, appState.bidPeriodPrinted)) {
     appState.bidPeriodStart = appState.bidPeriodEnd = appState.bidPeriodDays = null;
   }
   if (!appState.bidPeriodDays || !appState.bidPeriodStart || !appState.bidPeriodEnd) {
@@ -8946,15 +9225,7 @@ function pairingTotalLegs(p) {
   return tot;
 }
 
-function fbParseTimeInput(val) {
-  if (!val) return null;
-  var s = String(val).trim();
-  var m = s.match(/^(\d{1,2}):?(\d{2})$/);
-  if (!m) return null;
-  var h = parseInt(m[1],10), mm = parseInt(m[2],10);
-  if (h < 0 || h > 23 || mm < 0 || mm > 59) return null;
-  return h * 60 + mm;
-}
+function fbParseTimeInput(val) { return PB.readTime(val, 'clock'); }
 
 function fmtFilterMins(m) {
   if (m == null) return '';
@@ -11429,7 +11700,8 @@ function loadAllData() {
         dbGet(STORE_META, 'excludedOccurrences'),
         dbGet(STORE_META, 'avoided'),
         dbGet(STORE_META, 'bidFilters'),
-        dbGet(STORE_META, 'aircraftCode')
+        dbGet(STORE_META, 'aircraftCode'),
+        dbGet(STORE_META, 'bidPeriodPrinted')
       ]);
     })
     .then(function(results) {
@@ -11437,6 +11709,7 @@ function loadAllData() {
       if (results[1]) appState.bidPeriodStart = results[1].value;
       if (results[2]) appState.bidPeriodEnd   = results[2].value;
       if (results[3]) appState.bidPeriodDays  = results[3].value;
+      appState.bidPeriodPrinted = !!(results[18] && results[18].value);
       if (results[4]) appState.seat           = results[4].value;
       if (results[5]) appState.baseCityCode   = results[5].value;
       if (results[6] && results[6].value) {
@@ -11469,7 +11742,7 @@ function loadAllData() {
       if (results[14] && window.pbLoadExcludedOccurrences) window.pbLoadExcludedOccurrences(results[14].value);
       appState.filteredPairings = appState.pairings.slice();
 
-      _loadedDates = { start: results[1] && results[1].value, end: results[2] && results[2].value };
+      _loadedDates = { start: results[1] && results[1].value, end: results[2] && results[2].value, printed: appState.bidPeriodPrinted };
       learnPeriods([]);
       ensureBidPeriod();
 
@@ -11499,7 +11772,7 @@ function loadAllData() {
       updateSidebarDatablock();
       // the loaded package counts for the Rotation check too, from the first start on; the app doesn't wait for it
       _loadedMeta = packageMeta({ bidMonth: val(results[0]), bidPeriodStart: val(results[1]), bidPeriodEnd: val(results[2]),
-        baseCityCode: val(results[5]), aircraftCode: val(results[17]) });
+        bidPeriodPrinted: val(results[18]), baseCityCode: val(results[5]), aircraftCode: val(results[17]) });
       function val(x) { return x ? x.value : null; }
       PB.keptPackages.keep(_loadedMeta, appState.pairings).then(function(r) {
         if (!r.ok) PB.log.warn('Package not kept for the Rotation check', { reason: r.reason });
@@ -11527,18 +11800,24 @@ var _loadedDates = null;       // the loaded package's saved period, for BidPeri
 function learnPeriods(kept) { BidPeriods.learn([_loadedDates].concat(kept)); }
 function packageMeta(saved) {
   var start = parseBPDate(saved.bidPeriodStart), end = parseBPDate(saved.bidPeriodEnd);
-  if (!start || !end || isNaN(start) || isNaN(end) || BidPeriods.outdated(saved.bidPeriodStart, saved.bidPeriodEnd)) {
+  if (!start || !end || isNaN(start) || isNaN(end) || BidPeriods.outdated(saved.bidPeriodStart, saved.bidPeriodEnd, saved.bidPeriodPrinted)) {
     var mo = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(String(saved.bidMonth || '').toUpperCase());
     var p = mo < 0 ? { start: null, end: null } : BidPeriods.run(BidPeriods.near(mo, new Date()));
     start = p.start; end = p.end;
   }
-  return { start: start, end: end, bidMonth: saved.bidMonth || '', base: saved.baseCityCode || '', aircraft: saved.aircraftCode || '' };
+  return { start: start, end: end, printed: !!saved.bidPeriodPrinted, bidMonth: saved.bidMonth || '', base: saved.baseCityCode || '', aircraft: saved.aircraftCode || '' };
 }
 // Every package the Rotation check can search: the kept ones and the loaded one (also when keeping it failed).
 function allPackages() {
   return loadAllData().then(function() { return PB.keptPackages.list(); }).then(function(r) {
     var kept = r.ok ? r.value : [], loaded = PB.keptPackages.describe(_loadedMeta, appState.pairings);
     if (r.ok) learnPeriods(kept);
+    // kept with dates of the old table: the right ones, or a trip on the last day isn't found
+    kept = kept.map(function(k) {
+      if (!BidPeriods.outdated(k.start, k.end, k.printed)) return k;
+      var p = BidPeriods.run(+k.month.slice(0, 4) * 12 + +k.month.slice(5) - 1), iso = function(d) { return localDKey(d.getFullYear(), d.getMonth(), d.getDate()); };
+      return Object.assign({}, k, { start: iso(p.start), end: iso(p.end) });
+    });
     if (loaded && !kept.some(function(k) { return k.print === loaded.head.print && k.base === loaded.head.base && k.aircraft === loaded.head.aircraft && k.seat === loaded.head.seat; })) {
       kept = [Object.assign({}, loaded.head, { trips: loaded.trips })].concat(kept.filter(function(k) { return k.key !== loaded.head.key; }));
     }
@@ -12249,9 +12528,9 @@ function renderDayPairingsPanel(dk) {
   function coMins(p) {
     return PB.pairings.pairingCheckOutMins(p);   // clock time, the same as the filters
   }
-  function parseSettingTime(v, def) {
-    var s = (v || def || '').split(':');
-    return parseInt(s[0] || 0) * 60 + parseInt(s[1] || 0);
+  function commuteTime(key, def) {
+    var m = PB.readTime(PB.settings.get(key, def), 'clock');
+    return m == null ? PB.readTime(def, 'clock') : m;
   }
   function calcStats(arr) {
     if (!arr.length) return null;
@@ -12631,9 +12910,9 @@ function renderDayPairingsPanel(dk) {
       pairings.forEach(function(p) { var d = p.days || 0; if (d > 0 && !seen[d]) { seen[d] = 1; lengths.push(d); } });
       lengths.sort(function(a, b) { return a - b; });
 
-      var ciLim = parseSettingTime(PB.settings.get('commuteCI',   '10:00'), '10:00');
-      var coLim = parseSettingTime(PB.settings.get('commuteExit', '20:00'), '20:00');
-      var coEarly = parseSettingTime(PB.settings.get('commuteEarly', '02:00'), '02:00');
+      var ciLim = commuteTime('commuteCI', '10:00');
+      var coLim = commuteTime('commuteExit', '20:00');
+      var coEarly = commuteTime('commuteEarly', '02:00');
 
       root.innerHTML =
         '<div class="page-header page-header--with-action">' +
@@ -12893,7 +13172,7 @@ PB.keptPackages = (function() {
         key: [month, meta.base || '', meta.aircraft || '', seat].join('|'), month: month, bidMonth: meta.bidMonth || '',
         start: PB.pairings.localDKey(meta.start.getFullYear(), meta.start.getMonth(), meta.start.getDate()),
         end: PB.pairings.localDKey(meta.end.getFullYear(), meta.end.getMonth(), meta.end.getDate()),
-        base: meta.base || '', aircraft: meta.aircraft || '', seat: seat, count: trips.length, print: fingerprint(trips)
+        printed: !!meta.printed, base: meta.base || '', aircraft: meta.aircraft || '', seat: seat, count: trips.length, print: fingerprint(trips)
       },
       trips: trips
     };
@@ -14468,10 +14747,36 @@ PB.rotationView = (function() {
     { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' }
   ];
 
-  function hhmmToDec(s) {
-    if (!s) return 0;
-    var p = String(s).split(':');
-    return parseFloat(p[0]) + (parseFloat(p[1] || 0) / 60);
+  // Hours as a decimal; 0 when empty, null when it can't be read
+  function hoursOf(s) {
+    if (!String(s == null ? '' : s).trim()) return 0;
+    var m = PB.readTime(s, 'hours');
+    return m == null ? null : m / 60;
+  }
+
+  // The inputs of Pay and RAW. A value that can't be read, or is needed and empty, is marked at the field and named in
+  // `bad`; then there is no result.
+  function mark(el, wrong) {
+    if (wrong) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    return wrong;
+  }
+  function inputReader(body) {
+    var bad = [];
+    function read(id, name, value, needed) {
+      var el = body.querySelector('#' + id), empty = !String(el.value).trim() && !(el.validity && el.validity.badInput);
+      var v = empty ? 0 : value(el);
+      if (mark(el, v == null || (needed && empty))) bad.push(name + (empty ? ' is empty' : ' can\'t be read'));
+      return v || 0;
+    }
+    function whole(max) { return function(el) { return /^\d+$/.test(el.value) && +el.value <= max ? +el.value : null; }; }
+    return {
+      hours: function(id, name, needed) { return read(id, name, function(el) { return hoursOf(el.value); }, needed); },
+      days: function(id, name) { return read(id, name, whole(31)); },
+      number: function(id, name, needed) { return read(id, name, whole(9999), needed); },
+      bad: function() {
+        return bad.length ? '<p role="alert" style="color:var(--danger);font-size:13px;">No result: ' + bad.join('; ') + '. Times are hours:minutes, like 5:30; days are whole numbers up to 31.</p>' : '';
+      }
+    };
   }
   function decToHHMM(d) { if (!d && d!==0) return '—'; var t=Math.round(Math.abs(d)*60); return (d<0&&t?'-':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }   // whole minutes first: never 'x:60'
 
@@ -14677,12 +14982,15 @@ PB.rotationView = (function() {
   function loadManualOverrides(s) {
     var manual = PB.storage.get(MANUAL_KEY, null);
     if (!manual) return;
+    if (window._pbBidPeriods && window._pbBidPeriods.outdated(manual.bidPeriodStart, manual.bidPeriodEnd, manual.bidPeriodPrinted)) {
+      manual = Object.assign({}, manual, { bidPeriodStart: '', bidPeriodEnd: '', bidPeriodDays: null });     // from the old table
+    }
     // Fill in any fields that aren't already set by the bid package.
     if (!s.categoryALV    && manual.categoryALV)    s.categoryALV    = manual.categoryALV;
     if (!s.resGuarantee   && manual.resGuarantee)   s.resGuarantee   = manual.resGuarantee;
     if (!s.resRule        && manual.resRule)        s.resRule        = manual.resRule;
     if (s.extraXDay == null && manual.extraXDay != null) s.extraXDay  = manual.extraXDay;
-    if (!s.bidPeriodStart && manual.bidPeriodStart) s.bidPeriodStart = manual.bidPeriodStart;
+    if (!s.bidPeriodStart && manual.bidPeriodStart) { s.bidPeriodStart = manual.bidPeriodStart; s.bidPeriodPrinted = !!manual.bidPeriodPrinted; }
     if (!s.bidPeriodEnd   && manual.bidPeriodEnd)   s.bidPeriodEnd   = manual.bidPeriodEnd;
     if (!s.bidPeriodDays  && manual.bidPeriodDays)  s.bidPeriodDays  = manual.bidPeriodDays;
   }
@@ -14695,16 +15003,16 @@ PB.rotationView = (function() {
       extraXDay:      s.extraXDay,
       bidPeriodStart: s.bidPeriodStart,
       bidPeriodEnd:   s.bidPeriodEnd,
-      bidPeriodDays:  s.bidPeriodDays
+      bidPeriodDays:  s.bidPeriodDays,
+      bidPeriodPrinted: !!s.bidPeriodPrinted
     });
   }
 
   // ALV − 2:00, minimum 72:00 → "HH:MM"
   function deriveGuaranteeFromALV(alvStr) {
     if (!alvStr) return null;
-    var m = String(alvStr).match(/^(\d{1,3}):(\d{2})$/);
-    if (!m) return null;
-    var totalMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    var totalMin = PB.readTime(alvStr, 'hours');
+    if (totalMin == null) return null;
     var derivedMin = Math.max(72 * 60, totalMin - 120);
     var hh = Math.floor(derivedMin / 60);
     var mm = derivedMin % 60;
@@ -14747,6 +15055,7 @@ PB.rotationView = (function() {
       if (!el) return;
       el.addEventListener('input', function() {
         s[key] = transform ? transform(el.value) : el.value;
+        if (id.indexOf('rc-bp-') === 0) { s.bidPeriodDays = null; s.bidPeriodDays = bidPeriodDays(s); s.bidPeriodPrinted = true; }   // the dates on the screen count
         saveManualOverrides(s);
         refreshActiveTab(root);
       });
@@ -14768,7 +15077,7 @@ PB.rotationView = (function() {
     });
     if (alvEl && guarEl) {
       alvEl.addEventListener('input', function() {
-        if (s.pdfName) return;                    // PDF-imported guarantee wins
+        if (s.pdfName || !/[.:]\d\d$/.test(alvEl.value)) return;   // PDF-imported guarantee wins; half typed: on leaving the field
         var derived = deriveGuaranteeFromALV(alvEl.value);
         if (derived) {
           guarEl.value = derived;
@@ -14853,43 +15162,42 @@ PB.rotationView = (function() {
   }
 
   function calcReserveStructure(s) {
-    var bidDays = bidPeriodDays(s);
-    if (!s.resGuarantee || !bidDays) return null;
-    var parts = String(s.resGuarantee).split(':');
-    var guarDec = parseInt(parts[0]) + (parseInt(parts[1] || 0) / 60);
+    simState.calc = null;                    // never one from before
+    var bidDays = bidPeriodDays(s), guarDec = hoursOf(s.resGuarantee);
+    if (!guarDec || !bidDays) return null;
+    if (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; })) return null;   // marked at the field
     var bracket72 = guarDec < 75;
     var is31 = bidDays >= 31;
     var prorationCol = bracket72 ? (is31 ? 1 : 0) : (is31 ? 3 : 2);
 
     var vac = simState.inputs.vac, cq = simState.inputs.cq, qual = simState.inputs.qual,
         alp = simState.inputs.alp || 0, leave = simState.inputs.leave, other = simState.inputs.other;
-    // ALP days count as available work days for X-day proration (12.M)
+    // CQ and ALP days count as available for X-day proration: they don't cut X-days
     var nonCQAbsence = vac + qual + leave + other;
-    var daysFor12M = Math.max(0, bidDays - nonCQAbsence - cq);
+    var daysFor12M = Math.max(0, bidDays - nonCQAbsence);
 
     // Proration tables go up to 31 days; clamp the lookup index for
     // longer periods (e.g. month boundary + 1 carry day) but DO NOT
     // shrink the actual bidDays — the calendar still shows every day.
     var lookupIdx = Math.min(daysFor12M, 31);
 
-    var xdays = null;
     var source = 'pwa';
-    var xdayRow = XDAY_PRORATION[lookupIdx];
-    if (xdayRow && xdayRow[prorationCol] != null) {
-      xdays = xdayRow[prorationCol];
-    } else {
-      xdays = goldenXDayProration(lookupIdx, is31);
-      source = 'golden';
+    function xdaysFor(days) {
+      var row = XDAY_PRORATION[Math.min(days, 31)], n = row && row[prorationCol];
+      if (n == null) { n = goldenXDayProration(Math.min(days, 31), is31); source = 'golden'; }
+      return n + (s.extraXDay ? 1 : 0);
     }
-    if (s.extraXDay) xdays += 1;
+    var fullOnCall = Math.max(0, bidDays - xdaysFor(bidDays));       // a full month, without absences: RAW's D
+    source = 'pwa';
+    var xdays = xdaysFor(daysFor12M);
 
-    // CQ is already out of daysFor12M (it is a day not available); only ALP is still in there
-    var onCallDays = Math.max(0, daysFor12M - xdays - alp);
-    var scRow = SHORT_CALL_TABLE[lookupIdx];
+    // CQ and ALP days are still in daysFor12M: each comes off once here
+    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq);
+    var scRow = SHORT_CALL_TABLE[Math.min(Math.max(0, daysFor12M - cq), 31)];     // short calls are prorated for CQ, as training
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
     var calc = {
-      bidDays: bidDays, daysFor12M: daysFor12M, xdays: xdays, onCallDays: onCallDays,
+      bidDays: bidDays, daysFor12M: daysFor12M, xdays: xdays, onCallDays: onCallDays, fullOnCall: fullOnCall,
       shortCallDays: shortCallDays, bracket72: bracket72, prorationCol: prorationCol,
       source: source,
       // Allowances for sim — number of cells you can place per type
@@ -14905,7 +15213,7 @@ PB.rotationView = (function() {
       '<div class="card"><div class="card__header"><h3 class="card__title">Absence & Leave Days This Period</h3></div>' +
         '<div class="card__body">' +
           '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">' +
-            'Enter days where you are not available. ALP counts as work availability for X-day proration. ' +
+            'Enter days where you are not available. ALP and CQ days don\'t cut your X-days. ' +
             'Numbers persist while the app is open and feed the X-Day Simulator.</div>' +
           '<div class="field-row" style="display:flex;flex-wrap:wrap;gap:8px;">' +
             absField('Vacation','vac') + absField('CQ','cq') + absField('Qual','qual') +
@@ -14920,7 +15228,8 @@ PB.rotationView = (function() {
     body.querySelectorAll('input[id^="res-input-"]').forEach(function(el) {
       el.addEventListener('input', function() {
         var key = el.id.replace('res-input-', '');
-        simState.inputs[key] = parseInt(el.value) || 0;
+        var typed = /^\d*$/.test(el.value) && +el.value <= 31 && !(el.validity && el.validity.badInput);
+        simState.inputs[key] = mark(el, !typed) ? null : +el.value;
         renderStructureBody();
         updatePayTabIfVisible();
       });
@@ -14929,7 +15238,7 @@ PB.rotationView = (function() {
 
     function absField(label, id) {
       return '<div class="field"><div class="field__label">' + label + '</div>' +
-        '<input type="number" class="input u-mono" min="0" max="31" value="' + (simState.inputs[id] || 0) + '" id="res-input-' + id + '" style="width:90px;"></div>';
+        '<input type="number" class="input u-mono" min="0" max="31" value="' + (simState.inputs[id] == null ? '' : simState.inputs[id]) + '" id="res-input-' + id + '" style="width:90px;"></div>';
     }
   }
 
@@ -14939,7 +15248,7 @@ PB.rotationView = (function() {
     if (!body) return;
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">Need bid period and reserve guarantee to calculate. Import a PDF first.</div></div>';
+      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (Object.keys(simState.inputs).some(function(k) { return simState.inputs[k] == null; }) ? 'Days are whole numbers from 0 to 31.' : hoursOf(s.resGuarantee) == null ? 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
       return;
     }
     var brackets = ['30-day/72', '31-day/72', '30-day/75', '31-day/75'];
@@ -14975,7 +15284,7 @@ PB.rotationView = (function() {
       body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Bid period unknown</div><div class="pb-empty__sub">Import a bid package first.</div></div></div></div>';
       return;
     }
-    var calc = simState.calc || calcReserveStructure(s);
+    var calc = calcReserveStructure(s);
     if (!calc) {
       body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">Go to the Structure tab and enter your absence days.</div></div></div></div>';
       return;
@@ -15150,34 +15459,12 @@ PB.rotationView = (function() {
   var payState = {};
   var resModuleRoot = null;
 
-  // Accepts: hh:mm | h:mm | hhmm | hmm | hh | h
-  function parseFlexTime(v) {
-    if (v === null || v === undefined || v === '') return 0;
-    var s = String(v).trim();
-    if (!s) return 0;
-    if (s.indexOf(':') !== -1) {
-      var p = s.split(':');
-      var h = parseInt(p[0]) || 0;
-      var m = parseInt(p[1]) || 0;
-      return h + m / 60;
-    }
-    var d = s.replace(/\D/g, '');
-    if (!d) return 0;
-    if (d.length <= 2) return parseInt(d);
-    if (d.length === 3) return parseInt(d[0]) + parseInt(d.slice(1)) / 60;
-    return parseInt(d.slice(0, -2)) + parseInt(d.slice(-2)) / 60;
-  }
-  function hhmm4ToDecimal(v) { return parseFlexTime(v); } // compat alias
-
-  // On blur: normalize time input display to hh:mm
+  // On blur: write the time as h:mm; one that can't be read stays as typed, with a mark
   function wireTimeNormalize(el, onChange) {
     if (!el) return;
     el.addEventListener('blur', function() {
-      var dec = parseFlexTime(el.value);
-      if (dec > 0 || el.value.trim() !== '') {
-        var norm = decimalToDisplay(dec);
-        if (norm !== '—') el.value = norm;
-      }
+      var dec = hoursOf(el.value);
+      if (!mark(el, dec == null) && el.value.trim()) el.value = decimalToDisplay(dec);
       if (onChange) onChange();
     });
   }
@@ -15190,9 +15477,7 @@ PB.rotationView = (function() {
 
   function renderPayTab(body) {
     var s = window._appStateRef || {};
-    var bidDays = parseInt(s.bidPeriodDays) || 30;
     var alvStr = s.categoryALV || '';
-    var decALV = alvStr ? hhmm4ToDecimal(alvStr) : 0;
 
     // Count placed days from simState.inputs (set on Structure tab)
     var vacDaysPlaced   = simState.inputs.vac   || 0;
@@ -15336,7 +15621,7 @@ PB.rotationView = (function() {
 
   function calcPayTab(body) {
     var s = window._appStateRef || {};
-    var bidDays = parseInt(s.bidPeriodDays) || 30;
+    var bidDays = bidPeriodDays(s);
     var bpStart = s.bidPeriodStart;
 
     // Vacation and CQ rates based on bid period start
@@ -15357,8 +15642,8 @@ PB.rotationView = (function() {
     if (!resultsEl) return;
 
     // Get input values
-    var alvVal = body.querySelector('#pay-alv').value;
-    var decALV = hhmm4ToDecimal(alvVal);
+    var read = inputReader(body);
+    var decALV = read.hours('pay-alv', 'ALV');
     var extraXDay = body.querySelector('#pay-extra-xday').value === 'Yes';
 
     // Display rates
@@ -15366,7 +15651,23 @@ PB.rotationView = (function() {
     body.querySelector('[id="pay-cq-rate"]').textContent = decimalToDisplay(cqRate) + '/day';
     body.querySelector('[id="pay-parental-rate"]').textContent = decimalToDisplay(vacRate) + '/day';
 
-    var alvDisplay = alvVal || '—';
+    // Days, and the hours that go with them
+    var vacDays = read.days('pay-vac', 'Vacation Days');
+    var cqDays = read.days('pay-cq', 'CQ Days');
+    var qualDays = read.days('pay-qual', 'Qual Training');
+    var parentalDays = read.days('pay-parental', 'Parental Leave');
+    var alpDays = read.days('pay-alp', 'ALP Days');
+    var proAlvDays = read.days('pay-proalv', 'Pro-Rata ALV Activity');
+    var leaveDays = read.days('pay-leave', 'Unpaid Leave');
+    var other1Days = read.days('pay-other1-days', 'Other 1 (days)');
+    var other1Rate = read.hours('pay-other1-rate', 'Other 1 (HH:MM)', other1Days > 0);
+    var other2Days = read.days('pay-other2-days', 'Other 2 (days)');
+    var other2Rate = read.hours('pay-other2-rate', 'Other 2 (HH:MM)', other2Days > 0);
+    var overrideDays = read.days('pay-override-days', 'Override (days)');
+    var overrideRate = read.hours('pay-override-rate', 'Override (HH:MM)', overrideDays > 0);
+    var carryIn = read.hours('pay-carryin', 'Carry-In Credit');
+    if (read.bad()) { resultsEl.innerHTML = read.bad(); return; }
+
     if (!bidDays || !decALV || decALV < 1) {
       resultsEl.innerHTML = '<p style="text-align:center;color:var(--text-tertiary);padding:12px;">Enter ALV to calculate.</p>';
       return;
@@ -15389,22 +15690,6 @@ PB.rotationView = (function() {
     var xdaysForShare = XDAY_PRORATION[bidDays]?.[prorationCol] ?? 0;
     var daysForShare = bidDays - xdaysForShare - (extraXDay ? 1 : 0);
     var decProRataShare = decGuar / daysForShare;
-
-    // Get day inputs
-    var vacDays = parseInt(body.querySelector('#pay-vac').value) || 0;
-    var cqDays = parseInt(body.querySelector('#pay-cq').value) || 0;
-    var qualDays = parseInt(body.querySelector('#pay-qual').value) || 0;
-    var parentalDays = parseInt(body.querySelector('#pay-parental').value) || 0;
-    var alpDays = parseInt(body.querySelector('#pay-alp') ? body.querySelector('#pay-alp').value : 0) || 0;
-    var proAlvDays = parseInt(body.querySelector('#pay-proalv').value) || 0;
-    var leaveDays = parseInt(body.querySelector('#pay-leave').value) || 0;
-    var other1Days = parseInt(body.querySelector('#pay-other1-days').value) || 0;
-    var other1Rate = hhmm4ToDecimal(body.querySelector('#pay-other1-rate').value);
-    var other2Days = parseInt(body.querySelector('#pay-other2-days').value) || 0;
-    var other2Rate = hhmm4ToDecimal(body.querySelector('#pay-other2-rate').value);
-    var overrideDays = parseInt(body.querySelector('#pay-override-days').value) || 0;
-    var overrideRate = hhmm4ToDecimal(body.querySelector('#pay-override-rate').value || '125');
-    var carryIn = hhmm4ToDecimal(body.querySelector('#pay-carryin').value);
 
     // Calculate credits
     var alpRate = 5 + 40/60; // 5:40 per day
@@ -15537,23 +15822,22 @@ PB.rotationView = (function() {
   // ════════════════════════════════════════════════════════════
   // RAW SCORE TAB
   // Formula: RAW = [(A/C)×75] + [(B/D)×100] + (E×5)
-  //   A = A1 + A2  where A2 = a2Days × ALV / bidDays
+  //   A = A1 + A2  where A2 = a2Days × C / bidDays
   //   B = B1 + B2  where B1 = rotation+standby+sick, B2 = b2Days × D / bidDays
-  //   C = guarantee (hrs decimal), D = on-call days, E = short-call credits
+  //   C = guarantee (hrs decimal), D = on-call days of a full month, E = short-call credits; rounded before the group
   // ════════════════════════════════════════════════════════════
   function renderRawTab(body) {
     var s    = window._appStateRef || {};
     var calc = calcReserveStructure(s);
 
-    var guarDec = s.resGuarantee ? hhmmToDec(s.resGuarantee) : 0;
-    var ocDays  = calc ? calc.onCallDays : 0;
-    var alv     = s.categoryALV ? hhmmToDec(s.categoryALV) : 0;
+    var guarDec = hoursOf(s.resGuarantee);
+    var ocDays  = calc ? calc.fullOnCall : 0;
 
     // Number input (day counts)
     function nInp(id, val) {
       return '<input type="number" class="input u-mono" id="' + id + '" step="1" min="0" value="' + (val || 0) + '" style="width:100%;">';
     }
-    // Time/hours input (accepts hh:mm, hhmm, hmm, decimal)
+    // Time/hours input (PB.readTime 'hours')
     function tInp(id, val, ph) {
       return '<input type="text" class="input u-mono" id="' + id + '" value="' + (val || '') + '"' +
         (ph ? ' placeholder="' + ph + '"' : '') + ' style="width:100%;">';
@@ -15590,13 +15874,13 @@ PB.rotationView = (function() {
           sec('C &amp; D'),
           grid([
             ['C — Guarantee',   tInp('rr-guarantee', guarDec ? decimalToDisplay(guarDec) : '', '72:00')],
-            ['D — On-Call Days', nInp('rr-oncall', ocDays || '')]
+            ['D — On-Call Days', nInp('rr-oncall', ocDays || ''), 'Of a full month: days minus X-days (the extra one too), whatever your absences']
           ]),
 
           sec('A — Credit Hours'),
           grid([
             ['A1 — Credit Flown', tInp('rr-a1', a1Default, '0:00'), 'Trip credit + ALP credit (5:40/day)'],
-            ['A2 — Other Days',   nInp('rr-a2', 0), 'Vacation + Training + Qualifying']
+            ['A2 — Other Days',   nInp('rr-a2', 0), 'Unpaid absence, vacation and training; not qualification or distributed training']
           ]),
 
           sec('B — CROC Days'),
@@ -15606,7 +15890,7 @@ PB.rotationView = (function() {
             ['B1 — Sick',    nInp('rr-b1-sick', 0), 'Sick on on-call day']
           ]),
           grid([
-            ['B2 — Other Days', nInp('rr-b2', 0), 'Unpaid + Paid Absence + Vacation + Training']
+            ['B2 — Other Days', nInp('rr-b2', 0), 'Absences other than sick']
           ]),
 
           sec('E — Short Call Credits'),
@@ -15668,26 +15952,24 @@ PB.rotationView = (function() {
   }
 
   function calcRawTab(body, s) {
-    var bidDays = parseInt((s || window._appStateRef || {}).bidPeriodDays) || 30;
-    var alv     = (s || window._appStateRef || {}).categoryALV ? hhmmToDec((s || window._appStateRef || {}).categoryALV) : 0;
+    var bidDays = bidPeriodDays(s || window._appStateRef || {});
+    var read    = inputReader(body);
 
-    var v    = function(id) { var el = body.querySelector('#' + id); return parseFloat(el && el.value) || 0; };
-    var vt   = function(id) { var el = body.querySelector('#' + id); return el ? parseFlexTime(el.value) : 0; };
+    var C      = read.hours('rr-guarantee', 'C');
+    var D      = read.days('rr-oncall', 'D');
+    var a1     = read.hours('rr-a1', 'A1');
+    var a2Days = read.days('rr-a2', 'A2');
+    var b1rot  = read.days('rr-b1-rot', 'B1 Days On');
+    var b1stby = read.days('rr-b1-stby', 'B1 LC');
+    var b1sick = read.days('rr-b1-sick', 'B1 Sick');
+    var b2Days = read.days('rr-b2', 'B2');
+    var E      = read.number('rr-e', 'E');
+    var bk1    = read.number('rr-grp1', 'Grp 1', true);
+    var bk2    = read.number('rr-grp2', 'Grp 2', true);
+    var bk3    = read.number('rr-grp3', 'Grp 3', true);
+    read.number('rr-grp4', 'Grp 4', true);
 
-    var C      = vt('rr-guarantee');
-    var D      = v('rr-oncall');
-    var a1     = vt('rr-a1');
-    var a2Days = v('rr-a2');
-    var b1rot  = v('rr-b1-rot');
-    var b1stby = v('rr-b1-stby');
-    var b1sick = v('rr-b1-sick');
-    var b2Days = v('rr-b2');
-    var E      = v('rr-e');
-    var bk1    = v('rr-grp1') || 80;
-    var bk2    = v('rr-grp2') || 129;
-    var bk3    = v('rr-grp3') || 162;
-
-    var A2 = (alv > 0 && bidDays > 0) ? (a2Days * alv / bidDays) : 0;
+    var A2 = bidDays > 0 ? (a2Days * C / bidDays) : 0;
     var A  = a1 + A2;
     var B1 = b1rot + b1stby + b1sick;
     var B2 = (D > 0 && bidDays > 0) ? (b2Days * D / bidDays) : 0;
@@ -15696,21 +15978,22 @@ PB.rotationView = (function() {
     var resultEl = body.querySelector('#rr-result');
     var mathEl   = body.querySelector('#rr-math');
 
-    if (!C || !D) {
-      resultEl.innerHTML = '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
+    if (!C || !D || read.bad()) {
+      resultEl.innerHTML = read.bad() || '<span style="color:var(--text-tertiary);">Enter C and D to calculate.</span>';
       mathEl.innerHTML   = '—';
       return;
     }
 
     var raw    = ((A / C) * 75) + ((B / D) * 100) + (E * 5);
-    var bucket = raw <= bk1 ? 1 : raw <= bk2 ? 2 : raw <= bk3 ? 3 : 4;
+    var score  = Math.round(+raw.toFixed(6));        // a whole number first, then the group
+    var bucket = score <= bk1 ? 1 : score <= bk2 ? 2 : score <= bk3 ? 3 : 4;
     var fmt    = function(n) { return n.toFixed(2); };
 
     resultEl.innerHTML =
       '<div style="display:flex;gap:32px;flex-wrap:wrap;align-items:center;">' +
         '<div>' +
           '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:4px;">RAW Score</div>' +
-          '<div style="font-size:40px;font-weight:700;color:var(--accent);font-family:var(--font-mono);">' + fmt(raw) + '</div>' +
+          '<div style="font-size:40px;font-weight:700;color:var(--accent);font-family:var(--font-mono);">' + score + '</div>' +
         '</div>' +
         '<div>' +
           '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:4px;">Group</div>' +
@@ -15720,7 +16003,7 @@ PB.rotationView = (function() {
 
     mathEl.innerHTML = [
       'A1: ' + fmt(a1) + ' credit hrs',
-      'A2: (' + a2Days + ' × ' + fmt(alv) + ' ALV / ' + bidDays + ') = ' + fmt(A2) + ' pro-rated credit hrs',
+      'A2: (' + a2Days + ' × ' + fmt(C) + ' guarantee / ' + bidDays + ') = ' + fmt(A2) + ' pro-rated credit hrs',
       'A = A1 + A2 = ' + fmt(A) + ' credit hrs',
       'B1: ' + b1rot + ' + ' + b1stby + ' + ' + b1sick + ' = ' + B1 + ' CROC days',
       'B2: (' + b2Days + ' × ' + D + ' / ' + bidDays + ') = ' + fmt(B2) + ' pro-rated CROC days',
@@ -15730,7 +16013,7 @@ PB.rotationView = (function() {
       'E = ' + E + ' short-call credits',
       'RAW = [(' + fmt(A) + ' / ' + fmt(C) + ') × 75] + [(' + fmt(B) + ' / ' + D + ') × 100] + (' + E + ' × 5)',
       '&nbsp;&nbsp;&nbsp;&nbsp;= ' + fmt((A/C)*75) + ' + ' + fmt((B/D)*100) + ' + ' + fmt(E*5) +
-        ' = <strong style="color:var(--accent);">' + fmt(raw) + '</strong>'
+        ' = <strong style="color:var(--accent);">' + fmt(raw) + ' → ' + score + '</strong>'
     ].map(function(l) { return '<div>' + l + '</div>'; }).join('');
   }
 
@@ -17026,7 +17309,7 @@ PB.rotationView = (function() {
   window.pbReportOpt = function(key, value) {
     var o = reportOptions();
     if (key === 'minBaseLayover') {
-      var m = String(value || '').trim() === '' ? null : PB.bid.mins(String(value).trim());
+      var m = String(value || '').trim() === '' ? null : PB.readTime(value, 'hours');
       if (m == null && String(value || '').trim() !== '') { toast('Write the layover as hours:minutes, like 20:00', 'error'); return; }
       o.minBaseLayover = m;
     } else if (key === 'consecutiveDaysOff') {
@@ -17396,8 +17679,8 @@ PB.rotationView = (function() {
     var op = modeVal('fb-op');
     var t1 = PB.pairings.fbParseTimeInput(document.getElementById('fb-t1').value);
     var t2 = PB.pairings.fbParseTimeInput(document.getElementById('fb-t2').value);
-    if (t1 == null) { toast('Invalid time', 'error'); return; }
-    var params = op === 'range' ? { op: 'range', from: t1, to: t2 || t1 } : { op: op, mins: t1 };
+    if (t1 == null || (op === 'range' && t2 == null)) { toast('Write the time as hours:minutes, like 08:00', 'error'); return; }
+    var params = op === 'range' ? { op: 'range', from: t1, to: t2 } : { op: op, mins: t1 };
     commit({ type: 'pairing', subtype: kind === 'ci' ? 'checkin-time' : 'checkout-time', mode: modeVal('fb-mode'), params: params });
   };
 
@@ -17413,6 +17696,9 @@ PB.rotationView = (function() {
     var ci = PB.pairings.fbParseTimeInput(document.getElementById('fb-ci').value);
     var co = PB.pairings.fbParseTimeInput(document.getElementById('fb-co').value);
     var params = {};
+    if ((ci == null && document.getElementById('fb-ci').value.trim()) || (co == null && document.getElementById('fb-co').value.trim())) {
+      toast('Write the time as hours:minutes, like 08:00', 'error'); return;
+    }
     if (ci != null) params.checkInAfter   = ci;
     if (co != null) {
       var earlyText = document.getElementById('fb-co-early').value.trim();
@@ -17983,6 +18269,12 @@ PB.rotationView = (function() {
         if (saved.activeTab) _state.activeTab = saved.activeTab;
         if (saved.period) _state.period = saved.period;
         if (saved.gone) _state.gone = saved.gone;
+        // Up to v2.0.32 a seeded day was saved as 0 and 0. Nothing was imported in that month: it has no numbers.
+        if (!saved.blanks) ALL_SLOTS.forEach(function(key) {
+          var m = _state.months[key];
+          if (m.asOf || m.meta) return;
+          (m.days || []).forEach(function(d) { if (!d.reqd && !d.avail) d.reqd = d.avail = d.margin = null; });
+        });
       }
     } catch (e) {
       if (PB.log) PB.log.warn('Could not load res_coverage state', { error: String(e) });
@@ -17996,7 +18288,8 @@ PB.rotationView = (function() {
         months: _state.months,
         trades: _state.trades,
         period: _state.period,
-        gone: _state.gone
+        gone: _state.gone,
+        blanks: true                                 // days without numbers are saved as null
       });
     } catch (e) {
       if (PB.log) PB.log.warn('Could not save res_coverage state', { error: String(e) });
@@ -18084,139 +18377,108 @@ PB.rotationView = (function() {
     return res;
   }
 
+  // ── Holiday periods: from two days before the holiday to one day after ──
+  function easter(y) {                                     // Gregorian calendar (Meeus / Butcher)
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    var l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+  }
+  function nthDay(y, month, dow, n) {                      // the nth such weekday; n = 0: the last one of the month
+    var first = new Date(y, month, 1), d = 1 + (dow - first.getDay() + 7) % 7;
+    if (n) return new Date(y, month, d + 7 * (n - 1));
+    var last = new Date(y, month + 1, 0).getDate();
+    return new Date(y, month, d + 7 * Math.floor((last - d) / 7));
+  }
+  // The holidays whose period this date is in: [{ name, strict }]. strict = Thanksgiving and Christmas.
+  function holidayPeriods(date) {
+    var found = [];
+    [date.getFullYear(), date.getFullYear() + 1].forEach(function(y) {
+      var sunday = easter(y);
+      [["New Year's Day", new Date(y, 0, 1)], ['Super Bowl Sunday', nthDay(y, 1, 0, 2)],
+       ['Good Friday', new Date(y, sunday.getMonth(), sunday.getDate() - 2)], ['Easter', sunday],
+       ['Memorial Day', nthDay(y, 4, 1, 0)], ['Independence Day', new Date(y, 6, 4)], ['Labor Day', nthDay(y, 8, 1, 1)],
+       ['Thanksgiving', nthDay(y, 10, 4, 4), true], ['Christmas', new Date(y, 11, 25), true]].forEach(function(h) {
+        var days = Math.round((date - h[1]) / 86400000);
+        if (days >= -2 && days <= 1) found.push({ name: h[0], strict: !!h[2] });
+      });
+    });
+    return found;
+  }
+
+  // Does this trade go through? Margin = available − required, per day.
+  // dropSum / pickSum: only the margins below zero, the ones a normal swap compares.
   function evaluateTripTrade(coverageMap, selectedTrades) {
-    var droppedDays = [];
-    var pickedDays = [];
+    var dropped = [], picked = [], blank = [], now = todayIdx();
 
     for (var dateKey in selectedTrades) {
       var action = selectedTrades[dateKey];
-      if (!action) continue;
-
-      var dayData = coverageMap ? coverageMap[dateKey] : null;
-      var reqd = (dayData && dayData.reqd !== undefined) ? dayData.reqd : 0;
-      var avail = (dayData && dayData.avail !== undefined) ? dayData.avail : 0;
-      var margin = (dayData && dayData.margin !== undefined) ? dayData.margin : (avail - reqd);
-
-      var entry = {
-        date: dateKey,
-        reqd: reqd,
-        avail: avail,
-        margin: margin
-      };
-
+      if (action !== 'drop' && action !== 'pick') continue;
+      var d = (coverageMap && coverageMap[dateKey]) || {};
+      var known = typeof d.reqd === 'number' && typeof d.avail === 'number';
+      var entry = { date: dateKey, reqd: known ? d.reqd : null, avail: known ? d.avail : null, margin: known ? d.avail - d.reqd : null, holidays: [] };
+      if (!known) blank.push(dateKey);
       if (action === 'drop') {
-        droppedDays.push(entry);
-      } else if (action === 'pick') {
-        pickedDays.push(entry);
+        var month = MONTH_CODES.indexOf(dateKey.slice(-3));
+        if (month >= 0) entry.holidays = holidayPeriods(new Date(Math.floor(nearIdx(dateKey.slice(-3), now) / 12), month, parseInt(dateKey, 10)));
       }
+      (action === 'drop' ? dropped : picked).push(entry);
     }
 
-    if (droppedDays.length === 0 && pickedDays.length === 0) {
+    var signed = function(n) { return n > 0 ? '+' + n : n < 0 ? '−' + -n : '0'; };
+    var name = function(d) { return d.date + ' (' + signed(d.margin) + ')'; };
+    var names = function(list) { return list.map(name).join(', '); };
+    var below = function(list) { return list.filter(function(d) { return d.margin < 0; }); };
+    var sum = function(list) { return list.reduce(function(acc, d) { return acc + d.margin; }, 0); };
+    var periods = [];
+    dropped.forEach(function(d) { d.holidays.forEach(function(h) { if (periods.indexOf(h.name) < 0) periods.push(h.name); }); });
+    var holiday = periods.join(' / ') + ' period';
+    var type = !dropped.length ? (picked.length ? 'pick_only' : 'none') : picked.length ? 'drop_and_pick' : 'drop_only';
+
+    function verdict(status, rule, why, failing, mayRefuse) {
       return {
-        status: 'IDLE',
-        shouldGoThrough: null,
-        tradeType: 'none',
-        droppedDays: [],
-        pickedDays: [],
-        dropSum: 0,
-        pickSum: 0,
-        failingDays: [],
-        explanation: 'Select days on the calendar to evaluate trip trade coverage.'
+        status: status,
+        shouldGoThrough: status === 'PASS' ? true : status === 'FAIL' ? false : null,
+        tradeType: type,
+        rule: rule,
+        mayRefuse: !!mayRefuse,
+        droppedDays: dropped,
+        pickedDays: picked,
+        dropSum: sum(below(dropped)),
+        pickSum: sum(below(picked)),
+        failingDays: (failing || []).map(function(d) { return d.date; }),
+        explanation: why + (status === 'IDLE' ? '' : ' Coverage changes with every run.')
       };
     }
 
-    // 1. Pick Up Only
-    if (droppedDays.length === 0 && pickedDays.length > 0) {
-      var pSum = pickedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-      return {
-        status: 'PASS',
-        shouldGoThrough: true,
-        tradeType: 'pick_only',
-        droppedDays: [],
-        pickedDays: pickedDays,
-        dropSum: 0,
-        pickSum: pSum,
-        failingDays: [],
-        explanation: 'Pick up only: Unrestricted by reserve coverage. Trade should go through.'
-      };
+    if (type === 'none') return verdict('IDLE', '', 'Select days on the calendar to evaluate trip trade coverage.');
+    if (blank.length) return verdict('UNKNOWN', 'No numbers', blank.join(', ') + (blank.length > 1 ? ' have' : ' has') + ' no numbers yet: import or type the required and available reserves.');
+    if (type === 'pick_only') return verdict('PASS', 'Pick up only', 'Picking up is not limited by reserve coverage.');
+
+    var notAbove = dropped.filter(function(d) { return d.margin <= 0; });
+    if (type === 'drop_only') {
+      if (notAbove.length) return verdict('FAIL', 'Drop only', 'Every dropped day must be above 0. Not so: ' + names(notAbove) + '.', notAbove);
+      return verdict('PASS', 'Drop only', 'Every dropped day is above 0.' +
+        (periods.length ? ' But a day is in the ' + holiday + ': a drop there can be refused whatever the coverage.' : ''), [], periods.length > 0);
     }
 
-    // 2. Drop Only
-    if (droppedDays.length > 0 && pickedDays.length === 0) {
-      var dSum = droppedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-      var failing = droppedDays.filter(function(d) { return d.margin <= 0; });
-
-      if (failing.length === 0) {
-        return {
-          status: 'PASS',
-          shouldGoThrough: true,
-          tradeType: 'drop_only',
-          droppedDays: droppedDays,
-          pickedDays: [],
-          dropSum: dSum,
-          pickSum: 0,
-          failingDays: [],
-          explanation: 'Drop only: All dropped days have positive coverage (> 0). Trade should go through.'
-        };
-      } else {
-        var failingLabels = failing.map(function(d) {
-          return d.date + ' (' + (d.margin > 0 ? '+' : '') + d.margin + ')';
-        });
-        return {
-          status: 'FAIL',
-          shouldGoThrough: false,
-          tradeType: 'drop_only',
-          droppedDays: droppedDays,
-          pickedDays: [],
-          dropSum: dSum,
-          pickSum: 0,
-          failingDays: failing.map(function(d) { return d.date; }),
-          explanation: 'Drop only requires every day to be positive (> 0). Day(s) ' + failingLabels.join(', ') + ' have zero or negative coverage. Trade will not go through.'
-        };
+    if (!notAbove.length) return verdict('PASS', 'Swap', 'Every dropped day is above 0.');
+    if (periods.length) {
+      var strict = notAbove.filter(function(d) { return d.holidays.some(function(h) { return h.strict; }); });
+      if (strict.length) {
+        return verdict('FAIL', holiday, 'In the ' + holiday + ' a dropped day must be above 0, whatever you pick up. Not so: ' + names(strict) + '.', strict);
       }
+      var worst = Math.min.apply(null, picked.map(function(d) { return d.margin; }));
+      var open = below(dropped).filter(function(d) { return worst >= d.margin; });
+      if (open.length) {
+        return verdict('FAIL', holiday, 'A dropped day is in the ' + holiday + ': each dropped day below 0 needs a picked-up day that is worse. None for ' + names(open) + '.', open);
+      }
+      return verdict('PASS', holiday, 'A dropped day is in the ' + holiday + ': each dropped day below 0 has a picked-up day that is worse.');
     }
-
-    // 3. Drop AND Pick Up
-    var dropTotal = droppedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-    var pickTotal = pickedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-
-    if (dropTotal > pickTotal) {
-      return {
-        status: 'PASS',
-        shouldGoThrough: true,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + ') is strictly greater than pick coverage sum (' + (pickTotal > 0 ? '+' : '') + pickTotal + '). Trade should go through.'
-      };
-    } else if (dropTotal === pickTotal) {
-      return {
-        status: 'FAIL',
-        shouldGoThrough: false,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum equals pick coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + '). Ties will not come through. Trade will not go through.'
-      };
-    } else {
-      return {
-        status: 'FAIL',
-        shouldGoThrough: false,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + ') is worse than pick coverage sum (' + (pickTotal > 0 ? '+' : '') + pickTotal + '). Trade will not go through.'
-      };
-    }
+    var out = below(dropped), into = below(picked);
+    if (!out.length) return verdict('PASS', 'Swap', 'No dropped day is below 0.');
+    var sums = 'Days below 0 added up: dropped ' + signed(sum(out)) + ', picked up ' + signed(sum(into)) + '. ';
+    if (sum(out) > sum(into)) return verdict('PASS', 'Swap', sums + 'What you pick up is worse.');
+    return verdict('FAIL', 'Swap', sums + (sum(out) === sum(into) ? 'A tie is not enough: ' : '') + 'What you pick up must be worse.', out);
   }
 
   // Build combined days map across both loaded months
@@ -18226,7 +18488,7 @@ PB.rotationView = (function() {
       var m = _state.months[mKey];
       if (m && m.days) {
         m.days.forEach(function(d) {
-          if (!map[d.date] || d.reqd || d.avail) map[d.date] = d;
+          if (!map[d.date] || (d.reqd != null && d.avail != null)) map[d.date] = d;
         });
       }
     });
@@ -18399,7 +18661,7 @@ PB.rotationView = (function() {
     toast('Month cleared', 'info');
   }
 
-  // Manual Seed: the days of that month's bid period, all zero.
+  // Manual Seed: the days of that month's bid period, still without numbers.
   function seedMonth(mKey, mon, numDays) {
     rollMonths();
     var now = _state.period;
@@ -18419,9 +18681,9 @@ PB.rotationView = (function() {
         date: (dayNum < 10 ? '0' : '') + dayNum + m,
         dayNum: dayNum,
         month: m,
-        reqd: 0,
-        avail: 0,
-        margin: 0
+        reqd: null,                                  // no numbers yet, so no verdict
+        avail: null,
+        margin: null
       });
     }
     clearElsewhere(key, idx);
@@ -18519,42 +18781,25 @@ PB.rotationView = (function() {
       bannerClass = 'rc-status-banner--pass';
       bannerIcon = 'check-circle';
       bannerText = 'TRADE SHOULD GO THROUGH';
+      if (evalResult.mayRefuse) { bannerClass = 'rc-status-banner--idle'; bannerIcon = 'alert-triangle'; bannerText = 'COVERAGE IS ENOUGH, BUT IT CAN BE REFUSED'; }
     } else if (evalResult.status === 'FAIL') {
       bannerClass = 'rc-status-banner--fail';
       bannerIcon = 'alert-triangle';
       bannerText = 'TRADE WILL NOT GO THROUGH';
+    } else if (evalResult.status === 'UNKNOWN') {
+      bannerText = 'NO VERDICT: A DAY HAS NO NUMBERS';
     }
+    var shown = function(margin) { return margin == null ? '?' : (margin > 0 ? '+' : '') + margin; };
 
     var dropChips = evalResult.droppedDays.map(function(d) {
-      var s = (d.margin > 0 ? '+' : '') + d.margin;
+      var s = shown(d.margin);
       return '<span class="rc-day-card__tag rc-day-card__tag--drop" style="font-size:11px;margin:2px;">' + d.date + ' (' + s + ')</span>';
     }).join('') || '<span style="color:var(--text-tertiary);font-size:12px;">None selected</span>';
 
     var pickChips = evalResult.pickedDays.map(function(d) {
-      var s = (d.margin > 0 ? '+' : '') + d.margin;
+      var s = shown(d.margin);
       return '<span class="rc-day-card__tag rc-day-card__tag--pick" style="font-size:11px;margin:2px;">' + d.date + ' (' + s + ')</span>';
     }).join('') || '<span style="color:var(--text-tertiary);font-size:12px;">None selected</span>';
-
-    var dropSumStr = (evalResult.dropSum > 0 ? '+' : '') + evalResult.dropSum;
-    var pickSumStr = (evalResult.pickSum > 0 ? '+' : '') + evalResult.pickSum;
-
-    var mathHtml = '';
-    if (evalResult.tradeType === 'drop_and_pick') {
-      var sym = evalResult.dropSum > evalResult.pickSum ? '>' : (evalResult.dropSum === evalResult.pickSum ? '=' : '<');
-      var verdict = evalResult.shouldGoThrough ? 'PASS' : 'FAIL';
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:13px;font-weight:700;margin-top:6px;padding:6px 10px;background:var(--bg-elevated);border-radius:var(--r-sm);border:1px solid var(--border-subtle);">' +
-        'Drop Sum (' + dropSumStr + ') ' + sym + ' Pick Sum (' + pickSumStr + ') → ' +
-        '<span style="color:' + (evalResult.shouldGoThrough ? 'var(--success)' : 'var(--danger)') + ';">' + verdict + '</span>' +
-        '</div>';
-    } else if (evalResult.tradeType === 'drop_only') {
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;color:var(--text-secondary);">' +
-        'Drop Only Rule: Every dropped day must have positive coverage (> 0).' +
-        '</div>';
-    } else if (evalResult.tradeType === 'pick_only') {
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;color:var(--text-secondary);">' +
-        'Pick Up Only Rule: Unrestricted by reserve coverage.' +
-        '</div>';
-    }
 
     return [
       '<div class="rc-eval-panel">',
@@ -18568,19 +18813,18 @@ PB.rotationView = (function() {
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Dropped Days (Open Coverage Cost)</div>',
             '<div style="margin-bottom:6px;">' + dropChips + '</div>',
-            '<div class="rc-summary-box__value" style="color:var(--danger);">Total Drop Coverage: ' + dropSumStr + '</div>',
+            '<div class="rc-summary-box__value" style="color:var(--danger);">Days below 0 added up: ' + shown(evalResult.dropSum) + '</div>',
           '</div>',
 
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Picked Up Days (Relief Coverage)</div>',
             '<div style="margin-bottom:6px;">' + pickChips + '</div>',
-            '<div class="rc-summary-box__value" style="color:var(--success);">Total Pick Coverage: ' + pickSumStr + '</div>',
+            '<div class="rc-summary-box__value" style="color:var(--success);">Days below 0 added up: ' + shown(evalResult.pickSum) + '</div>',
           '</div>',
         '</div>',
 
         '<div style="font-size:13px;color:var(--text-secondary);line-height:1.4;">' +
-          '<strong>Analysis: </strong>' + evalResult.explanation +
-          mathHtml +
+          (evalResult.rule ? '<strong>' + evalResult.rule + ': </strong>' : '') + evalResult.explanation +
         '</div>',
       '</div>'
     ].join('');
@@ -18623,9 +18867,10 @@ PB.rotationView = (function() {
         tagHtml = '<span class="rc-day-card__tag rc-day-card__tag--pick">PICK</span>';
       }
 
-      var margin = (d.avail - d.reqd);
+      var none = d.reqd == null || d.avail == null;
+      var margin = none ? null : d.avail - d.reqd;
       var marginClass = 'rc-margin--zero';
-      var marginStr = '0';
+      var marginStr = none ? '?' : '0';
       if (margin > 0) { marginClass = 'rc-margin--pos'; marginStr = '+' + margin; }
       else if (margin < 0) { marginClass = 'rc-margin--neg'; marginStr = '' + margin; }
 
@@ -18634,16 +18879,16 @@ PB.rotationView = (function() {
         bodyStats = [
           '<div style="display:flex;gap:4px;align-items:center;margin:4px 0;">',
             '<label style="font-size:10px;color:var(--text-tertiary);">R:</label>',
-            '<input type="number" value="' + d.reqd + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'reqd\',this.value)">',
+            '<input type="number" value="' + (d.reqd == null ? '' : d.reqd) + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'reqd\',this.value)">',
             '<label style="font-size:10px;color:var(--text-tertiary);margin-left:2px;">A:</label>',
-            '<input type="number" value="' + d.avail + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'avail\',this.value)">',
+            '<input type="number" value="' + (d.avail == null ? '' : d.avail) + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'avail\',this.value)">',
           '</div>'
         ].join('');
       } else {
         bodyStats = [
           '<div class="rc-day-card__stats">',
-            '<span>Reqd: <strong>' + d.reqd + '</strong></span>',
-            '<span>Avail: <strong>' + d.avail + '</strong></span>',
+            '<span>Reqd: <strong>' + (d.reqd == null ? '?' : d.reqd) + '</strong></span>',
+            '<span>Avail: <strong>' + (d.avail == null ? '?' : d.avail) + '</strong></span>',
           '</div>'
         ].join('');
       }
@@ -18928,13 +19173,13 @@ PB.rotationView = (function() {
     },
     updateDayValue: function(mKey, dateKey, field, val) {
       if (rollMonths()) return renderModule(_root);
-      var num = parseInt(val, 10) || 0;
+      var num = /^\d+$/.test(String(val).trim()) ? +val : null;        // emptied: no number, not 0
       var m = _state.months[mKey];
       if (m && m.days) {
         var d = m.days.find(function(x) { return x.date === dateKey; });
         if (d) {
           d[field] = num;
-          d.margin = d.avail - d.reqd;
+          d.margin = d.avail == null || d.reqd == null ? null : d.avail - d.reqd;
           saveState();
           renderModule(_root);
         }
@@ -19499,7 +19744,7 @@ async function keepOldPackage() {
       req.onerror   = () => reject(req.error);
     });
     const saved = {};
-    for (const key of ['bidMonth', 'bidPeriodStart', 'bidPeriodEnd', 'baseCityCode', 'aircraftCode']) {
+    for (const key of ['bidMonth', 'bidPeriodStart', 'bidPeriodEnd', 'bidPeriodPrinted', 'baseCityCode', 'aircraftCode']) {
       const row = await get(STORE_META, key);
       saved[key] = row ? row.value : null;
     }
@@ -20014,6 +20259,7 @@ function parseBidPeriod(page1Text, fallbackMonth, fallbackYear) {
     result.start = toISO(startDate);
     result.end   = toISO(endDate);
     result.days  = Math.round((endDate - startDate) / 86400000) + 1;
+    result.printed = true;
     return result;
   }
 
@@ -20825,11 +21071,13 @@ async function processPDF(file) {
     // ── Parse bid period from page 1 ──
     const headerMeta = parsePDFHeaderMeta(appState.pdfPages[0] || '');
     if (!appState.bidMonth && headerMeta.bidMonth) appState.bidMonth = headerMeta.bidMonth;
+    appState.bidPeriodPrinted = false;
     const bpResult = parseBidPeriod(appState.pdfPages[0] || '', appState.bidMonth);
     if (bpResult.start || bpResult.days) {
       appState.bidPeriodStart = bpResult.start || null;
       appState.bidPeriodEnd   = bpResult.end   || null;
       appState.bidPeriodDays  = bpResult.days  || null;
+      appState.bidPeriodPrinted = !!bpResult.printed;
       log(`Bid period: ${bpResult.start || '?'} – ${bpResult.end || '?'} (${bpResult.days || '?'} days)${bpResult.source ? ' [' + bpResult.source + ']' : ''}`, 'var(--green)');
     } else {
       log('Bid period not detected on page 1 — using standard month fallback', 'var(--amber)');
@@ -20955,6 +21203,7 @@ async function processPDF(file) {
     await dbPut(STORE_META, { key: 'bidMonth',       value: appState.bidMonth     || '' });
     await dbPut(STORE_META, { key: 'bidPeriodStart', value: appState.bidPeriodStart || '' });
     await dbPut(STORE_META, { key: 'bidPeriodEnd',   value: appState.bidPeriodEnd   || '' });
+    await dbPut(STORE_META, { key: 'bidPeriodPrinted', value: !!appState.bidPeriodPrinted });
     await dbPut(STORE_META, { key: 'bidPeriodDays',  value: appState.bidPeriodDays != null ? String(appState.bidPeriodDays) : '' });
     await dbPut(STORE_META, { key: 'monthlyTimeline',value: appState.monthlyTimeline ? JSON.stringify(appState.monthlyTimeline) : '' });
     await dbPut(STORE_META, { key: 'categoryALV',   value: appState.categoryALV    || '' });
@@ -21058,7 +21307,7 @@ function _postImportSync() {
   var _cb = null;
 
   var PAIRING_META_KEYS = [
-    'bidPeriod','bidPeriodStart','bidPeriodEnd','bidPeriodDays',
+    'bidPeriod','bidPeriodStart','bidPeriodEnd','bidPeriodDays','bidPeriodPrinted',
     'seat','baseCity','baseCityCode','aircraftCode','bidMonth',
     'categoryALV','resGuarantee','resRule','extraXDay',
     'pdfName','monthlyTimeline','timelineOverrides','preAwards','excludedOccurrences'
@@ -21104,6 +21353,7 @@ function _postImportSync() {
           PB.pairings.state.filteredPairings = [];
           PB.pairings.state.bidMonth = null;
           PB.pairings.state.bidPeriodStart = null;
+          PB.pairings.state.bidPeriodPrinted = false;
           PB.pairings.state.bidPeriodEnd = null;
         }
       }
