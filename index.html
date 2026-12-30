@@ -8839,14 +8839,17 @@ function settleTrip(p, range) {
   days.forEach(function(d, i) {
     d.offset = d.letter ? d.letter.charCodeAt(0) - first.letter.charCodeAt(0) : dayAfterRest(days[i - 1], d, start);
     d.name = d.letter || String.fromCharCode(first.letter.charCodeAt(0) + d.offset);
-    var date = dateToKey(occurrenceDate(start, d.offset));
+    d.more = 0;                                    // letters after the first: a duty past midnight
+    var last = d.name;
     d.legs.forEach(function(l) {
-      var r = legIsRedeye(l, base, date);
+      if (l.dayLetter && l.dayLetter > last) { last = l.dayLetter; d.more++; }
+      var r = legIsRedeye(l, base, dateToKey(occurrenceDate(start, last.charCodeAt(0) - first.letter.charCodeAt(0))));
       l.isRedeye = r === true;
       if (r) p.containsRedeye = true;
       if (r === null) p.redeyeUnknown++;
     });
-    p.days = Math.max(p.days, d.offset + 1);
+    if (d.more) d.name += '–' + last;
+    p.days = Math.max(p.days, last.charCodeAt(0) - first.letter.charCodeAt(0) + 1);
   });
   return p;
 }
@@ -9332,6 +9335,11 @@ function pairingLayovers(p) {
   return layovers;
 }
 
+// The day of the layover after duty i, counted from the departure: a duty past midnight ends a day later than it starts
+function layoverDay(p, i) {
+  return p.tripDays.slice(0, i + 1).reduce(function(n, d) { return n + (d.more || 0); }, i);
+}
+
 function pairingCheckInStation(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return null;
   var d0 = p.tripDays[0];
@@ -9651,7 +9659,7 @@ function applyOneOccurrenceFilter(f, surviving, p, cx) {
     surviving.forEach(function(startKey) {
       for (var i2 = 0; i2 < p.tripDays.length - 1; i2++) {
         if (!p.tripDays[i2].layoverCity) continue;
-        var d = occurrenceDate(startKey, i2);
+        var d = occurrenceDate(startKey, layoverDay(p, i2));
         if (ldows.has(d.getDay())) { surviving.delete(startKey); break; }
       }
     });
@@ -9662,7 +9670,7 @@ function applyOneOccurrenceFilter(f, surviving, p, cx) {
       surviving.forEach(function(startKey) {
         for (var i3 = 0; i3 < p.tripDays.length - 1; i3++) {
           if (!p.tripDays[i3].layoverCity) continue;
-          var d = occurrenceDate(startKey, i3);
+          var d = occurrenceDate(startKey, layoverDay(p, i3));
           if (d >= lrs && d <= lre) { surviving.delete(startKey); break; }
         }
       });
@@ -10751,13 +10759,14 @@ function formatPairingDisplay(p) {
 
   for (var di = 0; di < p.tripDays.length; di++) {
     var day = p.tripDays[di];
-    var firstLeg = true;
+    var firstLeg = true, shown = day.letter;
     var lastLegIdx = day.legs.length - 1;
     day.legs.forEach(function(leg, legIdx) {
       var dayCol = firstLeg
         ? (day.letter || ' ') + (leg.isDH ? ' DH' : '   ')
-        : (leg.isDH ? '  DH' : '    ');
+        : (leg.dayLetter && leg.dayLetter !== shown ? leg.dayLetter : ' ') + (leg.isDH ? ' DH' : '   ');
       firstLeg = false;
+      if (leg.dayLetter) shown = leg.dayLetter;
       var flt  = c(leg.flightNum || '', 5);
       var dep  = c(leg.depCity + ' ' + leg.depTime, 9);
       var arrStr = leg.arrCity + ' ' + leg.arrTime + (leg.hasContinuation ? '*' : '');
@@ -13882,9 +13891,21 @@ PB.rotationCheck = (function() {
   }
   function fromPackage(p, start) {
     var first = p.tripDays && p.tripDays[0] ? p.tripDays[0].letter.charCodeAt(0) : 0;
-    var days = (p.tripDays || []).map(function(d) {
+    // by calendar day, as the flown rotation is printed: a duty past midnight (one entry in tripDays) is two days here
+    var parts = [];
+    (p.tripDays || []).forEach(function(d) {
+      var at = d.offset != null ? d.offset : d.letter.charCodeAt(0) - first, part = null, letter = d.letter;
+      d.legs.forEach(function(l) {
+        if (part && l.dayLetter && l.dayLetter !== letter) { at = l.dayLetter.charCodeAt(0) - first; part = null; }
+        if (l.dayLetter) letter = l.dayLetter;
+        if (!part) parts.push(part = { at: at, legs: [] });
+        part.legs.push(l);
+      });
+      if (part) ['layoverCity', 'restTime', 'hotel'].forEach(function(k) { part[k] = d[k]; });
+    });
+    var days = parts.map(function(d) {
       return {
-        date: plusDays(start, d.offset != null ? d.offset : d.letter.charCodeAt(0) - first), report: null,
+        date: plusDays(start, d.at), report: null,
         layover: d.layoverCity ? { city: d.layoverCity, rest: mins(d.restTime), hotel: d.hotel || '' } : null,
         legs: d.legs.map(function(l) {
           var b = mins(l.block);
@@ -21854,6 +21875,13 @@ function parsePairings(fullText, seat) {
     return r;
   }
 
+  // '2330', '0045' → '1.15', as the package prints a turn
+  function sitBetween(arr, dep) {
+    const mins = t => +t.slice(0, 2) * 60 + +t.slice(2);
+    const sit = (mins(dep) - mins(arr) + 1440) % 1440;
+    return (Math.floor(sit / 60) || '') + '.' + String(sit % 60).padStart(2, '0');
+  }
+
   // ── Pairing block parser ────────────────────────────────────────────
   function parsePairingBlock(lines, num) {
     const p = {
@@ -21895,6 +21923,7 @@ function parsePairings(fullText, seat) {
     // --- State machine ---
     let curDay   = null;
     let lastLetter = null;   // the last day letter printed; a day can be printed without one
+    let dutyOver = true;     // since the last leg: a hotel or the duty's totals
     let carryFlt = null;
     let carryAcft = null;
 
@@ -22029,9 +22058,12 @@ function parsePairings(fullText, seat) {
           curDay.tl          = tl ? tl.replace('TL', '') : null;
           if (!p.layoverStations.includes(city)) p.layoverStations.push(city);
           p.hasLayover = true;
+          dutyOver = true;
         }
         continue;
       }
+
+      if (/^\d*\.\d{2}\/$/.test(tokens[0])) dutyOver = true;      // also ".00/", after a day of deadheads only
 
       // Last-day summary: "BLK/  MINREST  CREDIT  TL" (no city)
       if (tokens.length >= 3 && tokens[0] && tokens[0].endsWith('/') && /^\d/.test(tokens[0])) {
@@ -22051,9 +22083,14 @@ function parsePairings(fullText, seat) {
         // leaked data from another pairing — stop. Must check BEFORE updating curDay.
         const newLetter = legData.dayLetter && legData.dayLetter !== lastLetter;
         if (newLetter && lastLetter && legData.dayLetter < lastLetter) break;
+        // A duty past midnight: the legs after it have the next letter, but no hotel, no totals and no FDP limit came
+        // before it. One duty: one entry in tripDays under its first letter; the leg keeps its own (dayLetter).
+        const lastLeg = curDay && curDay.legs[curDay.legs.length - 1];
+        const goesOn = newLetter && lastLeg && !dutyOver && !lastLeg.blkMax && !lastLeg.fdpMax;
+        if (newLetter) lastLetter = legData.dayLetter;
+        if (goesOn && !lastLeg.turn && lastLeg.arrCity === legData.depCity) lastLeg.turn = sitBetween(lastLeg.arrTime, legData.depTime);
         // A hotel ends the duty: the next leg starts a new day, also when no letter is printed (letter: null)
-        if (newLetter || (curDay && curDay.layoverCity)) {
-          if (newLetter) lastLetter = legData.dayLetter;
+        if ((newLetter && !goesOn) || (curDay && curDay.layoverCity)) {
           curDay = { letter: newLetter ? legData.dayLetter : null, legs: [], layoverCity: null,
             hotel: null, restTime: null, dayBlock: null, minRest: null,
             creditTag: null, tl: null, dhd: null };
@@ -22064,7 +22101,7 @@ function parsePairings(fullText, seat) {
         if (legData.aircraft)  carryAcft = legData.aircraft;
         else                   legData.aircraft  = carryAcft;
         if (legData.isDH)     p.containsDH     = true;
-        if (curDay) curDay.legs.push(legData);
+        if (curDay) { curDay.legs.push(legData); dutyOver = false; }
       }
     }
 
