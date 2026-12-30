@@ -56,9 +56,9 @@ test('PB.reserve exposes the module state and functions', () => {
     'renderStructureBody', 'renderSim', 'renderPayTab', 'calcPayTab', 'renderRawTab', 'calcRawTab']) {
     assert.strictEqual(typeof reserve[name], 'function', name);
   }
-  assert.deepStrictEqual(Object.keys(reserve.state.inputs), ['vac', 'cq', 'qual', 'alp', 'leave', 'other']);
-  assert.deepStrictEqual(Object.keys(reserve.state.days), ['xday', 'vac', 'cq', 'qual', 'alp', 'leave', 'other']);
-  assert.deepStrictEqual(plain(reserve.dayTypes.map((t) => t.k)), ['xday', 'vac', 'cq', 'qual', 'alp', 'leave', 'other']);
+  assert.deepStrictEqual(Object.keys(reserve.state.inputs), ['vac', 'cq', 'qual', 'alp', 'leave', 'other', 'carry', 'pre']);
+  assert.deepStrictEqual(Object.keys(reserve.state.days), ['xday', 'vac', 'cq', 'qual', 'alp', 'leave', 'other', 'carry', 'pre']);
+  assert.deepStrictEqual(plain(reserve.dayTypes.map((t) => t.k)), ['xday', 'vac', 'cq', 'qual', 'alp', 'leave', 'other', 'carry', 'pre']);
 });
 
 test('Structure: 30-day period, guarantee under 75:00, no absences', () => {
@@ -111,13 +111,13 @@ test('helpers: rule parsing, guarantee from ALV, bid period length, day list', (
 test('rule check: a one-day work run between X-days breaks "min 3 in a row"', () => {
   const s = Object.assign({ resGuarantee: '74:30', resRule: '3-99-5' }, DEC);
   const { reserve } = loadReserve(s);
-  assert.deepStrictEqual(plain(reserve.validateReserveRules(s)), { ok: true, errors: [] });
+  assert.deepStrictEqual(plain(reserve.validateReserveRules(s)), { ok: true, errors: [], notes: [] });
   reserve.state.days.xday.add('2026-12-05');
   reserve.state.days.xday.add('2026-12-07');
   const v = reserve.validateReserveRules(s);
   assert.strictEqual(v.ok, false);
   assert.strictEqual(v.errors.length, 1);
-  assert.match(v.errors[0], /^Work run on days 6–6 is 1 day, minimum is 3\./);
+  assert.match(v.errors[0], /^Dec 6: 1 work day in a row; rule 3-99-5 needs at least 3\./);
 });
 
 test('Structure: every day of the period is counted once, CQ days too (P10)', () => {

@@ -206,6 +206,10 @@
   --sim-leave-bg:   rgba(220, 38, 38, 0.14);
   --sim-other:      #64748B;
   --sim-other-bg:   rgba(100, 116, 139, 0.16);
+  --sim-carry:      #BE185D;
+  --sim-carry-bg:   rgba(190, 24, 93, 0.12);
+  --sim-pre:        #92400E;
+  --sim-pre-bg:     rgba(146, 64, 14, 0.14);
 
   --shadow-sm:      0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px rgba(0,0,0,0.03);
   --shadow-md:      0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);
@@ -266,6 +270,10 @@
     --sim-leave-bg:   rgba(248, 113, 113, 0.20);
     --sim-other:      #94A3B8;
     --sim-other-bg:   rgba(148, 163, 184, 0.22);
+    --sim-carry:      #F472B6;
+    --sim-carry-bg:   rgba(244, 114, 182, 0.20);
+    --sim-pre:        #D6A77A;
+    --sim-pre-bg:     rgba(214, 167, 122, 0.20);
 
     --shadow-sm:      0 1px 2px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04);
     --shadow-md:      0 4px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
@@ -371,6 +379,10 @@
   --sim-leave-bg:   rgba(248, 113, 113, 0.20);
   --sim-other:      #94A3B8;
   --sim-other-bg:   rgba(148, 163, 184, 0.22);
+  --sim-carry:      #F472B6;
+  --sim-carry-bg:   rgba(244, 114, 182, 0.20);
+  --sim-pre:        #D6A77A;
+  --sim-pre-bg:     rgba(214, 167, 122, 0.20);
 
   --shadow-sm:      0 1px 2px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04);
   --shadow-md:      0 4px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
@@ -591,6 +603,7 @@
 }
 .pb-sim-rule-row--ok  { background: var(--success-bg); color: var(--success); }
 .pb-sim-rule-row--err { background: var(--danger-bg);  color: var(--danger);  }
+.pb-sim-rule-row--note { background: var(--warning-bg); color: var(--text-primary); }
 .pb-sim-rule-list {
   margin: 4px 0 0 0; padding-left: 18px;
   font-size: 11px; color: var(--text-tertiary);
@@ -5150,9 +5163,9 @@ PB.help = {
     ],
     reserve: [
       { b: 'Your Category', t: 'filled from the bid package; editable.', at: [['Your Category', '>Your Category<']] },
-      { b: 'Structure', t: 'X-days (CQ doesn\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
+      { b: 'Structure', t: 'X-days (CQ and carry-in don\'t cut them), on-call and short-call days.', at: [['Structure', 'data-v="structure"']] },
       { b: 'Pay', t: 'reserve pay; type times like 5:30, 5.30 or 530.', at: [['Pay', 'data-v="pay"']] },
-      { b: 'X-Day Sim', t: 'place X-days on a calendar; checks rules.', at: [['X-Day Sim', 'data-v="sim"']] },
+      { b: 'X-Day Sim', t: 'place X-days; checks rule A-B-C, with your work days before.', at: [['X-Day Sim', 'data-v="sim"']] },
       { b: 'RAW', t: 'your score, rounded, and group; D is a full month.', at: [['RAW', 'data-v="raw"']] }
     ],
     pdf: [
@@ -14778,24 +14791,28 @@ PB.rotationView = (function() {
   var activeTab = 'structure';
   var simState = {
     // Day-type Sets (key = YYYY-MM-DD)
-    days: { xday: new Set(), vac: new Set(), cq: new Set(), qual: new Set(), alp: new Set(), leave: new Set(), other: new Set() },
+    days: { xday: new Set(), vac: new Set(), cq: new Set(), qual: new Set(), alp: new Set(), leave: new Set(), other: new Set(), carry: new Set(), pre: new Set() },
     // Absence-day input values from Structure tab (persisted while module mounted)
-    inputs: { vac: 0, cq: 0, qual: 0, alp: 0, leave: 0, other: 0 },
+    inputs: { vac: 0, cq: 0, qual: 0, alp: 0, leave: 0, other: 0, carry: 0, pre: 0 },
+    // Work days in a row up to the period's first day. null: the pilot hasn't said; 'bad': can't be read
+    before: null,
     // Calculated values (populated by calcReserveStructure)
     calc: null,
     // Active placement mode
     simMode: 'xday'
   };
 
-  // Day-type config: label, color (CSS var), allowance source
+  // Day-type config: label, color (CSS var), allowance source; work: a day on for the A-B-C rule, like on call
   var DAY_TYPES = [
     { k: 'xday',  label: 'X-Day',    color: 'var(--sim-xday)',  bg: 'var(--sim-xday-bg)',  source: 'xdays' },
     { k: 'vac',   label: 'Vacation', color: 'var(--sim-vac)',   bg: 'var(--sim-vac-bg)',   source: 'vac'   },
-    { k: 'cq',    label: 'CQ',       color: 'var(--sim-cq)',    bg: 'var(--sim-cq-bg)',    source: 'cq'    },
-    { k: 'qual',  label: 'Qual',     color: 'var(--sim-qual)',  bg: 'var(--sim-qual-bg)',  source: 'qual'  },
+    { k: 'cq',    label: 'CQ',       color: 'var(--sim-cq)',    bg: 'var(--sim-cq-bg)',    source: 'cq',   work: true },
+    { k: 'qual',  label: 'Qual',     color: 'var(--sim-qual)',  bg: 'var(--sim-qual-bg)',  source: 'qual', work: true },
     { k: 'alp',   label: 'ALP',      color: 'var(--sim-alp)',   bg: 'var(--sim-alp-bg)',   source: 'alp'   },
     { k: 'leave', label: 'Leave',    color: 'var(--sim-leave)', bg: 'var(--sim-leave-bg)', source: 'leave' },
-    { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' }
+    { k: 'other', label: 'Other',    color: 'var(--sim-other)', bg: 'var(--sim-other-bg)', source: 'other' },
+    { k: 'carry', label: 'Carry-in', color: 'var(--sim-carry)', bg: 'var(--sim-carry-bg)', source: 'carry', work: true },
+    { k: 'pre',   label: 'PTP / PVPP', color: 'var(--sim-pre)', bg: 'var(--sim-pre-bg)',   source: 'pre'   }
   ];
 
   // Hours as a decimal; 0 when empty, null when it can't be read
@@ -14834,8 +14851,8 @@ PB.rotationView = (function() {
 
   function parseResRule(rule) {
     // Delta format "A-B-C": A = min work days in a row,
-    // B = max work days per period (often 99 = unlimited),
-    // C = max X-day groupings.
+    // B = max work days in a row (often 99 = unlimited),
+    // C = max X-day blocks.
     if (!rule) return null;
     var parts = String(rule).split(/[\/·\-\s]+/).filter(Boolean);
     if (parts.length < 3) return null;
@@ -14846,93 +14863,71 @@ PB.rotationView = (function() {
     };
   }
 
-  // Validate placed days against res rule. Returns { ok, errors[] }
+  // Validate placed days against res rule. Returns { ok, errors[], notes[] }: notes = what can't be judged.
+  // Rules in our own words: DECISIONS.md, 2026-12-30.
   function validateReserveRules(s) {
+    var errors = [], notes = [];
     var rule = parseResRule(s.resRule);
-    if (!rule) return { ok: true, errors: [] };
-    var list = buildDayList(s);
-    if (list.length === 0) return { ok: true, errors: [] };
+    var list = rule ? buildDayList(s) : [];
+    if (list.length === 0) return { ok: true, errors: errors, notes: notes };
+    var ruleName = 'rule ' + String(s.resRule).split(/[\/·\-\s]+/).filter(Boolean).join('-');
 
-    // Build per-day schedule code: 'X' = X-day, 'ALP' = ALP, 'A' = absence (vac/cq/qual/leave/other/pre-award), 'W' = work
+    // Per day: 'R' on call, 'W' other work (CQ, training, a carry-in trip), 'X' X-day, 'ALP', 'A' other absence
     var preAwards = (window._appStateRef && window._appStateRef.preAwards) || new Map();
     var sched = list.map(function(d) {
-      if (simState.days.xday.has(d.key)) return 'X';
-      if (simState.days.alp && simState.days.alp.has(d.key)) return 'ALP';
-      for (var i = 0; i < DAY_TYPES.length; i++) {
-        if (DAY_TYPES[i].k !== 'xday' && DAY_TYPES[i].k !== 'alp' && simState.days[DAY_TYPES[i].k] && simState.days[DAY_TYPES[i].k].has(d.key)) return 'A';
-      }
-      if (preAwards.has(d.key)) {
-        var paType = preAwards.get(d.key);
-        if (paType === 'ALP') return 'ALP';
-        return 'A'; // pre-award counts as absence
-      }
-      return 'W';
+      var t = dayTypeAt(d.key);
+      if (t) return t.k === 'xday' ? 'X' : t.k === 'alp' ? 'ALP' : t.work ? 'W' : 'A';
+      if (!preAwards.has(d.key)) return 'R';
+      var pa = preAwards.get(d.key);
+      return pa === 'ALP' ? 'ALP' : pa === 'TRAINING' ? 'W' : 'A';
     });
+    var isWork = function(c) { return c === 'R' || c === 'W'; };
+    var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function day(i) { return MONTHS[list[i].date.getMonth()] + ' ' + list[i].date.getDate(); }
+    function span(r) { return r.start === r.end ? day(r.start) : day(r.start) + '–' + (list[r.start].date.getMonth() === list[r.end].date.getMonth() ? list[r.end].date.getDate() : day(r.end)); }
+    function workDays(n) { return n + ' work day' + (n !== 1 ? 's' : ''); }
 
-    var errors = [];
+    // Runs of days that are (or aren't) work
+    function runs(wanted) {
+      var out = [], cur = null;
+      sched.forEach(function(c, i) {
+        if (!wanted(c)) { cur = null; return; }
+        if (!cur) out.push(cur = { start: i, end: i });
+        cur.end = i;
+      });
+      return out;
+    }
 
-    // Find consecutive work runs
-    var workRuns = [];
-    var run = 0, runStart = -1;
-    for (var i = 0; i <= sched.length; i++) {
-      if (i < sched.length && sched[i] === 'W') {
-        if (run === 0) runStart = i;
-        run++;
-      } else if (run > 0) {
-        workRuns.push({ start: runStart, end: i - 1, length: run });
-        run = 0;
+    // A and B, for each run of work days. The first one goes on from the month before.
+    runs(isWork).forEach(function(r) {
+      var first = r.start === 0, last = r.end === sched.length - 1;
+      var known = !first || typeof simState.before === 'number';
+      var before = first && known ? simState.before : 0;
+      var length = r.end - r.start + 1 + before;
+      var name = span(r) + (before ? ' with the ' + workDays(before) + ' before' : '') + ': ' + workDays(length) + ' in a row';
+
+      if (length > rule.maxWork) errors.push(name + '; ' + ruleName + ' allows at most ' + rule.maxWork + '.');
+
+      // Too short is allowed for a run that goes on after the period, for work alone (CQ, a carry-in trip), and as before
+      // next to an absence other than ALP. On-call days next to other work count together with it.
+      var left = first ? 'X' : sched[r.start - 1], right = sched[r.end + 1];
+      var mustBeLong = !last && sched.slice(r.start, r.end + 1).indexOf('R') >= 0 &&
+        (left === 'ALP' || right === 'ALP' || (left === 'X' && right === 'X'));
+      var tooShort = mustBeLong && length < rule.minWorkRow;
+      if (tooShort && known) errors.push(name + '; ' + ruleName + ' needs at least ' + rule.minWorkRow + '.');
+      if (!known && (tooShort || (length <= rule.maxWork && length + 31 > rule.maxWork))) {
+        notes.push('The first run (' + span(r) + ', ' + ruleName + ') can\'t be judged: enter the work days in a row just before it.');
       }
-    }
-
-    // Min work-row check:
-    // - Beginning of period (start === 0): CANNOT have fewer than minWorkRow if bounded on right by X or ALP.
-    // - End of period (end === sched.length - 1): permitted to have fewer than minWorkRow days (end of month exempt / can orphan).
-    // - Interior runs: Any boundary touching ALP or X-days on both sides must satisfy minWorkRow.
-    //   Any run adjacent to ALP must be at least minWorkRow (ALP does not excuse short work runs).
-    workRuns.forEach(function(r) {
-      if (r.length >= rule.minWorkRow) return;
-      var isFirst = (r.start === 0);
-      var isLast  = (r.end === sched.length - 1);
-      if (isLast) return; // End of bid period is exempt (can orphan at end)
-
-      var left = isFirst ? 'START' : sched[r.start - 1];
-      var right = sched[r.end + 1];
-
-      var bordersAlp = (left === 'ALP' || right === 'ALP');
-      var bordersXorStart = (right === 'X' && (left === 'X' || left === 'START'));
-
-      if (!bordersAlp && !bordersXorStart) return;
-
-      var dayStart = list[r.start].date.getDate();
-      var dayEnd   = list[r.end].date.getDate();
-      var reason = bordersAlp
-        ? 'Work days adjacent to ALP must meet minimum grouping of ' + rule.minWorkRow + '.'
-        : (isFirst ? 'Work run starting the bid period must meet minimum grouping of ' + rule.minWorkRow + '.' : 'Surround it with absences/X-days or extend it.');
-
-      errors.push('Work run on days ' + dayStart + '–' + dayEnd +
-        ' is ' + r.length + ' day' + (r.length !== 1 ? 's' : '') +
-        ', minimum is ' + rule.minWorkRow + '. ' + reason);
     });
+    if (simState.before === 'bad') notes.push('The work days before the period can\'t be read. Use a whole number from 0 to 31.');
 
-    // Count X-day groupings
-    var xBlocks = 0, inX = false;
-    for (var j = 0; j < sched.length; j++) {
-      if (sched[j] === 'X') {
-        if (!inX) { xBlocks++; inX = true; }
-      } else { inX = false; }
-    }
-    if (xBlocks > rule.maxXBlocks) {
-      errors.push('Used ' + xBlocks + ' X-day grouping' + (xBlocks !== 1 ? 's' : '') +
-        ', max allowed is ' + rule.maxXBlocks + '. Combine adjacent X-days into fewer blocks.');
+    // C: X-days with the absences they touch are one block; an absence without X-days is none
+    var blocks = runs(function(c) { return !isWork(c); }).filter(function(r) { return sched.slice(r.start, r.end + 1).indexOf('X') >= 0; });
+    if (blocks.length > rule.maxXBlocks) {
+      errors.push(blocks.length + ' X-day blocks (' + blocks.map(span).join(', ') + '); ' + ruleName + ' allows at most ' + rule.maxXBlocks + ' X-day block' + (rule.maxXBlocks !== 1 ? 's' : '') + '.');
     }
 
-    // Total work days (rarely violated, max usually 99)
-    var workCount = sched.filter(function(c) { return c === 'W'; }).length;
-    if (workCount > rule.maxWork) {
-      errors.push('Total work days ' + workCount + ' exceeds maximum ' + rule.maxWork + '.');
-    }
-
-    return { ok: errors.length === 0, errors: errors };
+    return { ok: errors.length === 0, errors: errors, notes: notes };
   }
 
   // Parse "YYYY-MM-DD" (or other ISO/date strings) as a LOCAL date so
@@ -15084,7 +15079,7 @@ PB.rotationView = (function() {
     if (typed.some(function(n) { return n == null; })) return 'Days are whole numbers from 0 to 31.';
     var guar = hoursOf(s.resGuarantee);
     if (guar == null) return 'The reserve guarantee can\'t be read. Write it as hours:minutes, like 72:33.';
-    return guaranteeWrong(guar) || absencesWrong(typed.reduce(function(a, b) { return a + b; }, 0), bidPeriodDays(s));
+    return guaranteeWrong(guar) || absencesWrong(typed.reduce(function(a, b) { return a + b; }, 0) - simState.inputs.pre, bidPeriodDays(s));      // PTP / PVPP are X-days
   }
 
   function renderCategoryCard(root) {
@@ -15258,8 +15253,10 @@ PB.rotationView = (function() {
     source = 'pwa';
     var xdays = xdaysFor(daysFor12M);
 
-    // CQ and ALP days are still in daysFor12M: each comes off once here
-    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq);
+    var carry = simState.inputs.carry, pre = simState.inputs.pre;
+    if (pre > xdays) return null;            // renderStructureBody says it
+    // CQ, ALP and carry-in days are still in daysFor12M: each comes off once here
+    var onCallDays = Math.max(0, daysFor12M - xdays - alp - cq - carry);
     var scRow = SHORT_CALL_TABLE[Math.min(Math.max(0, daysFor12M - cq), 31)];     // short calls are prorated for CQ, as training
     var shortCallDays = scRow ? (scRow[bracket72 ? 1 : 2] || 0) : 0;
 
@@ -15268,7 +15265,7 @@ PB.rotationView = (function() {
       shortCallDays: shortCallDays, bracket72: bracket72, prorationCol: prorationCol,
       source: source,
       // Allowances for sim — number of cells you can place per type
-      allow: { xday: xdays, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other },
+      allow: { xday: xdays - pre, vac: vac, cq: cq, qual: qual, alp: alp, leave: leave, other: other, carry: carry, pre: pre },      // a PTP day and a PVPP each use one X-day
       guarDec: guarDec
     };
     simState.calc = calc;
@@ -15280,11 +15277,12 @@ PB.rotationView = (function() {
       '<div class="card"><div class="card__header"><h3 class="card__title">Absence & Leave Days This Period</h3></div>' +
         '<div class="card__body">' +
           '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">' +
-            'Enter days where you are not available. ALP and CQ days don\'t cut your X-days. ' +
+            'Enter days where you are not available. ALP, CQ and carry-in days don\'t cut your X-days. PTP / PVPP: 1 for a pre-training day, 1 for the 48 hours before vacation; each uses one X-day. ' +
             'Numbers persist while the app is open and feed the X-Day Simulator.</div>' +
           '<div class="field-row" style="display:flex;flex-wrap:wrap;gap:8px;">' +
             absField('Vacation','vac') + absField('CQ','cq') + absField('Qual','qual') +
             absField('ALP','alp') + absField('Unpaid Leave','leave') + absField('Other','other') +
+            absField('Carry-in','carry') + absField('PTP / PVPP','pre') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -15315,7 +15313,7 @@ PB.rotationView = (function() {
     if (!body) return;
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (structureWrong(s) || 'Need bid period and reserve guarantee to calculate. Import a PDF first.') + '</div></div>';
+      body.innerHTML = '<div class="row"><div class="row__label" style="color:var(--text-muted);">' + (structureWrong(s) || (hoursOf(s.resGuarantee) ? 'PTP / PVPP use more X-days than you have.' : 'Need bid period and reserve guarantee to calculate. Import a PDF first.')) + '</div></div>';
       return;
     }
     var brackets = ['30-day/72', '31-day/72', '30-day/75', '31-day/75'];
@@ -15327,8 +15325,10 @@ PB.rotationView = (function() {
       row('Bid period length', calc.bidDays + ' days') +
       (calc.allow.alp ? row('ALP days (paid leave)', calc.allow.alp + ' days') : '') +
       row('Total non-work days', totalAbs + ' days') +
+      (calc.allow.carry ? row('Carry-in days', calc.allow.carry) : '') +
       row('Days available (12.M)', calc.daysFor12M) +
       row('X-days allowed', calc.xdays + (s.extraXDay ? ' (+1 from 20% rule)' : '') + ' ' + srcLabel) +
+      (calc.allow.pre ? row('X-days left after PTP / PVPP', calc.allow.xday) : '') +
       row('Target on-call days', calc.onCallDays) +
       row('Short-call days', calc.shortCallDays) +
       row('Guarantee bracket', calc.bracket72 ? '72:00–74:59' : '75:00–80:00') +
@@ -15353,7 +15353,7 @@ PB.rotationView = (function() {
     }
     var calc = calcReserveStructure(s);
     if (!calc) {
-      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">' + (structureWrong(s) || 'Go to the Structure tab and enter your absence days.') + '</div></div></div></div>';
+      body.innerHTML = '<div class="card"><div class="card__body"><div class="pb-empty"><div class="pb-empty__title">Set up Structure first</div><div class="pb-empty__sub">' + (structureWrong(s) || (hoursOf(s.resGuarantee) ? 'PTP / PVPP use more X-days than you have.' : 'Go to the Structure tab and enter your absence days.')) + '</div></div></div></div>';
       return;
     }
 
@@ -15396,11 +15396,13 @@ PB.rotationView = (function() {
       '<div class="card__body">' +
         '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;">' +
           'Pick a day-type, then tap calendar dates to place. Tap again to remove.</div>' +
+        '<div class="field" style="margin-bottom:10px;"><div class="field__label">Work days in a row just before the period</div>' +
+          '<input type="number" class="input u-mono" id="sim-before" min="0" max="31" placeholder="unknown" value="' + (typeof simState.before === 'number' ? simState.before : '') + '" style="width:110px;"></div>' +
         '<div class="pb-sim-pills" id="sim-modes">' + modePills + '</div>' +
         '<div id="sim-flash" class="pb-sim-flash" style="display:none;"></div>' +
         '<div class="pb-sim-cal">' + dowLabels + cells.join('') + '</div>' +
         '<div class="pb-sim-summary">' + summaryHtml(calc) + '</div>' +
-        '<div id="sim-rules" class="pb-sim-rules">' + rulesHtml(s) + '</div>' +
+        '<div id="sim-rules" class="pb-sim-rules"></div>' +
       '</div></div>';
 
     function flash(msg) {
@@ -15418,6 +15420,15 @@ PB.rotationView = (function() {
         el.classList.remove('pb-sim-flash--show');
       }, 3500);
     }
+
+    if (simState.before === 'bad') simState.before = null;       // the box is drawn empty
+    body.querySelector('#sim-rules').innerHTML = rulesHtml(s);
+    body.querySelector('#sim-before').addEventListener('input', function(e) {
+      var el = e.target, empty = !el.value.trim() && !(el.validity && el.validity.badInput);
+      var bad = !empty && !(/^\d+$/.test(el.value) && +el.value <= 31);
+      simState.before = mark(el, bad) ? 'bad' : empty ? null : +el.value;
+      body.querySelector('#sim-rules').innerHTML = rulesHtml(s);
+    });
 
     // Wire mode pills
     body.querySelector('#sim-modes').onclick = function(e) {
@@ -15470,18 +15481,19 @@ PB.rotationView = (function() {
     }
     var V = validateReserveRules(s);
     var head = '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Rule check (' + s.resRule + ')</div>';
+    var notes = V.notes.map(function(n) { return '<div class="pb-sim-rule-row pb-sim-rule-row--note">' + n + '</div>'; }).join('');
     if (V.ok) {
       return head +
-        '<div class="pb-sim-rule-row pb-sim-rule-row--ok">✓ All rules satisfied</div>' +
+        (notes || '<div class="pb-sim-rule-row pb-sim-rule-row--ok">✓ All rules satisfied</div>') +
         '<ul class="pb-sim-rule-list">' +
           '<li>Min ' + rule.minWorkRow + ' consecutive work day' + (rule.minWorkRow !== 1 ? 's' : '') + ' (end of month exempt)</li>' +
-          '<li>Max ' + rule.maxXBlocks + ' X-day grouping' + (rule.maxXBlocks !== 1 ? 's' : '') + '</li>' +
-          (rule.maxWork < 999 ? '<li>Max ' + rule.maxWork + ' work days</li>' : '') +
+          '<li>Max ' + rule.maxXBlocks + ' X-day block' + (rule.maxXBlocks !== 1 ? 's' : '') + '</li>' +
+          (rule.maxWork < 99 ? '<li>Max ' + rule.maxWork + ' work days in a row</li>' : '') +
         '</ul>';
     }
     return head + V.errors.map(function(e) {
       return '<div class="pb-sim-rule-row pb-sim-rule-row--err">⚠ ' + e + '</div>';
-    }).join('');
+    }).join('') + notes;
   }
 
   function summaryHtml(calc) {
@@ -15494,11 +15506,16 @@ PB.rotationView = (function() {
     var unplacedCq    = (calc.allow.cq     || 0) - simState.days.cq.size;
     var unplacedAlp   = (calc.allow.alp    || 0) - (simState.days.alp ? simState.days.alp.size : 0);
 
+    var unplacedCarry = (calc.allow.carry  || 0) - simState.days.carry.size;
+    var unplacedPre   = (calc.allow.pre    || 0) - simState.days.pre.size;
+
     var bits = [];
     if (unplacedXdays > 0) bits.push(unplacedXdays + ' X-day' + (unplacedXdays !== 1 ? 's' : '') + ' left');
     if (unplacedVac > 0)   bits.push(unplacedVac   + ' vacation left');
     if (unplacedCq > 0)    bits.push(unplacedCq    + ' CQ left');
     if (unplacedAlp > 0)   bits.push(unplacedAlp   + ' ALP left');
+    if (unplacedCarry > 0) bits.push(unplacedCarry + ' carry-in left');
+    if (unplacedPre > 0)   bits.push(unplacedPre   + ' PTP / PVPP left');
 
     var status = bits.length === 0
       ? '<span style="color:var(--success);">✓ All required days placed</span>'
@@ -15507,7 +15524,7 @@ PB.rotationView = (function() {
     var onCallColor = remainingOnCall === targetOnCall ? 'var(--success)' : (remainingOnCall < targetOnCall ? 'var(--danger)' : 'var(--accent)');
 
     return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--font-mono);font-size:12px;">' +
-      '<span>Non-Work Placed: <b>' + totalPlaced + '</b>/' + (calc.bidDays - targetOnCall) + ' · On-Call: <b style="color:' + onCallColor + ';">' + remainingOnCall + '</b> (target ' + targetOnCall + ')</span>' +
+      '<span>Placed: <b>' + totalPlaced + '</b>/' + (calc.bidDays - targetOnCall) + ' · On-Call: <b style="color:' + onCallColor + ';">' + remainingOnCall + '</b> (target ' + targetOnCall + ')</span>' +
       status +
     '</div>';
   }
