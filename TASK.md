@@ -18,11 +18,15 @@ A red-eye is what PBS calls one; every layover, duty, airport and ground leg of 
 - [x] 5 Ground legs
 - [x] 6 Reserve numbers with any file name
 - [x] v2.0.35, help, docs
+- [x] 7 Layover date and weekday filters: every night of the layover (added after the Office Manager's check)
 
 ## Open questions
-1. The four ATL packages and NYC 320 are not on this machine: only 73N can be checked here. The Office Manager must run the other five.
-2. How is the `AT PILOT REQUEST` line printed? Built for three forms, checked only with made-up trips.
-3. Layover weekday / date filters are a day early after a layover of more than a day (older fault, 20 of 282 trips in 73N). Fix it?
+1. No screen can add a layover weekday or date filter: they only come from an older saved bid or a bid file. Add them to + Add Filter?
+2. The PBS text of the date range says PBS has no such line. The handbook has a layover date, as a part of a layover station. Reword?
+
+Answered by the Office Manager: the other five packages are checked (sections 1-6); `AT PILOT REQUEST` is read right; the layover filters are section 7.
 
 ## Result
 NYC 73N, 282 trips, v2.0.34 against v2.0.35: red-eye 11 and 11, none unknown, nothing else changed. A package saved by v2.0.34 shows the corrections without a new import (browser, made-up trips).
+
+Layover filters, 73N: 41 trips had a layover on a wrong day, 7 the right day but not all nights: the same as the Office Manager's count. All 659 layovers equal a separate count from the printed day letters.

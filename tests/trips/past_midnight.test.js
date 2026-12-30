@@ -30,7 +30,7 @@ test('the trip text keeps the letters where they are printed', () => {
 });
 
 test('the layover is on the second day; the Rotation check still gets calendar days', () => {
-  assert.strictEqual(c.layoverDay(p, 0), 1);
+  assert.deepStrictEqual(p.tripDays[0].nights, [1, 1]);
   const days = JSON.parse(JSON.stringify(c.RC.fromPackage(p, '2026-12-01').days));
   assert.deepStrictEqual(days.map((d) => [d.date, d.legs.length, d.layover && d.layover.city]), [['2026-12-01', 2, null], ['2026-12-02', 1, 'BNA'], ['2026-12-03', 1, null]]);
 });

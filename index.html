@@ -8851,11 +8851,21 @@ function settleTrip(p, range) {
     if (d.more) d.name += '–' + last;
     p.days = Math.max(p.days, last.charCodeAt(0) - first.letter.charCodeAt(0) + 1);
   });
+  days.forEach(function(d, i) {
+    var next = days[i + 1];
+    d.nights = d.layoverCity && next ? layoverNights(d, next, start) : null;
+  });
   return p;
 }
-// The day (0 = the trip's first) of a duty printed without a letter: the duty before it, its rest, then the first departure.
-// In local times: the clock gains on every leg what the printed times say, over the date line by the zones.
-function dayAfterRest(before, d, start) {
+// The nights of the layover between two duties, as days of the trip (0 = its first): [first, last]. In local time there:
+// from the date of landing to the day before the next departure; landing and departure on one date: that date.
+function layoverNights(d, next, start) {
+  var land = Math.floor(landsAt(d, start) / 1440), leave = d.restTime ? dayAfterRest(d, next, start) : next.offset;
+  return [land, Math.max(land, leave - 1)];
+}
+// When a duty's last leg lands, in minutes from 00:00 of the trip's first day, local time there.
+// The clock gains on every leg what the printed times say, over the date line by the zones.
+function landsAt(before, start) {
   var t = before.offset * 1440, date = dateToKey(occurrenceDate(start, before.offset));
   before.legs.forEach(function(l, i) {
     var dep = faceClock(l.depTime), arr = faceClock(l.arrTime), block = faceMins(l.block) || 0;
@@ -8864,7 +8874,11 @@ function dayAfterRest(before, d, start) {
     t = i ? faceNextAt(t, dep) : t + dep;
     t += block + zones + ((((arr - dep - block - zones) % 1440) + 2160) % 1440) - 720;
   });
-  var report = t + 30 + (faceMins(before.restTime) || 0), first = d.legs[0] && faceClock(d.legs[0].depTime);
+  return t;
+}
+// The day (0 = the trip's first) of the duty after a rest: the duty before it, its rest, then the first departure.
+function dayAfterRest(before, d, start) {
+  var report = landsAt(before, start) + 30 + (faceMins(before.restTime) || 0), first = d.legs[0] && faceClock(d.legs[0].depTime);
   return Math.floor((first == null ? report : faceNextAt(report - 180, first)) / 1440);      // 3 h room, as on the card's strip
 }
 // A saved trip, read again from its own printed text (kept with it), so a correction reaches the packages imported before
@@ -9335,9 +9349,13 @@ function pairingLayovers(p) {
   return layovers;
 }
 
-// The day of the layover after duty i, counted from the departure: a duty past midnight ends a day later than it starts
-function layoverDay(p, i) {
-  return p.tripDays.slice(0, i + 1).reduce(function(n, d) { return n + (d.more || 0); }, i);
+// Is one of the trip's layover nights, for a departure on startKey, a date that fits? fits(Date) → true / false.
+// PBS: a layover is on a date when at least one of its nights is. The one place for every layover date and weekday filter.
+function layoverOn(p, startKey, fits) {
+  return p.tripDays.some(function(d) {
+    for (var n = d.nights ? d.nights[0] : 0; d.nights && n <= d.nights[1]; n++) if (fits(occurrenceDate(startKey, n))) return true;
+    return false;
+  });
 }
 
 function pairingCheckInStation(p) {
@@ -9664,22 +9682,14 @@ function applyOneOccurrenceFilter(f, surviving, p, cx) {
   if (f.type === 'layover-dow' && f.mode === 'avoid') {
     var ldows = new Set(f.params.dows || []);
     surviving.forEach(function(startKey) {
-      for (var i2 = 0; i2 < p.tripDays.length - 1; i2++) {
-        if (!p.tripDays[i2].layoverCity) continue;
-        var d = occurrenceDate(startKey, layoverDay(p, i2));
-        if (ldows.has(d.getDay())) { surviving.delete(startKey); break; }
-      }
+      if (layoverOn(p, startKey, function(d) { return ldows.has(d.getDay()); })) surviving.delete(startKey);
     });
   }
   if (f.type === 'layover-range' && f.mode === 'avoid') {
     var lrs = parseBPDate(f.params.start), lre = parseBPDate(f.params.end);
     if (lrs && lre) {
       surviving.forEach(function(startKey) {
-        for (var i3 = 0; i3 < p.tripDays.length - 1; i3++) {
-          if (!p.tripDays[i3].layoverCity) continue;
-          var d = occurrenceDate(startKey, layoverDay(p, i3));
-          if (d >= lrs && d <= lre) { surviving.delete(startKey); break; }
-        }
+        if (layoverOn(p, startKey, function(d) { return d >= lrs && d <= lre; })) surviving.delete(startKey);
       });
     }
   }

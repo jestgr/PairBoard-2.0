@@ -58,7 +58,7 @@ for (const [name, per] of Object.entries(PERIODS)) {
 
   test(`${name}: day and date filters read the real date (P7)`, () => {
     const left = (f, p) => { const c = load(state(per, { occurrenceFilters: [f] })); return arr(c.applyOccurrenceFilters(c.computeOccurrences(p), p)); };
-    const two = whole(per, { days: 2, tripDays: [{ legs: [], layoverCity: 'CCC' }, { legs: [] }] });
+    const two = whole(per, { days: 2, tripDays: [{ legs: [], layoverCity: 'CCC', nights: [0, 0] }, { legs: [] }] });
     const d = plus(per[0], 9), e = plus(per[0], 11);
     assert.deepStrictEqual(left(avoid('pairing-dow', undefined, { dows: [0] }), two), days.filter((x) => dow(x) !== 0));
     assert.deepStrictEqual(left(avoid('prefer-off', 'dow', { dows: [0] }), two), days.filter((x) => dow(x) !== 0 && dow(plus(x, 1)) !== 0));

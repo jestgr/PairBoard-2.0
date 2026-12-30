@@ -39,7 +39,7 @@ function source() {
   if (code) return code;
   const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
     'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripLength', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
-    'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'layoverDay', 'checkPairingPreAwardConflict',
+    'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'layoverOn', 'checkPairingPreAwardConflict',
     'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'extraSort', 'creditPerDay', 'renderPairingCalendar'];
   code = between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +
     names.map(grab).join('\n') + '\n// ' +

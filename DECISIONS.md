@@ -383,4 +383,7 @@
 - **"AT PILOT REQUEST" is read in three places** (own line with or without the city, or on the leg's line), as the brief doesn't show the line. The time becomes the turn of the leg before it.
 - **A ground leg (`isGround`) counts nowhere as a flight**: not in legs per duty, landings, deadhead filters or red-eye. Its time counts on the strip. Left out of the Rotation check, as before.
 - **Base and aircraft: file name first, then the PDF's first page**, also when the file name gives something that isn't in the category chart. An import without a match clears the reserve numbers: before, those of the last package could stay.
-- **Left as it is, reported**: the layover weekday / date filters count duties, not days, so after a layover of more than a day they are a day early (20 of 282 trips of a real package). Not in the brief, and it changes what a filter finds.
+- **A layover's nights: the date of landing up to the day before the next departure**, local time there; `day.nights` = [first, last] as days of the trip, written by `settleTrip`, asked only by `layoverOn`. The landing comes from the duty's day and its legs, the departure from the rest time (without one: from the next duty's day).
+- **Our own choice: a landing just after midnight counts on the date it lands**, not the evening before. **A layover without a midnight counts on its one date.** PBS doesn't say how it treats either.
+- **Not covered**: a first duty with check-in before and departure after midnight: its departure is taken to be on the trip's first day. None in the package here.
+- **The PBS text of these filters is unchanged.** "PBS has no such line" at the date range is doubtful: the handbook has a layover date as a part of a layover station. Reported.
