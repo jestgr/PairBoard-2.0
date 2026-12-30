@@ -5143,7 +5143,9 @@ PB.help = {
     ],
     res_coverage: [
       { b: 'Coverage', t: 'load it with Import Screenshot or Paste Text.', at: [['Import Screenshot', 'id="rc-top-import-btn"'], ['Paste Text', 'btn--secondary" onclick="PB.resCoverage.openPasteModal']] },
-      { b: 'Trades', t: 'tap days: can you drop or pick up?' },
+      { b: 'Trades', t: 'tap days: will the trade go through, and by which rule?' },
+      { b: 'Released after midnight', t: 'select that next day too.' },
+      { b: 'Days you work either way', t: 'don\'t select them.' },
       { b: 'Months', t: 'follow bid periods; finished ones go 3 days later.' }
     ]
   },
@@ -17992,6 +17994,12 @@ PB.rotationView = (function() {
         if (saved.activeTab) _state.activeTab = saved.activeTab;
         if (saved.period) _state.period = saved.period;
         if (saved.gone) _state.gone = saved.gone;
+        // Up to v2.0.32 a seeded day was saved as 0 and 0. Nothing was imported in that month: it has no numbers.
+        if (!saved.blanks) ALL_SLOTS.forEach(function(key) {
+          var m = _state.months[key];
+          if (m.asOf || m.meta) return;
+          (m.days || []).forEach(function(d) { if (!d.reqd && !d.avail) d.reqd = d.avail = d.margin = null; });
+        });
       }
     } catch (e) {
       if (PB.log) PB.log.warn('Could not load res_coverage state', { error: String(e) });
@@ -18005,7 +18013,8 @@ PB.rotationView = (function() {
         months: _state.months,
         trades: _state.trades,
         period: _state.period,
-        gone: _state.gone
+        gone: _state.gone,
+        blanks: true                                 // days without numbers are saved as null
       });
     } catch (e) {
       if (PB.log) PB.log.warn('Could not save res_coverage state', { error: String(e) });
@@ -18093,139 +18102,108 @@ PB.rotationView = (function() {
     return res;
   }
 
+  // ── Holiday periods: from two days before the holiday to one day after ──
+  function easter(y) {                                     // Gregorian calendar (Meeus / Butcher)
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    var l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+  }
+  function nthDay(y, month, dow, n) {                      // the nth such weekday; n = 0: the last one of the month
+    var first = new Date(y, month, 1), d = 1 + (dow - first.getDay() + 7) % 7;
+    if (n) return new Date(y, month, d + 7 * (n - 1));
+    var last = new Date(y, month + 1, 0).getDate();
+    return new Date(y, month, d + 7 * Math.floor((last - d) / 7));
+  }
+  // The holidays whose period this date is in: [{ name, strict }]. strict = Thanksgiving and Christmas.
+  function holidayPeriods(date) {
+    var found = [];
+    [date.getFullYear(), date.getFullYear() + 1].forEach(function(y) {
+      var sunday = easter(y);
+      [["New Year's Day", new Date(y, 0, 1)], ['Super Bowl Sunday', nthDay(y, 1, 0, 2)],
+       ['Good Friday', new Date(y, sunday.getMonth(), sunday.getDate() - 2)], ['Easter', sunday],
+       ['Memorial Day', nthDay(y, 4, 1, 0)], ['Independence Day', new Date(y, 6, 4)], ['Labor Day', nthDay(y, 8, 1, 1)],
+       ['Thanksgiving', nthDay(y, 10, 4, 4), true], ['Christmas', new Date(y, 11, 25), true]].forEach(function(h) {
+        var days = Math.round((date - h[1]) / 86400000);
+        if (days >= -2 && days <= 1) found.push({ name: h[0], strict: !!h[2] });
+      });
+    });
+    return found;
+  }
+
+  // Does this trade go through? Margin = available − required, per day.
+  // dropSum / pickSum: only the margins below zero, the ones a normal swap compares.
   function evaluateTripTrade(coverageMap, selectedTrades) {
-    var droppedDays = [];
-    var pickedDays = [];
+    var dropped = [], picked = [], blank = [], now = todayIdx();
 
     for (var dateKey in selectedTrades) {
       var action = selectedTrades[dateKey];
-      if (!action) continue;
-
-      var dayData = coverageMap ? coverageMap[dateKey] : null;
-      var reqd = (dayData && dayData.reqd !== undefined) ? dayData.reqd : 0;
-      var avail = (dayData && dayData.avail !== undefined) ? dayData.avail : 0;
-      var margin = (dayData && dayData.margin !== undefined) ? dayData.margin : (avail - reqd);
-
-      var entry = {
-        date: dateKey,
-        reqd: reqd,
-        avail: avail,
-        margin: margin
-      };
-
+      if (action !== 'drop' && action !== 'pick') continue;
+      var d = (coverageMap && coverageMap[dateKey]) || {};
+      var known = typeof d.reqd === 'number' && typeof d.avail === 'number';
+      var entry = { date: dateKey, reqd: known ? d.reqd : null, avail: known ? d.avail : null, margin: known ? d.avail - d.reqd : null, holidays: [] };
+      if (!known) blank.push(dateKey);
       if (action === 'drop') {
-        droppedDays.push(entry);
-      } else if (action === 'pick') {
-        pickedDays.push(entry);
+        var month = MONTH_CODES.indexOf(dateKey.slice(-3));
+        if (month >= 0) entry.holidays = holidayPeriods(new Date(Math.floor(nearIdx(dateKey.slice(-3), now) / 12), month, parseInt(dateKey, 10)));
       }
+      (action === 'drop' ? dropped : picked).push(entry);
     }
 
-    if (droppedDays.length === 0 && pickedDays.length === 0) {
+    var signed = function(n) { return n > 0 ? '+' + n : n < 0 ? '−' + -n : '0'; };
+    var name = function(d) { return d.date + ' (' + signed(d.margin) + ')'; };
+    var names = function(list) { return list.map(name).join(', '); };
+    var below = function(list) { return list.filter(function(d) { return d.margin < 0; }); };
+    var sum = function(list) { return list.reduce(function(acc, d) { return acc + d.margin; }, 0); };
+    var periods = [];
+    dropped.forEach(function(d) { d.holidays.forEach(function(h) { if (periods.indexOf(h.name) < 0) periods.push(h.name); }); });
+    var holiday = periods.join(' / ') + ' period';
+    var type = !dropped.length ? (picked.length ? 'pick_only' : 'none') : picked.length ? 'drop_and_pick' : 'drop_only';
+
+    function verdict(status, rule, why, failing, mayRefuse) {
       return {
-        status: 'IDLE',
-        shouldGoThrough: null,
-        tradeType: 'none',
-        droppedDays: [],
-        pickedDays: [],
-        dropSum: 0,
-        pickSum: 0,
-        failingDays: [],
-        explanation: 'Select days on the calendar to evaluate trip trade coverage.'
+        status: status,
+        shouldGoThrough: status === 'PASS' ? true : status === 'FAIL' ? false : null,
+        tradeType: type,
+        rule: rule,
+        mayRefuse: !!mayRefuse,
+        droppedDays: dropped,
+        pickedDays: picked,
+        dropSum: sum(below(dropped)),
+        pickSum: sum(below(picked)),
+        failingDays: (failing || []).map(function(d) { return d.date; }),
+        explanation: why + (status === 'IDLE' ? '' : ' Coverage changes with every run.')
       };
     }
 
-    // 1. Pick Up Only
-    if (droppedDays.length === 0 && pickedDays.length > 0) {
-      var pSum = pickedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-      return {
-        status: 'PASS',
-        shouldGoThrough: true,
-        tradeType: 'pick_only',
-        droppedDays: [],
-        pickedDays: pickedDays,
-        dropSum: 0,
-        pickSum: pSum,
-        failingDays: [],
-        explanation: 'Pick up only: Unrestricted by reserve coverage. Trade should go through.'
-      };
+    if (type === 'none') return verdict('IDLE', '', 'Select days on the calendar to evaluate trip trade coverage.');
+    if (blank.length) return verdict('UNKNOWN', 'No numbers', blank.join(', ') + (blank.length > 1 ? ' have' : ' has') + ' no numbers yet: import or type the required and available reserves.');
+    if (type === 'pick_only') return verdict('PASS', 'Pick up only', 'Picking up is not limited by reserve coverage.');
+
+    var notAbove = dropped.filter(function(d) { return d.margin <= 0; });
+    if (type === 'drop_only') {
+      if (notAbove.length) return verdict('FAIL', 'Drop only', 'Every dropped day must be above 0. Not so: ' + names(notAbove) + '.', notAbove);
+      return verdict('PASS', 'Drop only', 'Every dropped day is above 0.' +
+        (periods.length ? ' But a day is in the ' + holiday + ': a drop there can be refused whatever the coverage.' : ''), [], periods.length > 0);
     }
 
-    // 2. Drop Only
-    if (droppedDays.length > 0 && pickedDays.length === 0) {
-      var dSum = droppedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-      var failing = droppedDays.filter(function(d) { return d.margin <= 0; });
-
-      if (failing.length === 0) {
-        return {
-          status: 'PASS',
-          shouldGoThrough: true,
-          tradeType: 'drop_only',
-          droppedDays: droppedDays,
-          pickedDays: [],
-          dropSum: dSum,
-          pickSum: 0,
-          failingDays: [],
-          explanation: 'Drop only: All dropped days have positive coverage (> 0). Trade should go through.'
-        };
-      } else {
-        var failingLabels = failing.map(function(d) {
-          return d.date + ' (' + (d.margin > 0 ? '+' : '') + d.margin + ')';
-        });
-        return {
-          status: 'FAIL',
-          shouldGoThrough: false,
-          tradeType: 'drop_only',
-          droppedDays: droppedDays,
-          pickedDays: [],
-          dropSum: dSum,
-          pickSum: 0,
-          failingDays: failing.map(function(d) { return d.date; }),
-          explanation: 'Drop only requires every day to be positive (> 0). Day(s) ' + failingLabels.join(', ') + ' have zero or negative coverage. Trade will not go through.'
-        };
+    if (!notAbove.length) return verdict('PASS', 'Swap', 'Every dropped day is above 0.');
+    if (periods.length) {
+      var strict = notAbove.filter(function(d) { return d.holidays.some(function(h) { return h.strict; }); });
+      if (strict.length) {
+        return verdict('FAIL', holiday, 'In the ' + holiday + ' a dropped day must be above 0, whatever you pick up. Not so: ' + names(strict) + '.', strict);
       }
+      var worst = Math.min.apply(null, picked.map(function(d) { return d.margin; }));
+      var open = below(dropped).filter(function(d) { return worst >= d.margin; });
+      if (open.length) {
+        return verdict('FAIL', holiday, 'A dropped day is in the ' + holiday + ': each dropped day below 0 needs a picked-up day that is worse. None for ' + names(open) + '.', open);
+      }
+      return verdict('PASS', holiday, 'A dropped day is in the ' + holiday + ': each dropped day below 0 has a picked-up day that is worse.');
     }
-
-    // 3. Drop AND Pick Up
-    var dropTotal = droppedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-    var pickTotal = pickedDays.reduce(function(acc, d) { return acc + d.margin; }, 0);
-
-    if (dropTotal > pickTotal) {
-      return {
-        status: 'PASS',
-        shouldGoThrough: true,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + ') is strictly greater than pick coverage sum (' + (pickTotal > 0 ? '+' : '') + pickTotal + '). Trade should go through.'
-      };
-    } else if (dropTotal === pickTotal) {
-      return {
-        status: 'FAIL',
-        shouldGoThrough: false,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum equals pick coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + '). Ties will not come through. Trade will not go through.'
-      };
-    } else {
-      return {
-        status: 'FAIL',
-        shouldGoThrough: false,
-        tradeType: 'drop_and_pick',
-        droppedDays: droppedDays,
-        pickedDays: pickedDays,
-        dropSum: dropTotal,
-        pickSum: pickTotal,
-        failingDays: [],
-        explanation: 'Drop & Pick trade: Drop coverage sum (' + (dropTotal > 0 ? '+' : '') + dropTotal + ') is worse than pick coverage sum (' + (pickTotal > 0 ? '+' : '') + pickTotal + '). Trade will not go through.'
-      };
-    }
+    var out = below(dropped), into = below(picked);
+    if (!out.length) return verdict('PASS', 'Swap', 'No dropped day is below 0.');
+    var sums = 'Days below 0 added up: dropped ' + signed(sum(out)) + ', picked up ' + signed(sum(into)) + '. ';
+    if (sum(out) > sum(into)) return verdict('PASS', 'Swap', sums + 'What you pick up is worse.');
+    return verdict('FAIL', 'Swap', sums + (sum(out) === sum(into) ? 'A tie is not enough: ' : '') + 'What you pick up must be worse.', out);
   }
 
   // Build combined days map across both loaded months
@@ -18235,7 +18213,7 @@ PB.rotationView = (function() {
       var m = _state.months[mKey];
       if (m && m.days) {
         m.days.forEach(function(d) {
-          if (!map[d.date] || d.reqd || d.avail) map[d.date] = d;
+          if (!map[d.date] || (d.reqd != null && d.avail != null)) map[d.date] = d;
         });
       }
     });
@@ -18408,7 +18386,7 @@ PB.rotationView = (function() {
     toast('Month cleared', 'info');
   }
 
-  // Manual Seed: the days of that month's bid period, all zero.
+  // Manual Seed: the days of that month's bid period, still without numbers.
   function seedMonth(mKey, mon, numDays) {
     rollMonths();
     var now = _state.period;
@@ -18428,9 +18406,9 @@ PB.rotationView = (function() {
         date: (dayNum < 10 ? '0' : '') + dayNum + m,
         dayNum: dayNum,
         month: m,
-        reqd: 0,
-        avail: 0,
-        margin: 0
+        reqd: null,                                  // no numbers yet, so no verdict
+        avail: null,
+        margin: null
       });
     }
     clearElsewhere(key, idx);
@@ -18528,42 +18506,25 @@ PB.rotationView = (function() {
       bannerClass = 'rc-status-banner--pass';
       bannerIcon = 'check-circle';
       bannerText = 'TRADE SHOULD GO THROUGH';
+      if (evalResult.mayRefuse) { bannerClass = 'rc-status-banner--idle'; bannerIcon = 'alert-triangle'; bannerText = 'COVERAGE IS ENOUGH, BUT IT CAN BE REFUSED'; }
     } else if (evalResult.status === 'FAIL') {
       bannerClass = 'rc-status-banner--fail';
       bannerIcon = 'alert-triangle';
       bannerText = 'TRADE WILL NOT GO THROUGH';
+    } else if (evalResult.status === 'UNKNOWN') {
+      bannerText = 'NO VERDICT: A DAY HAS NO NUMBERS';
     }
+    var shown = function(margin) { return margin == null ? '?' : (margin > 0 ? '+' : '') + margin; };
 
     var dropChips = evalResult.droppedDays.map(function(d) {
-      var s = (d.margin > 0 ? '+' : '') + d.margin;
+      var s = shown(d.margin);
       return '<span class="rc-day-card__tag rc-day-card__tag--drop" style="font-size:11px;margin:2px;">' + d.date + ' (' + s + ')</span>';
     }).join('') || '<span style="color:var(--text-tertiary);font-size:12px;">None selected</span>';
 
     var pickChips = evalResult.pickedDays.map(function(d) {
-      var s = (d.margin > 0 ? '+' : '') + d.margin;
+      var s = shown(d.margin);
       return '<span class="rc-day-card__tag rc-day-card__tag--pick" style="font-size:11px;margin:2px;">' + d.date + ' (' + s + ')</span>';
     }).join('') || '<span style="color:var(--text-tertiary);font-size:12px;">None selected</span>';
-
-    var dropSumStr = (evalResult.dropSum > 0 ? '+' : '') + evalResult.dropSum;
-    var pickSumStr = (evalResult.pickSum > 0 ? '+' : '') + evalResult.pickSum;
-
-    var mathHtml = '';
-    if (evalResult.tradeType === 'drop_and_pick') {
-      var sym = evalResult.dropSum > evalResult.pickSum ? '>' : (evalResult.dropSum === evalResult.pickSum ? '=' : '<');
-      var verdict = evalResult.shouldGoThrough ? 'PASS' : 'FAIL';
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:13px;font-weight:700;margin-top:6px;padding:6px 10px;background:var(--bg-elevated);border-radius:var(--r-sm);border:1px solid var(--border-subtle);">' +
-        'Drop Sum (' + dropSumStr + ') ' + sym + ' Pick Sum (' + pickSumStr + ') → ' +
-        '<span style="color:' + (evalResult.shouldGoThrough ? 'var(--success)' : 'var(--danger)') + ';">' + verdict + '</span>' +
-        '</div>';
-    } else if (evalResult.tradeType === 'drop_only') {
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;color:var(--text-secondary);">' +
-        'Drop Only Rule: Every dropped day must have positive coverage (> 0).' +
-        '</div>';
-    } else if (evalResult.tradeType === 'pick_only') {
-      mathHtml = '<div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;color:var(--text-secondary);">' +
-        'Pick Up Only Rule: Unrestricted by reserve coverage.' +
-        '</div>';
-    }
 
     return [
       '<div class="rc-eval-panel">',
@@ -18577,19 +18538,16 @@ PB.rotationView = (function() {
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Dropped Days (Open Coverage Cost)</div>',
             '<div style="margin-bottom:6px;">' + dropChips + '</div>',
-            '<div class="rc-summary-box__value" style="color:var(--danger);">Total Drop Coverage: ' + dropSumStr + '</div>',
           '</div>',
 
           '<div class="rc-summary-box">',
             '<div class="rc-summary-box__title">Picked Up Days (Relief Coverage)</div>',
             '<div style="margin-bottom:6px;">' + pickChips + '</div>',
-            '<div class="rc-summary-box__value" style="color:var(--success);">Total Pick Coverage: ' + pickSumStr + '</div>',
           '</div>',
         '</div>',
 
         '<div style="font-size:13px;color:var(--text-secondary);line-height:1.4;">' +
-          '<strong>Analysis: </strong>' + evalResult.explanation +
-          mathHtml +
+          (evalResult.rule ? '<strong>' + evalResult.rule + ': </strong>' : '') + evalResult.explanation +
         '</div>',
       '</div>'
     ].join('');
@@ -18632,9 +18590,10 @@ PB.rotationView = (function() {
         tagHtml = '<span class="rc-day-card__tag rc-day-card__tag--pick">PICK</span>';
       }
 
-      var margin = (d.avail - d.reqd);
+      var none = d.reqd == null || d.avail == null;
+      var margin = none ? null : d.avail - d.reqd;
       var marginClass = 'rc-margin--zero';
-      var marginStr = '0';
+      var marginStr = none ? '?' : '0';
       if (margin > 0) { marginClass = 'rc-margin--pos'; marginStr = '+' + margin; }
       else if (margin < 0) { marginClass = 'rc-margin--neg'; marginStr = '' + margin; }
 
@@ -18643,16 +18602,16 @@ PB.rotationView = (function() {
         bodyStats = [
           '<div style="display:flex;gap:4px;align-items:center;margin:4px 0;">',
             '<label style="font-size:10px;color:var(--text-tertiary);">R:</label>',
-            '<input type="number" value="' + d.reqd + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'reqd\',this.value)">',
+            '<input type="number" value="' + (d.reqd == null ? '' : d.reqd) + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'reqd\',this.value)">',
             '<label style="font-size:10px;color:var(--text-tertiary);margin-left:2px;">A:</label>',
-            '<input type="number" value="' + d.avail + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'avail\',this.value)">',
+            '<input type="number" value="' + (d.avail == null ? '' : d.avail) + '" min="0" max="99" style="width:36px;padding:2px;font-size:11px;font-family:var(--font-mono);border:1px solid var(--border-default);border-radius:3px;" onchange="PB.resCoverage.updateDayValue(\'' + mKey + '\',\'' + d.date + '\',\'avail\',this.value)">',
           '</div>'
         ].join('');
       } else {
         bodyStats = [
           '<div class="rc-day-card__stats">',
-            '<span>Reqd: <strong>' + d.reqd + '</strong></span>',
-            '<span>Avail: <strong>' + d.avail + '</strong></span>',
+            '<span>Reqd: <strong>' + (d.reqd == null ? '?' : d.reqd) + '</strong></span>',
+            '<span>Avail: <strong>' + (d.avail == null ? '?' : d.avail) + '</strong></span>',
           '</div>'
         ].join('');
       }
@@ -18937,13 +18896,13 @@ PB.rotationView = (function() {
     },
     updateDayValue: function(mKey, dateKey, field, val) {
       if (rollMonths()) return renderModule(_root);
-      var num = parseInt(val, 10) || 0;
+      var num = /^\d+$/.test(String(val).trim()) ? +val : null;        // emptied: no number, not 0
       var m = _state.months[mKey];
       if (m && m.days) {
         var d = m.days.find(function(x) { return x.date === dateKey; });
         if (d) {
           d[field] = num;
-          d.margin = d.avail - d.reqd;
+          d.margin = d.avail == null || d.reqd == null ? null : d.avail - d.reqd;
           saveState();
           renderModule(_root);
         }

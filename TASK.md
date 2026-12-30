@@ -13,7 +13,7 @@ What is on the screen is what counts, or there is no result; reserve, trade and 
 ## Progress
 - [x] 1 RAP without a usable start, and the same pattern in other fields
 - [x] 2 Times in reserve pay and RAW
-- [ ] 3 Res Coverage trade rules
+- [x] 3 Res Coverage trade rules
 - [ ] 4 RAW
 - [ ] 5 CQ does not cut X-days
 - [ ] 6 Bid periods
