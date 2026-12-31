@@ -14,7 +14,7 @@ A pilot says what they like; PairBoard writes it as good PBS lines. The bid gets
 ## Progress
 - [x] 1
 - [x] 2
-- [ ] 3
+- [x] 3
 - [ ] 4
 
 ## Open questions

@@ -36,7 +36,7 @@ function load(filters) {
   vm.createContext(c);
   const run = (code, name) => vm.runInContext((code.startsWith('function') ? '' : '// ') + code, c, { filename: 'index.html#' + name });
   run(between('// PBS BID DOCUMENT — bid lines as data', '// FILTER BUILDER — Avoid/Award mode filters'), 'bid');
-  run(between('function layoverOn(', '\n}\n') + '\n}\n', 'layoverOn');
+  for (const f of ['layoverOn', 'dutyOn']) run(between('function ' + f + '(', '\n}\n') + '\n}\n', f);
   run(between('// FILTER MATCHING — does a pairing match', '// ── end of MY BID, THE NUMBERS ──'), 'filters');
   return c;
 }
