@@ -11028,8 +11028,8 @@ function tripFacts(p, like) {
   var worked = holidays.filter(function(h) { return some({ dates: [h.date] }); });
   var pay = function(h) { return holidayPays(h.name) ? ', holiday pay' : ''; };
   worked.forEach(function(h) { add('It works ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'duty-on', null, { dates: [h.date] }); });
-  // only laying over that day: no duty to avoid, so the day off itself. In the period only: PBS may not take a later date.
-  if (!like) holidays.forEach(function(h) { if (worked.indexOf(h) < 0 && h.date <= dateToKey(range.end) && awayOn(p, h.date)) add('Away on ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'prefer-off', 'dates', { dates: [h.date] }); });
+  // only laying over that day: no duty to avoid, so the day off itself. PBS takes a date after the period too.
+  if (!like) holidays.forEach(function(h) { if (worked.indexOf(h) < 0 && awayOn(p, h.date)) add('Away on ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'prefer-off', 'dates', { dates: [h.date] }); });
   if (like && holidays.length && !worked.length) add('No duty on ' + holidays.map(function(h, i) { return (i ? i === holidays.length - 1 ? ' and ' : ', ' : '') + h.name + (holidayPays(h.name) ? ' (holiday pay)' : ''); }).join(''), 'duty-on', null, { dates: holidays.map(function(h) { return h.date; }), not: true });
   var legs = pairingMaxDutyLegs(p);
   if (like && legs <= 2) add('Few legs a day (' + legs + ' at most)', 'legs', 'duty-legs', { op: 'max', value: legs });
@@ -18396,7 +18396,9 @@ PB.simPage = (function() {
       if (skipped) out.push('Not simulated: ' + skipped.name + '.');
       else if (all('not reached')) { if (typeof g.n === 'number') late.push(g.n); }
       else if (g.all[0].kind === 'off') {
-        var lost = [].concat.apply([], g.all.map(function(l) { return l.denied || []; })).filter(function(d) { return d >= range[0] && d <= range[1]; }).sort();
+        // a date after the period only when the pilot named it; a weekday means the days of the period
+        var named = (state().occurrenceFilters[g.n - 1] || {}).subtype !== 'dow';
+        var lost = [].concat.apply([], g.all.map(function(l) { return l.denied || []; })).filter(function(d) { return named || d >= range[0] && d <= range[1]; }).sort();
         if (lost.length) out.push('<b>' + who + ' ' + (has('partly') ? 'partly denied' : 'denied') + ':</b> no full line with ' + esc(and(lost.length > 8 ? lost.slice(0, 7).map(PB.bidWords.date).concat((lost.length - 7) + ' more') : lost.map(PB.bidWords.date))) + ' off.');
       } else if (has('denied')) out.push('<b>' + who + ' ' + verb + (all('denied') ? '' : ' partly') + ' denied:</b> no full line without breaking it.');
       else if (g.all[0].kind === 'award' && !has('awarded')) out.push('<b>' + who + ' brought nothing:</b> ' + (all('gone') ? 'no such trip was left.' : 'the trips left didn’t fit.'));

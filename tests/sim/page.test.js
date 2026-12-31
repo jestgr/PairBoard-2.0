@@ -17,7 +17,7 @@ function show(month, more) {
   const box = { innerHTML: '', isConnected: true, contains: () => true, querySelector: part, querySelectorAll: () => [] };
   Object.assign(part('#sim-th'), { value: '60:00' }); part('#sim-hi').value = '80:00'; part('#sim-had').value = '0:00';
   const window = { getPreAwardStyle: () => ({ label: 'Vacation', abbr: 'V' }), _appStateRef: { bidPeriodStart: '2027-01-01', bidPeriodEnd: '2027-01-31', preAwards: new Map(more && more.preAwards),
-    occurrenceFilters: [{ type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 3 } }, { type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 2 } }],
+    occurrenceFilters: (more && more.filters) || [{ type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 3 } }, { type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 2 } }],
     pairings: [{ number: '7', tripDays: [{ nights: [0, 0], layoverCity: 'BOS' }, { nights: null }] }] } };
   const words = load();
   const PB = { bidWords: words.PB.bidWords, bid: words.PB.bid, escapeHtml: String, settings: { get: (k, d) => d, set() {} }, readTime: (t) => { const m = /(\d+):(\d\d)/.exec(t); return m[1] * 60 + +m[2]; },
@@ -45,8 +45,11 @@ test('one line that says why the trip is there', () => {
 test('which lines were denied and which brought nothing', () => {
   const lines = [{ n: 1, kind: 'off', state: 'partly', kept: ['2027-01-04'], denied: ['2027-01-06', '2027-01-05', '2027-02-02'] }, { n: 2, kind: 'avoid', state: 'honored' }, { n: 2, kind: 'avoid', state: 'denied' },
     { n: 'credit', kind: 'set', state: 'denied' }, { n: 'star', kind: 'award', state: 'gone' }, { n: 3, kind: 'award', state: 'no fit' }, { n: 'stop', kind: 'avoid', state: 'denied' }, { n: 4, kind: 'award', state: 'not reached' }, { n: 5, kind: 'award', state: 'not reached' }];
-  assert.deepStrictEqual(show({ lines }).said, ['Line 1 partly denied: no full line with Jan 5 and Jan 6 off.', 'Line 2 was partly denied: no full line without breaking it.', 'The credit window you asked for was denied: no full line without breaking it.',
+  assert.deepStrictEqual(show({ lines }).said, ['Line 1 partly denied: no full line with Jan 5, Jan 6 and Feb 2 off.', 'Line 2 was partly denied: no full line without breaking it.', 'The credit window you asked for was denied: no full line without breaking it.',
     'Your ★ trips brought nothing: no such trip was left.', 'Line 3 brought nothing: the trips left didn’t fit.', 'Lines 4 and 5 weren’t needed: the month was full.']);
+  // Feb 2 is after the period: said when the pilot named the date, not for a weekday
+  const dow = show({ lines: lines.slice(0, 1) }, { filters: [{ type: 'prefer-off', subtype: 'dow', mode: 'avoid', params: { dows: [2] } }] });
+  assert.deepStrictEqual(dow.said, ['Line 1 partly denied: no full line with Jan 5 and Jan 6 off.']);
   assert.deepStrictEqual(show({ lines: [{ n: 1, kind: 'award', state: 'awarded' }] }).said, ['All honored.']);
   assert.deepStrictEqual(show({ lines: [{ n: 9, kind: 'set', state: 'skipped', name: 'Pattern' }] }, { notes: [6] }).said, ['Not simulated: Pattern.', 'Line 6 not simulated: PBS has no words for it.']);
 });
