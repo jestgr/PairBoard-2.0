@@ -43,11 +43,20 @@ test('above the regular lines: probably reserve', () => {
 });
 
 test('a category that isn\'t known gets the average of its seat', () => {
-  const c = sim.category('SEA-330-CA'), ca = Object.keys(sim.CATEGORIES).filter((k) => /CA$/.test(k));
+  const c = sim.category('BOS-220-CA'), ca = Object.keys(sim.CATEGORIES).filter((k) => /CA$/.test(k));
   assert.strictEqual(c.known, false);
   assert.ok(Math.abs(c.goneByDecile[5] - ca.reduce((a, k) => a + sim.CATEGORIES[k].goneByDecile[5], 0) / ca.length) < 1e-9);
   assert.strictEqual(sim.category('NYC-73N-CA').known, true);
-  for (const k of Object.keys(sim.CATEGORIES)) assert.strictEqual(sim.CATEGORIES[k].weights.length, sim.FEATURES.length);
+});
+
+test('the patterns: 71 categories, each complete', () => {
+  assert.strictEqual(Object.keys(sim.CATEGORIES).length, 71);
+  for (const [k, c] of Object.entries(sim.CATEGORIES)) {
+    assert.match(k, /^[A-Z]{3}-\w{3}-(CA|FO)$/);
+    assert.deepStrictEqual([c.weights.length, c.goneByDecile.length, c.coverageByDecile.length], [sim.FEATURES.length, 10, 10], k);
+    assert.ok([...c.weights, ...c.goneByDecile, ...c.coverageByDecile].every(Number.isFinite), k);
+    assert.ok(c.minWindowH <= c.thresholdH && c.thresholdH <= c.maxWindowH && c.regularLines <= c.pilots, k);
+  }
 });
 
 test('holiday weights count in December only', () => {
