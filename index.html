@@ -5223,7 +5223,7 @@ PB.help = {
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '👍 👎', t: 'say what you like or not: it becomes a bid line.', at: [['👍 More like this', "row.innerHTML = '"], ['👎 Less like this', "row.innerHTML = '"]] },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
-      { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
+      { b: 'Strip', t: 'duty dark, dots legs, purple holiday (tap). Ranking dots: green best.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
       { b: 'Filters', t: 'how many lines My Bid has; opens it.', at: [['No Filters', 'id="pb-filter-label"']] }
     ],
     bid: [
@@ -8693,13 +8693,16 @@ function localDKey(y, mo, d) {
   return y + '-' + String(mo+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
 }
 
+// The eleven federal holidays, and the two eves pilots bid around too
 function getUSHoliday(year, month, day) {
   var fixed = {
     '0-1':  "New Year's",
     '5-19': 'Juneteenth',
     '6-4':  'July 4th',
     '10-11':'Veterans Day',
-    '11-25':'Christmas'
+    '11-24':'Christmas Eve',
+    '11-25':'Christmas',
+    '11-31':"New Year's Eve"
   };
   var key = month + '-' + day;
   if (fixed[key]) return fixed[key];
@@ -8711,6 +8714,11 @@ function getUSHoliday(year, month, day) {
   if (month === 9 && dow === 1 && day >= 8 && day <= 14) return 'Columbus Day';
   if (month === 10 && dow === 4 && day >= 22 && day <= 28) return 'Thanksgiving';
   return null;
+}
+
+// The seven with holiday pay: any calendar day of the trip counts, a layover day too. The amount is what the package prints.
+function holidayPays(name) {
+  return ["New Year's Eve", "New Year's", 'Memorial Day', 'July 4th', 'Thanksgiving', 'Christmas Eve', 'Christmas'].indexOf(name) >= 0;
 }
 
 var DELTA_BID_SCHEDULE = {
@@ -10425,20 +10433,20 @@ function faceHolidayTip(hits) {
   var by = {};
   hits.forEach(function(h) { (by[h.name] = by[h.name] || []).push(h); });
   return Object.keys(by).map(function(n) {
-    return 'Holiday: ' + n + ' (' + faceDate(by[n][0].date) + ') — on day ' + (by[n][0].day + 1) + ' when you start ' +
+    return 'Holiday: ' + n + ' (' + faceDate(by[n][0].date) + ')' + (holidayPays(n) ? ', holiday pay' : '') + ' — on day ' + (by[n][0].day + 1) + ' when you start ' +
       by[n].map(function(h) { return faceDate(h.start); }).join(', ');
   }).join('\n');
 }
 function faceDateTip(d) {
   return faceDate(d.date) + ' start' + (d.excluded ? ' — left out by you (open the trip to bring it back)' :
       d.after ? ' — the last ' + (d.after === 1 ? 'day falls' : d.after + ' days fall') + ' after the bid period ends' : '') +
-    d.holidays.map(function(h) { return '\nHoliday: ' + h.name + ' (' + faceDate(h.date) + '), day ' + (h.day + 1) + ' of the trip'; }).join('');
+    d.holidays.map(function(h) { return '\nHoliday: ' + h.name + ' (' + faceDate(h.date) + '), day ' + (h.day + 1) + ' of the trip' + (holidayPays(h.name) ? ', holiday pay' : ''); }).join('');
 }
 function faceDatesTip(f, rule) {
   if (f.dates.length <= 3) return f.dates.map(faceDateTip).join('\n');
   return (/EXCPT/.test(rule) ? rule + '\n' : '') + 'Starts: ' + f.dates.map(function(d) {
     return faceDate(d.date) + (d.after ? ' (into next period)' : '') + (d.excluded ? ' (left out)' : '') +
-      d.holidays.map(function(h) { return ' (' + h.name + ', day ' + (h.day + 1) + ')'; }).join('');
+      d.holidays.map(function(h) { return ' (' + h.name + ', day ' + (h.day + 1) + (holidayPays(h.name) ? ', holiday pay' : '') + ')'; }).join('');
   }).join(' · ');
 }
 function faceNextMonth(f) { return faceMonth(f.carry.date, f.days - 1); }
@@ -10985,6 +10993,9 @@ function addMenu(card, p) {
 // ============================================================
 // → [{ say, c }]: say = the fact as the pilot sees it, c = the condition. like: what someone may like about the trip; else what may
 // bother. Times, a layover's length and the credit go to a round number near them, so similar trips fit too.
+function awayOn(p, date) {
+  return computeOccurrences(p).some(function(start) { for (var k = 0; k < p.days; k++) if (dateToKey(occurrenceDate(start, k)) === date) return true; return false; });
+}
 function tripFacts(p, like) {
   var out = [], add = function(say, type, subtype, params) { out.push({ say: say, c: subtype ? { type: type, subtype: subtype, params: params } : { type: type, params: params } }); };
   var city = PB.bidWords.city, stays = pairingLayovers(p).filter(function(l) { return l.durationMins != null; });
@@ -11016,8 +11027,11 @@ function tripFacts(p, like) {
     if (name) holidays.push({ name: name, date: dateToKey(d) });
   }
   var worked = holidays.filter(function(h) { return some({ dates: [h.date] }); });
-  worked.forEach(function(h) { add('It works ' + h.name + ' (' + faceDate(h.date) + ')', 'duty-on', null, { dates: [h.date] }); });
-  if (like && holidays.length && !worked.length) add('No duty on ' + holidays.map(function(h) { return h.name; }).join(' and '), 'duty-on', null, { dates: holidays.map(function(h) { return h.date; }), not: true });
+  var pay = function(h) { return holidayPays(h.name) ? ', holiday pay' : ''; };
+  worked.forEach(function(h) { add('It works ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'duty-on', null, { dates: [h.date] }); });
+  // only laying over that day: no duty to avoid, so the day off itself. In the period only: PBS may not take a later date.
+  if (!like) holidays.forEach(function(h) { if (worked.indexOf(h) < 0 && h.date <= dateToKey(range.end) && awayOn(p, h.date)) add('Away on ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'prefer-off', 'dates', { dates: [h.date] }); });
+  if (like && holidays.length && !worked.length) add('No duty on ' + holidays.map(function(h, i) { return (i ? i === holidays.length - 1 ? ' and ' : ', ' : '') + h.name + (holidayPays(h.name) ? ' (holiday pay)' : ''); }).join(''), 'duty-on', null, { dates: holidays.map(function(h) { return h.date; }), not: true });
   var legs = pairingMaxDutyLegs(p);
   if (like && legs <= 2) add('Few legs a day (' + legs + ' at most)', 'legs', 'duty-legs', { op: 'max', value: legs });
   if (!like && legs > 1) add('A day with ' + legs + ' legs', 'legs', 'duty-legs', { op: 'gt', value: legs - 1 });
@@ -11049,17 +11063,18 @@ function factConditions(facts) {
 function openLike(p, like) {
   closePairingDetail();
   var facts = tripFacts(p, like), picked = facts.map(function() { return false; }), all = true;
-  var n = facts.map(function(x) { return PB.pairings.bidCount([[x.c]], appState.pairings).all.trips; });
+  var off = function(x) { return x.c.type === 'prefer-off'; };       // a line of its own: PBS joins nothing to a Prefer Off
+  var n = facts.map(function(x) { return off(x) ? appState.pairings.filter(function(t) { return awayOn(t, x.c.params.dates[0]); }).length : PB.pairings.bidCount([[x.c]], appState.pairings).all.trips; });
   var modal = PB.ui.modal({ title: like ? 'What do you like about it?' : 'What bothers you?', width: 480, body: '<div class="like"></div>' }), box = modal.el.querySelector('.like');
   var tier = getFavoriteTier(p.number), done = like ? tier > 0 : isAvoided(p.number);
   function chosen() { return facts.filter(function(x, i) { return picked[i]; }); }
   function draw() {
-    var q = chosen();
+    var any = chosen(), q = any.filter(function(x) { return !off(x); });
     box.innerHTML = '<p class="like-of">#' + escapeHtml(p.number) + ' · pick one or more</p>' + facts.map(function(x, i) {
-      return '<button type="button" class="like-fact" data-i="' + i + '" aria-pressed="' + picked[i] + '"><b>' + (picked[i] ? '✓ ' : '') + escapeHtml(x.say) + '</b><small>' + escapeHtml(PB.bidWords.condition(x.c)) + ' · ' +
+      return '<button type="button" class="like-fact" data-i="' + i + '" aria-pressed="' + picked[i] + '"><b>' + (picked[i] ? '✓ ' : '') + escapeHtml(x.say) + '</b><small>' + escapeHtml(off(x) ? 'Prefer Off ' + faceDate(x.c.params.dates[0]) : PB.bidWords.condition(x.c)) + ' · ' +
         n[i] + ' of ' + appState.pairings.length + ' trips</small></button>'; }).join('') +
       '<div class="like-end">' + (q.length > 1 ? PB.myBid.askHtml(q.map(function(x) { return [x.c]; }), all, factConditions(q)) : '') +
-      (q.length ? '<button type="button" class="btn btn--primary btn--block" data-add>Add to My Bid</button>'
+      (any.length ? '<button type="button" class="btn btn--primary btn--block" data-add>Add to My Bid</button>'
         : '<button type="button" class="like-fact" data-one' + (done ? ' disabled' : '') + '><b>Just this one trip</b><small>' + (done ? (like ? 'It has a star' : 'It is avoided') + ' already' : (like ? '☆ Star' : '⊘ Avoid') + ' #' + escapeHtml(p.number)) + '</small></button>') + '</div>';
   }
   box.onclick = function(e) {
@@ -11069,9 +11084,9 @@ function openLike(p, like) {
     else if (b.hasAttribute('data-all')) { all = b.getAttribute('data-all') === 'true'; draw(); box.querySelector('[data-all="' + all + '"]').focus({ preventScroll: true }); }
     else if (b.hasAttribute('data-one')) { if (like) starAs(p.number, 1); else toggleAvoid(p.number); modal.close(); PB.simPage.sync(); }
     else {
-      var q = chosen();
+      var own = chosen().filter(off).map(function(x) { return [x.c]; }), q = chosen().filter(function(x) { return !off(x); });
       modal.close();
-      PB.myBid.add(like ? 'award' : 'avoid', all ? [factConditions(q)] : q.map(function(x) { return [x.c]; }));
+      PB.myBid.add(like ? 'award' : 'avoid', own.concat(!q.length ? [] : all ? [factConditions(q)] : q.map(function(x) { return [x.c]; })));
     }
   };
   draw();
@@ -18822,7 +18837,7 @@ PB.simPage = (function() {
         fresh.push(old || f);
         said = (old ? 'In My Bid already: ' : 'Added to My Bid: ') + PB.bidWords.text(f);
       });
-      if (lines.length > 1) said = 'Added to My Bid: ' + lines.length + ' ' + (mode === 'award' ? 'Award' : 'Avoid') + ' lines';
+      if (lines.length > 1) said = 'Added to My Bid: ' + lines.length + (mode === 'award' ? ' Award' : lines.some(function(l) { return l[0].type === 'prefer-off'; }) ? '' : ' Avoid') + ' lines';
     });
     if (undo) undo.text = said;
     if ((PB.modules.active() || {}).id === 'bid') drawBid();      // from a trip of the simulated month

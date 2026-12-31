@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { load: base, grab, html, plain } = require('../rotation/rotation_page.js');
 
 const names = ['faceClock', 'faceMins', 'pairingCheckInMins', 'tripLength', 'bidDays', 'legIsRedeye', 'zoneOffset', 'settleTrip', 'layoverNights', 'dutyDays', 'landsAt', 'dayAfterRest', 'rereadTrip', 'occurrenceDate',
-  'legTurn', 'decToHHMM', 'formatPairingDisplay', 'pairingLayovers', 'layoverOn', 'flightLegs', 'deadheadEnds', 'pairingMaxDutyLegs', 'pairingTotalLegs', 'getUSHoliday'];
+  'legTurn', 'decToHHMM', 'formatPairingDisplay', 'pairingLayovers', 'layoverOn', 'flightLegs', 'deadheadEnds', 'pairingMaxDutyLegs', 'pairingTotalLegs', 'getUSHoliday', 'holidayPays'];
 const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not in index.html: ' + from); return html.slice(a, b); };
 
 function load() {
