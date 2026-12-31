@@ -8,7 +8,7 @@ Only legal months; the category builds its month first; My Bid is a loop: what I
 ## Done when
 - [x] 1 Legal: 31 h free in a row within 168 h before every FDP, 60 FDP hours in 168, 100 flight hours in 672; carry-in counts; a line under the month
 - [ ] 2 Engine: 40 draws of the whole category per package, read at a place; a forced trip; never blocks
-- [ ] 3 Numbers in one block apart from the engine; an unknown factor is skipped and reported by the tests
+- [x] 3 Numbers in one block apart from the engine; an unknown factor is skipped and reported by the tests
 - [ ] 4 My Bid: the loop, undo of 10 named steps that survives a reload, typical month, full trip card
 - [ ] 5 Dots: bid line, day, trip; one scale red to green, with words
 - [ ] 6 Card: "In Dec: credit" by the local date
@@ -17,5 +17,6 @@ Only legal months; the category builds its month first; My Bid is a loop: what I
 
 ## Progress
 - [x] 1 legal: checked with the OM's far168.js on 2,000 months here: under 31 h 539 before, 0 now; all complete, same speed
+- [x] 3 numbers: all 17,955 factor values of the package here equal the OM's factors.js
 
 ## Open questions

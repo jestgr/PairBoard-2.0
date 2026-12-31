@@ -5,7 +5,7 @@
 const { html, between, load, plain } = require('../mybid/mybid_page.js');
 
 const PB = {};
-new Function('PB', '// ' + between('// SIMULATE MY MONTH, THE ENGINE (PB.sim)', '// FILTER BUILDER — Avoid/Award mode filters'))(PB);
+new Function('PB', '// ' + between('// SIMULATE MY MONTH, THE NUMBERS', '// FILTER BUILDER — Avoid/Award mode filters'))(PB);
 const sim = PB.sim;
 
 const H = 60, D = 1440;
@@ -28,4 +28,4 @@ const said = (m) => m.lines.map((l) => l.state);
 const only = (...list) => new Set(list.map(String));
 const off = (n, days, more) => Object.assign({ n, kind: 'off', options: days.map((d) => ({ label: d, fits: (t) => t.day <= d && d < t.day + t.days })) }, more);
 
-module.exports = { html, between, load, plain, sim, H, D, weekend, trip, cat, weights, setup, run, months, ids, from, said, only, off };
+module.exports = { PB, html, between, load, plain, sim, H, D, weekend, trip, cat, weights, setup, run, months, ids, from, said, only, off };
