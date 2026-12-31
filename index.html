@@ -2294,6 +2294,43 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 /* Deadlines to the calendar */
 .tl-cal { display:flex; align-items:center; gap:12px; padding:12px 18px 0; font-size:12px; line-height:1.4; color:var(--text-secondary); }
 .tl-cal .btn { height:44px; flex:none; }
+/* My Bid */
+#pb-fb-body .segmented { flex-wrap:wrap; }
+#pb-fb-modal .pb-port-modal__close { width:auto; min-width:44px; height:44px; margin:-8px -10px -8px 0; white-space:nowrap; }
+.mybid { max-width:720px; margin:0 auto; }
+.mybid .btn, .bid-sheet .btn { height:44px; }
+.mybid .card__title { font-size:16px; }
+.bid-list { list-style:none; margin:0 0 14px; padding:0; }
+.bid-line { display:flex; gap:6px; padding:12px 0 6px; border-bottom:1px solid var(--border-subtle); }
+.bid-line:first-child { padding-top:0; }
+.bid-line.bid-new { margin:0 -10px; padding:10px 10px 4px; background:var(--warning-bg); border-radius:8px; }
+.bid-n { flex:none; width:20px; font-weight:700; line-height:1.4; color:var(--text-tertiary); }
+.bid-body { flex:1; min-width:0; }
+.bid-text { font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
+.bid-kind { color:#6b21a8; } .bid-award { color:#17733A; } .bid-avoid { color:#B3261E; }
+[data-theme="dark"] .bid-kind { color:#C4B5FD; } [data-theme="dark"] .bid-award { color:#30D158; } [data-theme="dark"] .bid-avoid { color:#FF8078; }
+.bid-foot { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.bid-count { font-size:13px; line-height:1.3; color:var(--text-secondary); }
+.bid-count span { white-space:nowrap; margin-right:6px; }
+.bid-acts { display:flex; flex:none; margin-left:auto; }
+.bid-acts button { width:40px; height:44px; padding:0; border:0; background:none; color:var(--text-secondary); font-size:16px; cursor:pointer; border-radius:8px; }
+@media (min-width: 390px) { .bid-acts button { width:44px; } }
+.bid-acts button:hover { background:var(--bg-hover); }
+.bid-acts button:disabled { opacity:.3; cursor:default; }
+.bid-say { margin:0 0 8px; padding-left:9px; border-left:3px solid #E6A817; font-size:13px; line-height:1.4; color:var(--text-secondary); }
+.bid-empty { margin:0 0 14px; color:var(--text-secondary); font-size:15px; }
+.bid-foot-note { margin:12px 0 0; font-size:13px; color:var(--text-secondary); }
+.bid-foot-note:empty { display:none; }
+.bid-files { display:flex; flex-wrap:wrap; justify-content:space-between; padding:4px 12px; border-top:1px solid var(--border-subtle); }
+.bid-undo { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; padding:4px 4px 4px 12px; border-radius:8px; background:var(--bg-subtle); font-size:14px; }
+.bid-sheet { display:grid; gap:12px; }
+.bid-sheet .segmented { justify-self:start; }
+.bid-sheet .segmented__item { height:40px; padding:0 18px; }
+.bid-cond { display:flex; align-items:center; gap:6px; font-size:15px; }
+.bid-cond > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.bid-cond .btn { flex:none; }
+.bid-pbs small { display:block; font-size:12px; color:var(--text-secondary); }
+.bid-pbs code { display:block; margin:4px 0; font-family:var(--font-mono); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
 /* The card's menu */
 .card-more { position:relative; background:none; border:0; padding:1px 5px; font-size:14px; line-height:1; font-weight:700; color:var(--text-secondary); cursor:pointer; }
 .card-more::before { content:""; position:absolute; inset:-14px -8px -14px 0; }
@@ -4185,7 +4222,7 @@ PB.theme = (function() {
    ============================================================ */
 /* The screens in the menu, in its order */
 PB.menu = function() {
-  var order = ['dashboard','pairings','calendar','far117','rotation','reserve','pdf'];
+  var order = ['dashboard','pairings','bid','calendar','far117','rotation','reserve','pdf'];
   var mods = PB.modules.list().filter(function(m) { return !m.hidden; });
   mods.sort(function(a, b) {
     var ai = order.indexOf(a.id), bi = order.indexOf(b.id);
@@ -5133,7 +5170,7 @@ PB.help = {
   start: [
     { b: 'Import', t: '↑ Import PDF, pick your seat, choose the bid package.', at: [['Import PDF', 'class="topbar__btn-label"']] },
     { b: 'Choose', t: 'In Pairings, filter and star the trips you like.' },
-    { b: 'Bid', t: 'Filters › PBS Bid › Text To Copy › Copy Full Bid.', at: [['📋 PBS Bid: The Lines To Enter', "'📋 PBS Bid"], ['Text To Copy', "tab('r', 'raw'"], ['📋 Copy Full Bid', 'onclick="navigator.clipboard.writeText(']] }
+    { b: 'Bid', t: 'My Bid › PBS lines › Text To Copy › Copy Full Bid.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">'], ['Text To Copy', "tab('r', 'raw'"], ['📋 Copy Full Bid', 'onclick="navigator.clipboard.writeText(']] }
   ],
   screens: {
     dashboard: [
@@ -5146,7 +5183,13 @@ PB.help = {
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
       { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
       { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
-      { b: 'Filters', t: 'PBS bid, line by line. Layover On: night, city, length together.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] }
+      { b: 'Filters', t: 'how many lines My Bid has; opens it.', at: [['No Filters', 'id="pb-filter-label"']] }
+    ],
+    bid: [
+      { b: 'Lines', t: 'what you want, most important first; trips each one catches.' },
+      { b: '▲ ▼ ✎ ✕', t: 'move, edit, remove a line; Undo takes it back.', at: [['Undo', 'onclick="window.pbUndoBid()"']] },
+      { b: 'Layover On', t: 'night, city, length of one layover.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] },
+      { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] }
     ],
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
@@ -9824,6 +9867,43 @@ function occurrenceDayLabel(startKey) {
 }
 
 // ============================================================
+// MY BID, THE NUMBERS — what each line of the bid catches, read top-down as PBS does: a departure an Avoid or Prefer Off line
+// takes away is gone for the lines below, one an Award line asks for belongs to that line.
+// ============================================================
+// The departures one line speaks of, out of `days`: what an Award asks for, what an Avoid or Prefer Off takes away.
+function lineDepartures(p, f, days) {
+  if (f.mode === 'award') return awardDepartures(p, f, new Set(days)) || new Set(pairingConditionsMatch(p, f) ? days : []);
+  if (!pairingFilterKeeps(p, f)) return new Set(days);
+  var left = new Set(days), cx = occurrenceFilterContext(p);
+  if (cx) occurrenceFilterStep(f, left, p, cx);
+  return new Set(days.filter(function(d) { return !left.has(d); }));
+}
+
+// → one entry a line: own = { trips, days } it would catch alone, got = what the lines above leave of that,
+// by[j] = how many of its departures line j has, with[j] = of those no Avoid above took, how many line j (an Award above) asks for.
+function bidNumbers(filters, pairings) {
+  var rows = filters.map(function() { return { own: { trips: 0, days: 0 }, got: { trips: 0, days: 0 }, free: 0, by: {}, with: {} }; });
+  pairings.forEach(function(p) {
+    var all = computeOccurrences(p), owner = {}, sets = [];
+    filters.forEach(function(f, i) {
+      var r = rows[i], own = lineDepartures(p, f, all), got = 0;
+      sets.push(own);
+      own.forEach(function(d) {
+        var j = owner[d];
+        if (j == null) { owner[d] = i; got++; } else r.by[j] = (r.by[j] || 0) + 1;
+        if (j != null && filters[j].mode !== 'award') return;
+        r.free++;
+        for (var k = 0; k < i; k++) if (filters[k].mode === 'award' && sets[k].has(d)) r.with[k] = (r.with[k] || 0) + 1;
+      });
+      if (own.size) { r.own.trips++; r.own.days += own.size; }
+      if (got) { r.got.trips++; r.got.days += got; }
+    });
+  });
+  return rows;
+}
+// ── end of MY BID, THE NUMBERS ──
+
+// ============================================================
 // applyFilters — full port
 // ============================================================
 function applyFilters() {
@@ -10596,7 +10676,7 @@ function openCardMenu(p) {
         return '<button type="button" class="cm-chip' + (out ? ' cm-out' : '') + '" data-date="' + d + '" aria-pressed="' + out + '" aria-label="' + faceDate(d) + (out ? ', left out' : '') + '">' + faceDate(d) + '</button>';
       }).join('')) : '') +
       item('pdf', '▤', 'Show in bid package', 'Jumps to #' + p.number + ' in the PDF') +
-      group('＋', 'Add to my PBS bid', 'A “Specific Pairing Numbers” line in your filters', chip('award', 'Prefer (award)') + chip('refuse', 'Avoid')) +
+      group('＋', 'Add to my PBS bid', 'A “Specific Pairing Numbers” line in My Bid', chip('award', 'Prefer (award)') + chip('refuse', 'Avoid')) +
       item('compare', '⇄', _compareWith === p.number ? 'Picked for comparing' : _compareWith ? 'Compare with #' + _compareWith : 'Compare with…',
         _compareWith === p.number ? 'Tap to cancel' : _compareWith ? 'Side by side; the better number is marked' : 'Pick this one, then the other trip') +
       item('similar', '≈', 'Find similar trips', 'Same length, sharing layover cities; best pay first') +
@@ -12120,6 +12200,7 @@ PB.pairings.pairingCheckOutMins= pairingCheckOutMins;
 PB.pairings.lateNightMins      = lateNightMins;
 PB.pairings.commuteEarlyFrom   = commuteEarlyFrom;
 PB.pairings.buildPairingCard   = buildPairingCard;
+PB.pairings.bidNumbers         = bidNumbers;
 PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
 window.applyFilters            = applyFilters;
@@ -12204,7 +12285,7 @@ PB.modules.register({
               '<input type="text" class="pb-tsf-search-input" id="pb-search-input" ' +
                 'placeholder="Search pairing # or station…" autocomplete="off" spellcheck="false">' +
             '</div>' +
-            '<div class="pb-tsf-filter-btn" id="pb-filter-toggle" title="Open filters">' +
+            '<div class="pb-tsf-filter-btn" id="pb-filter-toggle" title="Open My Bid">' +
               '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">' +
                 '<path d="M1 4h14M4 8h8M7 12h2" stroke-linecap="round"/>' +
               '</svg>' +
@@ -12252,7 +12333,7 @@ PB.modules.register({
     document.getElementById('pb-pa-filter-btn').addEventListener('click', togglePreAwardFilter);
     var ft = document.getElementById('pb-filter-toggle');
     if (ft) ft.addEventListener('click', function() {
-      if (typeof window.pbOpenFiltersPanel === 'function') window.pbOpenFiltersPanel();
+      PB.navigate('bid');
     });
     if (typeof window.renderOccFilterList === 'function') window.renderOccFilterList();
 
@@ -17440,6 +17521,89 @@ PB.rotationView = (function() {
   };
 })();
 // ============================================================
+// MY BID, THE WORDS — a line of the bid as a pilot says it. The PBS text stays with PB.bid.
+// ============================================================
+PB.bidWords = (function() {
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function or(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' or ' + list[list.length - 1]; }
+  function codes(v) { return or([].concat(v || []).map(function(c) { return String(c).toUpperCase(); })); }
+  function cities(v) { return or([].concat(v || []).map(function(c) { return PB.cityName ? PB.cityName(c) : String(c).toUpperCase(); })); }
+  function days(v) { return or([].concat(v || []).map(PB.bid.dayName)); }
+  function date(key) {                              // '2026-12-24' and the old 'DEC24' → 'Dec 24'
+    var iso = PB.bid.isoFromKey(key, (window._appStateRef || {}).bidPeriodStart), m = /^\d{4}-(\d\d)-(\d\d)$/.exec(iso);
+    return m && MONTHS[+m[1] - 1] ? MONTHS[+m[1] - 1] + ' ' + +m[2] : iso;
+  }
+  function dates(v) { return or([].concat(v || []).map(date)); }
+  function time(m) { return PB.bid.duration(m).replace(/^0{1,2}(?=\d)/, ''); }        // 1440 → '24:00', 315 → '5:15'
+  function hours(h) { return time(Math.round((+h || 0) * 60)); }
+  function amount(what, op, lo, hi) { return what + ' ' + (op === 'min' ? hours(lo) + ' or more' : op === 'max' ? hours(hi) + ' or less' : hours(lo) + ' to ' + hours(hi)); }
+  function count(op, p, one) {
+    var n = function(v) { return v + ' ' + one + (v === 1 ? '' : 's'); };
+    return op === 'lt' ? 'fewer than ' + n(p.value) : op === 'gt' ? 'more than ' + n(p.value) : op === 'max' ? 'at most ' + n(p.value) :
+      op === 'min' ? 'at least ' + n(p.value) : op === 'range' ? p.min + ' to ' + n(p.max) : n(p.value);
+  }
+  // Commutable alone keeps only the trips you can commute to: it takes the others away
+  function notCommutable(p) {
+    var out = [];
+    if (p.checkInAfter != null) out.push('check-in before ' + PB.bid.clock(p.checkInAfter));
+    if (p.checkOutBefore != null) out.push('check-out after ' + PB.bid.clock(p.checkOutBefore) + (PB.pairings.commuteEarlyFrom(p) > 0 ? ' or before ' + PB.bid.clock(PB.pairings.commuteEarlyFrom(p)) : ''));
+    return 'trips you can’t commute to' + (out.length ? ': ' + out.join(', or ') : '');
+  }
+
+  function condition(c) {
+    var p = c.params || {}, st = c.subtype, t = c.type;
+    if (t === 'pairing-length') return st === 'lt' ? 'trips shorter than ' + p.value + ' days' : st === 'gt' ? 'trips longer than ' + p.value + (p.value === 1 ? ' day' : ' days') :
+      st === 'min' ? 'trips of ' + p.min + ' days or more' : st === 'max' ? 'trips of ' + p.max + ' days or less' : st === 'range' ? p.min + '- to ' + p.max + '-day trips' : p.value + '-day trips';
+    if (t === 'credit') return amount('credit', st, p.min, p.max);
+    if (t === 'avg-credit' || st === 'avg-daily-credit') return amount('credit per day', p.op, p.min, p.max);
+    if (t === 'block-time') return amount(st === 'avg-daily' ? 'block per day' : 'total block', p.op, p.min, p.max);
+    if (st === 'tafb') return amount('time away', p.op, p.min, p.max);
+    if (t === 'layovers-in' || (t === 'layover' && st === 'station')) return (p.match === 'every' ? 'every layover in ' : 'layover in ') + cities(p.cities || p.stations);
+    if (t === 'layover' && st === 'duration') return 'layover ' + (p.op === 'gt' ? 'longer than ' + hours(p.val) : p.op === 'lt' ? 'shorter than ' + hours(p.val) : 'of ' + hours(p.min) + ' to ' + hours(p.max));
+    if (PB.bid.isLayoverNight(t)) {
+      var len = p.length, where = [].concat(p.cities || []);
+      return 'layover' + (where.length ? ' in ' + cities(where) : '') +
+        (!len ? '' : len.op === 'gt' ? ' longer than ' + time(len.mins) : len.op === 'lt' ? ' shorter than ' + time(len.mins) : ' of ' + time(len.from) + ' to ' + time(len.to)) +
+        (p.start || p.end ? ' on a night from ' + date(p.start) + ' to ' + date(p.end) : p.dates ? ' on the night of ' + dates(p.dates) : p.dows ? ' on a ' + days(p.dows) + ' night' : '');
+    }
+    if (t === 'landings-in') return 'landing in ' + cities(p.stations);
+    if (t === 'commutable') return [p.checkInAfter != null ? 'check-in from ' + PB.bid.clock(p.checkInAfter) : '', p.checkOutBefore != null ? 'check-out by ' + PB.bid.clock(p.checkOutBefore) : ''].filter(Boolean).join(' and ');
+    if (st === 'checkin-time' || st === 'checkout-time') return (st === 'checkin-time' ? 'check-in ' : 'check-out ') +
+      (p.op === 'range' ? PB.bid.clock(p.from) + ' to ' + PB.bid.clock(p.to) : p.op + ' ' + PB.bid.clock(p.mins));
+    if (t === 'station') return (st === 'checkin' ? 'check-in at ' : st === 'checkout' ? 'check-out at ' : st === 'work-start' ? 'first flight worked from ' : 'last flight worked to ') + codes(p.stations);
+    if (st === 'duty-legs') return p.op === 'exact' ? count('exact', p, 'leg') + ' on the busiest day' : p.op === 'gt' || p.op === 'min' ? 'a day with ' + count(p.op, p, 'leg') : count(p.op, p, 'leg') + ' every day';
+    if (st === 'total-legs') return count(p.op, p, 'leg') + ' in the trip';
+    if (st === 'has-dh') return p.value ? 'a deadhead' : 'no deadhead';
+    if (st === 'has-redeye') return (p.value ? 'a red-eye' : 'no red-eye') + (p.deadheads === false ? ' you fly' : '');
+    if (st === 'has-dh-position') return p.pos === 'front' ? 'deadhead as the first flight' : p.pos === 'back' ? 'deadhead as the last flight' :
+      p.pos === 'front-back' ? 'deadhead as the first ' + (p.logic === 'and' ? 'and' : 'or') + ' last flight' : 'a deadhead';
+    if (t === 'pairing-number') return 'trip ' + or((p.numbers || []).map(function(n) { return '#' + n; }));
+    if (t === 'pairing-dow') return 'departing on a ' + days(p.dows);
+    if (t === 'duty-on') return (p.not ? 'no duty on ' : 'duty on ') + (p.dates ? dates(p.dates) : 'a ' + days(p.dows));
+    if (t === 'carry-out') return 'trips that run into the next bid period';
+    return window.pbIfDescription ? window.pbIfDescription(c) : t;
+  }
+
+  // A line's conditions: the first is the filter itself, the others are its `and`
+  function conditions(f) { return [{ type: f.type, subtype: f.subtype, params: f.params || {} }].concat(f.and || []); }
+
+  // A filter → { kind: 'Award' | 'Avoid' | 'Prefer Off', parts: [{ i, text }] }: i = which condition (0 = the filter itself).
+  // The trip's length reads best first.
+  function line(f) {
+    var p = f.params || {};
+    if (f.type === 'prefer-off') return { kind: 'Prefer Off', parts: [{ i: 0, text: f.subtype === 'dow' ? (p.dows || []).map(function(d) { return PB.bid.dayName(d) + 's'; }).join(', ') :
+      f.subtype === 'range' ? date(p.start) + ' to ' + date(p.end) + (p.reverse ? ', the last day matters most' : '') : (p.dates || []).map(date).join(', ') }] };
+    if (f.type === 'commutable' && !(f.and && f.and.length)) return { kind: 'Avoid', parts: [{ i: 0, text: notCommutable(p) }] };
+    var parts = conditions(f).map(function(c, i) { return { i: i, text: condition(c), first: c.type === 'pairing-length' }; });
+    return { kind: f.mode === 'award' ? 'Award' : 'Avoid', parts: parts.filter(function(x) { return x.first; }).concat(parts.filter(function(x) { return !x.first; }))
+      .map(function(x) { return { i: x.i, text: x.text }; }) };
+  }
+  function text(f) { var w = line(f); return w.kind + ' ' + w.parts.map(function(x) { return x.text; }).join(' and '); }
+
+  return { condition: condition, conditions: conditions, line: line, text: text, date: date, time: time, city: function(c) { return cities([c]); } };
+})();
+
+// ============================================================
 // FILTER BUILDER — Avoid/Award mode filters for pairings
 // ============================================================
 (function() {
@@ -17570,15 +17734,17 @@ PB.rotationView = (function() {
     var list = s.occurrenceFilters || [];
     var btn = document.getElementById('pb-filter-label');
     if (btn) btn.textContent = list.length === 0 ? 'No Filters' : list.length + ' Filter' + (list.length !== 1 ? 's' : '');
+    drawBid();                                       // does nothing when My Bid isn't on the screen
   };
 
   // "+ If": the next filter built is added to this line (index in the list) as one more condition.
   var stackTarget = null;
-  // A layover filter open in its form: { idx, j } — j = which extra If of that line, null = the line's first.
+  // A condition open in its form: { idx, j } — j = which extra If of that line, null = the line's first.
   var editTarget = null;
   window.pbEditFilter = function(idx, j) {
     editTarget = { idx: idx, j: j == null ? null : j };
-    if (editedFilter()) window.pbBuildFilter('layoverOn');
+    var f = editedFilter(), kind = f && formOf(f);
+    if (kind) window.pbBuildFilter(kind); else editTarget = null;
   };
   function editedFilter() {
     var f = editTarget && ((window._appStateRef || {}).occurrenceFilters || [])[editTarget.idx];
@@ -17591,75 +17757,143 @@ PB.rotationView = (function() {
     stackTarget = idx;
     window.pbShowFilterTypes();
   };
-  window.pbRemoveIf = function(idx, j) {
-    var f = ((window._appStateRef || {}).occurrenceFilters || [])[idx];
+  window.pbRemoveIf = function(idx, j) {            // j = -1: the line's first condition; the next one takes its place
+    var f = bidList()[idx];
     if (!f || !f.and) return;
-    f.and.splice(j, 1);
-    if (!f.and.length) delete f.and;
-    if (window.applyFilters) window.applyFilters();
+    changeBid('Condition taken out', function(list) {
+      var g = list[idx], and = g.and.slice(), first = j < 0 ? and.shift() : { type: g.type, subtype: g.subtype, params: g.params };
+      if (j >= 0) and.splice(j, 1);
+      list[idx] = lineOf(g.mode, [first].concat(and));
+      fresh = [list[idx]];
+    });
     window.pbOpenFiltersPanel();
   };
+  // Conditions → one line of the bid
+  function lineOf(mode, conds) {
+    var f = { type: conds[0].type };
+    if (conds[0].subtype != null) f.subtype = conds[0].subtype;
+    if (f.type === 'layovers-in') f.subtype = mode === 'award' ? 'prefer' : 'avoid';
+    f.mode = mode; f.params = conds[0].params || {};
+    if (conds.length > 1) f.and = conds.slice(1);
+    return f;
+  }
 
+  // ---- MY BID: the page -----------------------------------------------------------------------------
+  // One bid for the whole app: _appStateRef.occurrenceFilters. This page draws and changes it; Pairings and Calendar show its trips.
+  var fresh = [];      // the lines just added or changed: marked on the page
+  var undo = null;     // { before, after, text }: the last change, while nothing else has changed the bid since
+  function bidList() { var s = window._appStateRef || {}; return s.occurrenceFilters || (s.occurrenceFilters = []); }
+  function changeBid(text, change) {
+    var before = JSON.stringify(bidList());
+    fresh = [];
+    change(bidList());
+    if (window.applyFilters) window.applyFilters();
+    var after = JSON.stringify(bidList());
+    undo = before === after ? null : { before: before, after: after, text: text };
+  }
+  function canUndo() { return !!undo && undo.after === JSON.stringify(bidList()); }
+  window.pbUndoBid = function() {
+    if (canUndo()) {
+      window._appStateRef.occurrenceFilters = JSON.parse(undo.before);
+      undo = null; fresh = [];
+      if (window.applyFilters) window.applyFilters();
+    }
+    drawBid();
+  };
+
+  // The page My Bid. (The name is from when this was a window; the Android app calls it too.)
   window.pbOpenFiltersPanel = function() {
     stackTarget = null; editTarget = null;
-    var s = window._appStateRef || {};
-    var list = s.occurrenceFilters || [];
-    var mo = ensureModal();
-    var edit = function(idx, j) { return ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;" onclick="window.pbEditFilter(' + idx + ', ' + j + ')" title="Edit" aria-label="Edit">✎</button>'; };
-    var rows = list.length === 0
-      ? '<div class="pb-empty" style="padding:24px 20px;text-align:center;"><div class="pb-empty__title" style="font-weight:600;font-size:14px;color:var(--text-secondary);">No active filters</div><div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">Click + Add Filter to build priority rules in top-down order.</div></div>'
-      : list.map(function(f, idx) {
-          var isFirst = idx === 0;
-          var isLast  = idx === list.length - 1;
-          var modeLabel = f.type === 'prefer-off' ? 'Off' : f.mode === 'award' ? 'Award' : (f.mode === 'set-condition' ? 'Set Cond' : 'Avoid');
-          var modeClass = f.type === 'prefer-off' ? 'setcond' : f.mode === 'award' ? 'prefer' : (f.mode === 'set-condition' ? 'setcond' : 'avoid');
+    closeBuilder();
+    if ((PB.modules.active() || {}).id === 'bid') drawBid(); else PB.navigate('bid');
+  };
 
-          return '<div class="pb-occ-filter-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:var(--r-md);margin-bottom:6px;">' +
-            '<span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--text-tertiary);min-width:24px;">#' + (idx + 1) + '</span>' +
-            '<span class="pb-occ-filter-card__mode pb-occ-filter-card__mode--' + modeClass + '" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;background:' + (modeClass === 'prefer' ? 'rgba(16,185,129,0.15)' : modeClass === 'setcond' ? 'rgba(139,92,246,0.15)' : 'rgba(239,68,68,0.15)') + ';color:' + (modeClass === 'prefer' ? '#047857' : modeClass === 'setcond' ? '#6d28d9' : '#b91c1c') + ';">' + modeLabel + '</span>' +
-            '<span class="pb-occ-filter-card__text" style="flex:1 1 170px;font-size:12px;font-weight:500;color:var(--text-primary);">' +
-              PB.escapeHtml(filterDescription({ type: f.type, subtype: f.subtype, mode: f.mode, params: f.params })) + (PB.bid.isLayoverNight(f.type) ? edit(idx, null) : '') +
-              (f.and || []).map(function(c, j) {
-                return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) + (PB.bid.isLayoverNight(c.type) ? edit(idx, j) : '') +
-                  ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;font-size:10px;" onclick="window.pbRemoveIf(' + idx + ', ' + j + ')" title="Remove this If">✕</button></div>';
-              }).join('') +
-            '</span>' +
-            '<div class="pb-occ-filter-card__actions" style="margin-left:auto;display:flex;gap:4px;align-items:center;">' +
-              (f.type === 'prefer-off' ? '' : '<button class="btn btn--ghost btn--sm" style="font-size:11px;white-space:nowrap;" onclick="window.pbAddIf(' + idx + ')" title="Add another If to this line: the line then applies only when every If is true">+ If</button>') +
-              '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', -1)" title="Move Up in Priority Ladder" ' + (isFirst ? 'disabled style="opacity:0.3;"' : '') + '>▲</button>' +
-              '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', 1)" title="Move Down in Priority Ladder" ' + (isLast ? 'disabled style="opacity:0.3;"' : '') + '>▼</button>' +
-              '<button class="btn btn--ghost btn--icon" onclick="window.pbRemoveFilter(' + idx + ')" title="Remove Filter">✕</button>' +
-            '</div>' +
-          '</div>' + PB.bid.cautions(f).map(function(t) { return '<div style="margin:-2px 0 8px;padding:0 12px;font-size:12px;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('');
-        }).join('');
+  // What PBS has no line for, and conditions that may not mean what they seem to
+  function lineNotes(f) { return PB.bid.linesFromFilter(f, { periodStart: (window._appStateRef || {}).bidPeriodStart }).notes.concat(PB.bid.cautions(f)); }
+  function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
+  function lineHtml(f) {
+    var w = PB.bidWords.line(f);
+    return '<b class="bid-kind bid-' + w.kind.toLowerCase().replace(' ', '-') + '">' + w.kind + '</b> ' + w.parts.map(function(x) { return PB.escapeHtml(x.text); }).join(' <b>and</b> ');
+  }
 
-    mo.innerHTML =
-      '<div class="pb-port-modal__inner" style="max-width:580px;">' +
-        '<div class="pb-port-modal__header" style="display:flex;align-items:center;justify-space-between;padding:14px 18px;border-bottom:1px solid var(--border-subtle);">' +
-          '<div>' +
-            '<div class="pb-port-modal__title" style="font-weight:700;font-size:16px;">PBS Filter Ladder</div>' +
-            '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">Top-down priority order (Line 1 down to Line N)</div>' +
-          '</div>' +
-          '<button class="pb-port-modal__close" onclick="document.getElementById(\'pb-fb-modal\').removeAttribute(\'data-open\');">✕</button>' +
-        '</div>' +
-        '<div class="pb-port-modal__body" style="padding:14px 18px;max-height:60vh;overflow-y:auto;">' +
-          '<div style="margin-bottom:12px;">' +
-            '<button class="btn btn--primary btn--sm" style="width:100%;justify-content:center;background:var(--accent-fill);color:#fff;font-weight:700;padding:8px 12px;" onclick="window.pbGeneratePBSReport()">' +
-              '📋 PBS Bid: The Lines To Enter' +
-            '</button>' +
-          '</div>' +
-          rows +
-        '</div>' +
-        '<div style="padding:12px 18px;border-top:1px solid var(--border-subtle);display:flex;gap:8px;align-items:center;">' +
-          '<button class="btn btn--secondary btn--sm" onclick="window.pbShowFilterTypes()">+ Add Filter</button>' +
-          '<button class="btn btn--ghost btn--sm" onclick="window.pbClearFilters()">Clear all</button>' +
-          '<div style="flex:1;"></div>' +
-          '<button class="btn btn--ghost btn--sm" onclick="window.pbExportFilters()">⬇ Export</button>' +
-          '<button class="btn btn--ghost btn--sm" onclick="document.getElementById(\'pb-fb-file\').click()">⬆ Import</button>' +
+  function drawBid() {
+    var el = document.getElementById('pb-bid-lines');
+    if (!el) return;
+    var s = window._appStateRef || {}, list = bidList(), trips = (s.pairings || []).length;
+    var rows = trips ? PB.pairings.bidNumbers(list, s.pairings) : null;
+    var act = function(call, icon, label, off) { return '<button type="button" onclick="window.' + call + '" aria-label="' + label + '" title="' + label + '"' + (off ? ' disabled' : '') + '>' + icon + '</button>'; };
+    el.innerHTML = (canUndo() ? '<div class="bid-undo" role="status"><span>' + PB.escapeHtml(undo.text) + '</span><button type="button" class="btn btn--secondary" onclick="window.pbUndoBid()">Undo</button></div>' : '') +
+      (list.length ? '<ol class="bid-list">' + list.map(function(f, i) {
+        var n = i + 1, says = lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('');
+        return '<li class="bid-line' + (fresh.indexOf(f) >= 0 ? ' bid-new' : '') + '"><span class="bid-n">' + n + '</span><div class="bid-body">' +
+          '<div class="bid-text">' + lineHtml(f) + '</div>' +
+          '<div class="bid-foot"><span class="bid-count">' + (rows ? '<span>' + many(rows[i].got.trips, 'trip') + '</span> <span>' + many(rows[i].got.days, 'departure') + '</span>' : '') + '</span><span class="bid-acts">' +
+            act('pbMoveFilter(' + i + ', -1)', '▲', 'Move line ' + n + ' up', !i) + act('pbMoveFilter(' + i + ', 1)', '▼', 'Move line ' + n + ' down', i === list.length - 1) +
+            act('pbOpenLine(' + i + ')', '✎', 'Edit line ' + n) + act('pbRemoveFilter(' + i + ')', '✕', 'Remove line ' + n) + '</span></div>' + says + '</div></li>';
+      }).join('') + '</ol>'
+      : '<p class="bid-empty">Nothing yet. Add what you like to fly, and what you don’t.</p>');
+    var foot = document.getElementById('pb-bid-foot');
+    if (foot) foot.textContent = !trips ? 'Import a bid package to see how many trips each line catches.' : list.length ? 'PBS reads from the top. A trip counts at the first line that catches it.' : '';
+    var clear = document.getElementById('pb-bid-clear');
+    if (clear) clear.disabled = !list.length;
+  }
+
+  var bidLoaded = false;
+  PB.modules.register({
+    id: 'bid',
+    title: 'My Bid',
+    icon: 'filter',
+    render: function(root) {
+      if (!bidLoaded) {
+        root.innerHTML = '<div class="pb-empty"><div class="pb-empty__title">Loading…</div></div>';
+        PB.pairings.loadAllData().then(function() {
+          bidLoaded = true;
+          if ((PB.modules.active() || {}).id === 'bid') PB.modules.mount('bid', root);
+        });
+        return;
+      }
+      root.innerHTML = '<div class="mybid"><section class="card">' +
+        '<div class="card__header"><h3 class="card__title">What I asked for</h3><button type="button" class="btn btn--secondary" onclick="window.pbGeneratePBSReport()">PBS lines</button></div>' +
+        '<div class="card__body"><div id="pb-bid-lines"></div>' +
+          '<button type="button" class="btn btn--primary btn--block" onclick="window.pbShowFilterTypes()">+ Add Filter</button><p class="bid-foot-note" id="pb-bid-foot"></p></div>' +
+        '<div class="bid-files"><button type="button" class="btn btn--ghost" onclick="window.pbExportFilters()">⬇ Export</button>' +
+          '<button type="button" class="btn btn--ghost" onclick="document.getElementById(\'pb-fb-file\').click()">⬆ Import</button>' +
           '<input type="file" id="pb-fb-file" accept=".json" style="display:none;" onchange="window.pbImportFilters(this)">' +
-        '</div>' +
-      '</div>';
+          '<button type="button" class="btn btn--ghost" id="pb-bid-clear" onclick="window.pbClearFilters()">Clear all</button></div>' +
+        '</section></div>';
+      drawBid();
+    }
+  });
+
+  // One line open: its conditions, each to edit or take out
+  function aloneFlips(conds) { return conds.length === 1 && conds[0].type === 'commutable'; }     // alone it means "keep only": the opposite
+  window.pbOpenLine = function(idx) {
+    stackTarget = null; editTarget = null;
+    var f = bidList()[idx];
+    if (!f) return;
+    var conds = PB.bidWords.conditions(f), words = PB.bidWords.line(f), off = f.type === 'prefer-off', n = idx + 1;
+    var pbs = PB.bid.linesFromFilter(f, { periodStart: (window._appStateRef || {}).bidPeriodStart }).lines.map(PB.bid.lineText);
+    var mo = ensureModal();
+    mo.innerHTML = '<div class="pb-port-modal__inner" style="max-width:480px;">' +
+      '<div class="pb-port-modal__header"><div class="pb-port-modal__title">Line ' + n + '</div><button class="pb-port-modal__close" aria-label="Close" onclick="window.pbOpenFiltersPanel();">✕</button></div>' +
+      '<div class="pb-port-modal__body bid-sheet">' +
+        (off || aloneFlips(conds) ? '' : '<div class="segmented">' + [['avoid', 'Avoid'], ['award', 'Award']].map(function(m) {
+          return '<button type="button" class="segmented__item" aria-pressed="' + ((f.mode === 'award') === (m[0] === 'award')) + '" onclick="window.pbLineMode(' + idx + ', \'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>') +
+        words.parts.map(function(x, k) {
+          var j = x.i ? x.i - 1 : null, rest = conds.filter(function(c, i) { return i !== x.i; });
+          return '<div class="bid-cond"><span>' + (k ? '<b>and</b> ' : '') + PB.escapeHtml(x.text) + '</span>' +
+            (formOf(conds[x.i]) ? '<button type="button" class="btn btn--secondary" onclick="window.pbEditFilter(' + idx + ', ' + j + ')">Edit</button>' : '') +
+            (rest.length && !aloneFlips(rest) ? '<button type="button" class="btn btn--ghost" aria-label="Take this out" title="Take this out" onclick="window.pbRemoveIf(' + idx + ', ' + (x.i - 1) + ')">✕</button>' : '') + '</div>';
+        }).join('') +
+        '<div class="bid-pbs"><small>In PBS</small>' + pbs.map(function(t) { return '<code>' + PB.escapeHtml(t) + '</code>'; }).join('') + lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('') + '</div>' +
+        (off || aloneFlips(conds) ? '' : '<button type="button" class="btn btn--secondary btn--block" onclick="window.pbAddIf(' + idx + ')">+ Add a condition</button>') +
+      '</div></div>';
     mo.setAttribute('data-open', 'true');
+  };
+  window.pbLineMode = function(idx, mode) {
+    if (bidList()[idx].mode === mode) return;
+    changeBid('Line changed', function(list) { list[idx] = lineOf(mode, PB.bidWords.conditions(list[idx])); fresh = [list[idx]]; });
+    window.pbOpenLine(idx);
   };
 
   window.pbToggleOccurrence = function(event, pNum, dateKey) {
@@ -17680,28 +17914,17 @@ PB.rotationView = (function() {
   };
 
   window.pbMoveFilter = function(idx, dir) {
-    var s = window._appStateRef || {};
-    var list = s.occurrenceFilters || [];
-    var targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= list.length) return;
-    var temp = list[idx];
-    list[idx] = list[targetIdx];
-    list[targetIdx] = temp;
-    if (window.applyFilters) window.applyFilters();
+    var to = idx + dir, n = bidList().length;
+    if (idx < 0 || idx >= n || to < 0 || to >= n) return;
+    changeBid('Line moved', function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
     window.pbOpenFiltersPanel();
   };
-
   window.pbRemoveFilter = function(idx) {
-    var s = window._appStateRef || {};
-    s.occurrenceFilters.splice(idx, 1);
-    if (window.applyFilters) window.applyFilters();
+    changeBid('Line ' + (idx + 1) + ' removed', function(list) { list.splice(idx, 1); });
     window.pbOpenFiltersPanel();
   };
-
   window.pbClearFilters = function() {
-    var s = window._appStateRef || {};
-    s.occurrenceFilters = [];
-    if (window.applyFilters) window.applyFilters();
+    changeBid('All lines removed', function(list) { list.length = 0; });
     window.pbOpenFiltersPanel();
   };
 
@@ -17725,9 +17948,8 @@ PB.rotationView = (function() {
       input.value = '';                                 // the same file can be picked again
       if (!got.ok) { toast(got.error, 'error'); return; }
       var s = window._appStateRef || {};
-      s.occurrenceFilters = got.filters;
-      if (got.hadOptions) s.bidOptions = got.options;
-      if (window.applyFilters) window.applyFilters();
+      changeBid('Bid imported', function() { s.occurrenceFilters = got.filters; });
+      if (got.hadOptions) { s.bidOptions = got.options; if (window.pbSaveBidFilters) window.pbSaveBidFilters(); }
       window.pbOpenFiltersPanel();
       toast('Imported ' + got.filters.length + ' filter' + (got.filters.length === 1 ? '' : 's') + (got.notes.length ? ' — ' + got.notes.join(' ') : ''), got.notes.length ? 'warning' : 'success');
     };
@@ -17866,8 +18088,8 @@ PB.rotationView = (function() {
       '<div class="pb-port-modal__inner" style="max-width:620px;">' +
         '<div class="pb-port-modal__header" style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border-subtle);">' +
           '<div>' +
-            '<div class="pb-port-modal__title" style="font-weight:700;font-size:16px;">PBS Bid</div>' +
-            '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">Your filters, top to bottom, as the lines to enter in PBS</div>' +
+            '<div class="pb-port-modal__title" style="font-weight:700;font-size:16px;">Type these into PBS</div>' +
+            '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">My Bid, top to bottom</div>' +
           '</div>' +
           '<button class="pb-port-modal__close" onclick="window.pbOpenFiltersPanel();">❮ Back</button>' +
         '</div>' +
@@ -17919,14 +18141,14 @@ PB.rotationView = (function() {
     ];
     var stacking = stackTarget != null;
     if (stacking) cats = cats.filter(function(c) { return c.k !== 'preferOff'; });
-    var html = (stacking ? '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Line #' + (stackTarget + 1) + ' will apply only to trips where every If is true.</div>' : '') + cats.map(function(c) {
+    var html = (stacking ? '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Line ' + (stackTarget + 1) + ' will then ask for trips that have all of it.</div>' : '') + cats.map(function(c) {
       return '<button class="pb-chip" style="width:100%;justify-content:space-between;margin-bottom:6px;text-align:left;padding:10px 14px;" onclick="window.pbBuildFilter(\'' + c.k + '\')">' + c.l + ' <span style="color:var(--text-muted);">›</span></button>';
     }).join('');
     mo.innerHTML =
       '<div class="pb-port-modal__inner" style="max-width:440px;">' +
         '<div class="pb-port-modal__header">' +
-          '<div class="pb-port-modal__title">' + (stacking ? 'Add an If to line #' + (stackTarget + 1) : 'Add Filter') + '</div>' +
-          '<button class="pb-port-modal__close" onclick="window.pbOpenFiltersPanel();">‹ Back</button>' +
+          '<div class="pb-port-modal__title">' + (stacking ? 'Add a condition to line ' + (stackTarget + 1) : 'Add Filter') + '</div>' +
+          '<button class="pb-port-modal__close" onclick="window.' + (stacking ? 'pbOpenLine(' + stackTarget + ')' : 'pbOpenFiltersPanel()') + ';">‹ Back</button>' +
         '</div>' +
         '<div class="pb-port-modal__body">' + html + '</div>' +
       '</div>';
@@ -17955,23 +18177,77 @@ PB.rotationView = (function() {
       case 'commutable':  title = 'Commutable'; body = commBody(); break;
       case 'layoverCity': title = 'Layover Cities'; body = cityBody('layoverCity'); postWire = function() { wireSegAll(['fb-mode','fb-match']); }; break;
       case 'layoverDur':  title = 'Layover Duration'; body = rangeBody('layoverDur', 'hrs', 0, 50); postWire = function() { wireSegAll(['fb-mode','fb-op']); }; break;
-      case 'layoverOn':   title = editTarget ? 'Edit Layover On' : 'Layover On'; body = layoverOnBody(); postWire = layoverOnWire; break;
+      case 'layoverOn':   title = 'Layover On'; body = layoverOnBody(); postWire = layoverOnWire; break;
       case 'landings':    title = 'Landing Cities'; body = cityBody('landings'); postWire = function() { wireSegAll(['fb-mode']); }; break;
       case 'preferOff':   title = 'Prefer Off'; body = preferOffBody(); postWire = preferOffWire; break;
       case 'carryOut':    title = 'Carry-Out'; body = carryOutBody(); break;
+      case 'departDow':   title = 'Departing On'; body = departDowBody(); postWire = function() { wireSegAll(['fb-mode']); layoverNightView(); }; break;
       default: body = '<div>Coming soon</div>';
     }
     mo.innerHTML =
       '<div class="pb-port-modal__inner" style="max-width:480px;">' +
         '<div class="pb-port-modal__header">' +
-          '<div class="pb-port-modal__title">' + title + '</div>' +
-          '<button class="pb-port-modal__close" onclick="window.' + (editTarget ? 'pbOpenFiltersPanel' : 'pbShowFilterTypes') + '();">‹ Back</button>' +
+          '<div class="pb-port-modal__title">' + (editTarget ? 'Edit ' : '') + title + '</div>' +
+          '<button class="pb-port-modal__close" onclick="window.' + (editTarget ? 'pbOpenLine(' + editTarget.idx + ')' : 'pbShowFilterTypes()') + ';">‹ Back</button>' +
         '</div>' +
         '<div class="pb-port-modal__body" id="pb-fb-body">' + body + '</div>' +
       '</div>';
     mo.setAttribute('data-open', 'true');
     if (postWire) setTimeout(postWire, 0);
+    if (editTarget) fillForm(editedFilter());
   };
+
+  // Which form a saved condition opens in; null: there is nothing to set (carry-out)
+  function formOf(c) {
+    var t = c.type, st = c.subtype;
+    if (t === 'pairing') return { 'has-dh': 'dh', 'has-dh-position': 'dh', 'has-redeye': 'redeye', 'tafb': 'tafb', 'checkin-time': 'ci', 'checkout-time': 'co', 'avg-daily-credit': 'avgCredit' }[st] || null;
+    if (t === 'station') return st === 'checkin' ? 'ciStation' : st === 'checkout' ? 'coStation' : 'workStation';
+    if (t === 'legs') return st === 'duty-legs' ? 'dutyLegs' : 'totalLegs';
+    if (t === 'layover') return st === 'duration' ? 'layoverDur' : 'layoverCity';
+    if (PB.bid.isLayoverNight(t)) return 'layoverOn';
+    return { 'pairing-length': 'length', credit: 'credit', 'avg-credit': 'avgCredit', 'block-time': 'blockTime', 'layovers-in': 'layoverCity', 'landings-in': 'landings', commutable: 'commutable',
+      'pairing-number': 'pairingNum', 'prefer-off': 'preferOff', 'pairing-dow': 'departDow' }[t] || null;
+  }
+
+  // The form of a saved condition shows what it holds. "Fewer than 3" and "at least 3", which a form has no button for, are
+  // shown as the same thing in its own words: at most 2, more than 2.
+  function fillForm(c) {
+    var p = c.params || {}, st = c.subtype, t = c.type, body = document.getElementById('pb-fb-body');
+    var set = function(id, v) { var el = document.getElementById(id); if (el && v != null) el.value = v; };
+    var press = function(id, v, label) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (label && !el.querySelector('[data-v="' + v + '"]')) el.insertAdjacentHTML('beforeend', '<button class="segmented__item" data-v="' + v + '" aria-pressed="false">' + label + '</button>');
+      el.querySelectorAll('.segmented__item').forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === String(v))); });
+    };
+    var whole = function(op, v) { return op === 'lt' ? { op: 'max', v: v - 1 } : op === 'min' ? { op: 'gt', v: v - 1 } : { op: op, v: v }; };
+    var add = body.querySelector('.btn--primary');
+    if (add) add.textContent = 'Save';
+    press('fb-mode', editTarget.j == null && editedFilter().mode === 'award' ? 'award' : 'avoid');
+    if (t === 'pairing-length') {
+      press('fb-op', st === 'min' ? 'gt' : st === 'max' ? 'lt' : st);
+      set('fb-v', st === 'min' ? p.min - 1 : st === 'max' ? p.max + 1 : st === 'range' ? p.min : p.value); set('fb-v2', p.max);
+    } else if (t === 'credit' || st === 'tafb') { press('fb-op', t === 'credit' ? st : p.op); set('fb-lo', p.min); set('fb-hi', p.max); }
+    else if (t === 'layover' && st === 'duration') {
+      press('fb-op', p.op === 'gt' ? 'min' : p.op === 'lt' ? 'max' : 'range');
+      set('fb-lo', p.op === 'gt' ? p.val : p.op === 'range' ? p.min : null); set('fb-hi', p.op === 'lt' ? p.val : p.op === 'range' ? p.max : null);
+    } else if (t === 'layovers-in' || t === 'layover') { press('fb-match', p.match === 'every' ? 'every' : 'any'); set('fb-cities', (p.cities || p.stations || []).join(', ')); }
+    else if (t === 'landings-in') set('fb-cities', (p.stations || []).join(', '));
+    else if (t === 'station') { press('fb-work-pos', st); set('fb-st-val', (p.stations || []).join(', ')); }
+    else if (st === 'duty-legs') { var d = whole(p.op, p.value); press('fb-op', d.op); set('fb-dl-v', d.v); }
+    else if (st === 'total-legs') { var l = whole(p.op, p.value); press('fb-op', l.op); set('fb-tl-v1', p.op === 'range' ? p.min : l.v); set('fb-tl-v2', p.op === 'range' ? p.max : null); }
+    else if (t === 'block-time') { press('fb-scope', st); press('fb-op', p.op); set('fb-blk-lo', p.min); set('fb-blk-hi', p.max); }
+    else if (t === 'avg-credit' || st === 'avg-daily-credit') { press('fb-op', p.op); set('fb-ac-lo', p.min); set('fb-ac-hi', p.max); }
+    else if (st === 'checkin-time' || st === 'checkout-time') { press('fb-op', p.op); set('fb-t1', PB.bid.clock(p.op === 'range' ? p.from : p.mins)); if (p.op === 'range') set('fb-t2', PB.bid.clock(p.to)); }
+    else if (st === 'has-dh') press('fb-pos', p.value ? 'any' : 'none');
+    else if (st === 'has-dh-position') press('fb-pos', p.pos === 'front-back' ? 'front-back-' + (p.logic === 'and' ? 'and' : 'or') : p.pos, p.logic === 'and' ? 'Front and back' : 'Front or back');
+    else if (st === 'has-redeye') press('fb-val', p.value ? 'true' : 'false');
+    else if (t === 'pairing-number') set('fb-pnum-val', (p.numbers || []).join(', '));
+    else if (t === 'commutable') {
+      set('fb-ci', p.checkInAfter != null ? PB.bid.clock(p.checkInAfter) : ''); set('fb-co', p.checkOutBefore != null ? PB.bid.clock(p.checkOutBefore) : '');
+      set('fb-co-early', PB.bid.clock(PB.pairings.commuteEarlyFrom(p)));
+    }
+  }
 
   function wireSegAll(ids) {
     ids.forEach(function(id) {
@@ -17995,7 +18271,7 @@ PB.rotationView = (function() {
       '</div></div>';
   }
   function modeVal(id) {
-    if (id === 'fb-mode' && stackTarget != null) return 'award';   // "trips that HAVE this", e.g. deadhead: value true
+    if (id === 'fb-mode' && isExtraIf()) return 'award';   // "trips that HAVE this", e.g. deadhead: value true
     var el = document.getElementById(id);
     if (!el) return 'avoid';
     var a = el.querySelector('.segmented__item[aria-pressed="true"]');
@@ -18011,25 +18287,20 @@ PB.rotationView = (function() {
   }
 
   function commit(f) {
-    var s = window._appStateRef || {};
-    s.occurrenceFilters = s.occurrenceFilters || [];
-    if (editTarget) {
-      var line = s.occurrenceFilters[editTarget.idx];
-      if (editTarget.j != null) line.and[editTarget.j] = { type: f.type, params: f.params };
-      else s.occurrenceFilters[editTarget.idx] = line.and ? Object.assign(f, { and: line.and }) : f;
-      if (window.applyFilters) window.applyFilters();
-      window.pbOpenFiltersPanel();
-      return;
-    }
-    var target = stackTarget != null ? s.occurrenceFilters[stackTarget] : null;
-    if (target) {
-      var c = { type: f.type, params: f.params || {} };
-      if (f.subtype) c.subtype = f.subtype;
-      (target.and = target.and || []).push(c);
-    } else {
-      s.occurrenceFilters.push(f);
-    }
-    if (window.applyFilters) window.applyFilters();
+    var target = editTarget, stack = stackTarget != null && bidList()[stackTarget] ? stackTarget : null;
+    var c = { type: f.type, params: f.params || {} };
+    if (f.subtype) c.subtype = f.subtype;
+    changeBid(target ? 'Line changed' : stack != null ? 'Condition added' : 'Line added', function(list) {
+      if (target) {
+        var line = list[target.idx];
+        if (target.j != null) line.and[target.j] = c;
+        else line = list[target.idx] = line.and ? Object.assign(f, { and: line.and }) : f;
+        fresh = [line];
+      } else if (stack != null) {
+        (list[stack].and = list[stack].and || []).push(c);
+        fresh = [list[stack]];
+      } else { list.push(f); fresh = [f]; }
+    });
     window.pbOpenFiltersPanel();
   }
 
@@ -18039,13 +18310,16 @@ PB.rotationView = (function() {
       '<div class="field"><div class="field__label">Comparison</div>' +
         '<div class="segmented" id="fb-op"><button class="segmented__item" data-v="lt" aria-pressed="true">Less than</button>' +
         '<button class="segmented__item" data-v="exact" aria-pressed="false">Equal to</button>' +
-        '<button class="segmented__item" data-v="gt" aria-pressed="false">More than</button></div></div>' +
-      '<div class="field"><div class="field__label">Days</div><input class="input u-mono" id="fb-v" type="number" min="1" max="10" value="1" style="width:100px;"></div>' +
+        '<button class="segmented__item" data-v="gt" aria-pressed="false">More than</button>' +
+        '<button class="segmented__item" data-v="range" aria-pressed="false">Between</button></div></div>' +
+      '<div class="field-row"><div class="field"><div class="field__label">Days</div><input class="input u-mono" id="fb-v" type="number" min="1" max="10" value="1" style="width:100px;"></div>' +
+        '<div class="field"><div class="field__label">To (Between only)</div><input class="input u-mono" id="fb-v2" type="number" min="1" max="10" style="width:100px;"></div></div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitLen()">Add Filter</button>';
   }
   window.pbCommitLen = function() {
-    commit({ type: 'pairing-length', subtype: modeVal('fb-op'), mode: modeVal('fb-mode'),
-      params: { value: parseInt(document.getElementById('fb-v').value) || 1 } });
+    var op = modeVal('fb-op'), days = parseInt(document.getElementById('fb-v').value) || 1, to = parseInt(document.getElementById('fb-v2').value) || 0;
+    if (op === 'range' && to < days) { toast('Write the longest length too, at least ' + days, 'error'); return; }
+    commit({ type: 'pairing-length', subtype: op, mode: modeVal('fb-mode'), params: op === 'range' ? { min: days, max: to } : { value: days } });
   };
 
   // Range body — credit / tafb / layoverDur
@@ -18087,13 +18361,15 @@ PB.rotationView = (function() {
           '<button class="segmented__item" data-v="any" aria-pressed="true">Any</button>' +
           '<button class="segmented__item" data-v="front" aria-pressed="false">Front</button>' +
           '<button class="segmented__item" data-v="back" aria-pressed="false">Back</button>' +
+          '<button class="segmented__item" data-v="none" aria-pressed="false">None</button>' +
         '</div></div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitDH()">Add Filter</button>';
   }
   window.pbCommitDH = function() {
     var pos = modeVal('fb-pos'), mode = modeVal('fb-mode');
     // Any position: the trip has a deadhead. Avoid removes those trips, Award marks them.
-    if (pos === 'any') commit({ type: 'pairing', subtype: 'has-dh', mode: mode, params: { value: true } });
+    if (pos === 'any' || pos === 'none') commit({ type: 'pairing', subtype: 'has-dh', mode: mode, params: { value: pos === 'any' } });
+    else if (/^front-back/.test(pos)) commit({ type: 'pairing', subtype: 'has-dh-position', mode: mode, params: { pos: 'front-back', logic: pos.slice(11), op: mode === 'avoid' ? 'avoid' : 'prefer' } });
     else commit({ type: 'pairing', subtype: 'has-dh-position', mode: mode, params: { pos: pos, op: mode === 'avoid' ? 'avoid' : 'prefer' } });
   };
 
@@ -18108,8 +18384,9 @@ PB.rotationView = (function() {
       '<button class="btn btn--primary" onclick="window.pbCommitBool(\'' + kind + '\')">Add Filter</button>';
   }
   window.pbCommitBool = function(kind) {
-    var val = modeVal('fb-val') === 'true';
-    commit({ type: 'pairing', subtype: 'has-' + kind, mode: modeVal('fb-mode'), params: { value: val } });
+    var params = { value: modeVal('fb-val') === 'true' }, was = editTarget && editedFilter().params;
+    if (was && was.deadheads === false) params.deadheads = false;      // only the ones the crew flies: no button for it
+    commit({ type: 'pairing', subtype: 'has-' + kind, mode: modeVal('fb-mode'), params: params });
   };
 
   // Time body (check-in / check-out)
@@ -18400,13 +18677,19 @@ PB.rotationView = (function() {
 
   // Prefer Off has no Avoid/Prefer: it always keeps trips off those days. The order days are tapped in is the
   // order PBS tries to keep them off (first = most wanted), so selections keep tap order.
+  var poRange = {};      // the range a saved Prefer Off opens with
   function preferOffBody() {
+    var f = editedFilter(), p = f ? f.params || {} : {}, st = f ? f.subtype : 'dates', iso = function(d) { return PB.bid.isoFromKey(d, (window._appStateRef || {}).bidPeriodStart); };
+    window._poSelectedDates = new Set(st === 'dates' ? (p.dates || []).map(iso) : []);
+    window._poSelectedDows = new Set(st === 'dow' ? p.dows || [] : []);
+    poRange = st === 'range' ? { start: iso(p.start), end: iso(p.end), reverse: !!p.reverse } : {};
+    var on = function(v) { return '" aria-pressed="' + (st === v) + '">'; };
     return '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">Tap the days in order of importance: PBS tries hardest to keep the first one off.</div>' +
       '<div class="field"><div class="field__label">Selection Method</div>' +
         '<div class="segmented" id="fb-po">' +
-          '<button class="segmented__item" data-v="dates" aria-pressed="true">Specific Dates</button>' +
-          '<button class="segmented__item" data-v="dow" aria-pressed="false">Days of Week</button>' +
-          '<button class="segmented__item" data-v="range" aria-pressed="false">Date Range</button>' +
+          '<button class="segmented__item" data-v="dates' + on('dates') + 'Specific Dates</button>' +
+          '<button class="segmented__item" data-v="dow' + on('dow') + 'Days of Week</button>' +
+          '<button class="segmented__item" data-v="range' + on('range') + 'Date Range</button>' +
         '</div></div>' +
       '<div id="fb-po-body" style="margin-top:12px;"></div>';
   }
@@ -18497,7 +18780,7 @@ PB.rotationView = (function() {
         });
 
         var tagsHtml = Array.from(window._poSelectedDates).map(function(d, i) {
-          return '<span class="pb-datablock-pill" style="font-size:11px;background:rgba(37,99,235,0.1);color:var(--accent);border:1px solid rgba(37,99,235,0.2);">' + (i + 1) + '. ' + PB.escapeHtml(PB.bid.pbsDate(d)) + '</span>';
+          return '<button type="button" class="pb-datablock-pill" style="font-size:11px;background:rgba(37,99,235,0.1);color:var(--accent);border:1px solid rgba(37,99,235,0.2);" title="Take this day out" onclick="window.pbTogglePODate(\'' + PB.escapeHtml(d) + '\')">' + (i + 1) + '. ' + PB.escapeHtml(PB.bid.pbsDate(d)) + ' ✕</button>';
         }).join(' ');
 
         b.innerHTML =
@@ -18506,7 +18789,7 @@ PB.rotationView = (function() {
             '<div class="field__label">Selected Dates (in priority order)</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;min-height:24px;">' + (tagsHtml || '<span style="font-size:11px;color:var(--text-tertiary);">No dates selected yet. Tap days above to select.</span>') + '</div>' +
           '</div>' +
-          '<button class="btn btn--primary" style="width:100%;margin-top:4px;" onclick="window.pbCommitPO(\'dates\')">Add Prefer Off Filter</button>';
+          '<button class="btn btn--primary" style="width:100%;margin-top:4px;" onclick="window.pbCommitPO(\'dates\')">' + (editTarget ? 'Save' : 'Add Prefer Off Filter') + '</button>';
       } else if (v === 'dow') {
         var dows = [
           { val: 0, label: 'Sun' }, { val: 1, label: 'Mon' }, { val: 2, label: 'Tue' },
@@ -18527,16 +18810,16 @@ PB.rotationView = (function() {
             '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;min-height:16px;">' +
               Array.from(window._poSelectedDows).map(function(v, i) { return (i + 1) + '. ' + PB.bid.dayName(v); }).join(', ') + '</div>' +
           '</div>' +
-          '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'dow\')">Add Prefer Off DOW Filter</button>';
+          '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'dow\')">' + (editTarget ? 'Save' : 'Add Prefer Off DOW Filter') + '</button>';
       } else if (v === 'range') {
         b.innerHTML =
           '<div class="field-row" style="display:flex;gap:10px;margin-bottom:12px;">' +
-            '<div class="field" style="flex:1;"><div class="field__label">Start Date</div><input type="date" class="input u-mono" id="fb-po-start"></div>' +
-            '<div class="field" style="flex:1;"><div class="field__label">End Date</div><input type="date" class="input u-mono" id="fb-po-end"></div>' +
+            '<div class="field" style="flex:1;"><div class="field__label">Start Date</div><input type="date" class="input u-mono" id="fb-po-start" value="' + (poRange.start || '') + '"></div>' +
+            '<div class="field" style="flex:1;"><div class="field__label">End Date</div><input type="date" class="input u-mono" id="fb-po-end" value="' + (poRange.end || '') + '"></div>' +
           '</div>' +
-          '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="fb-po-reverse" style="margin-top:2px;">' +
+          '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="fb-po-reverse"' + (poRange.reverse ? ' checked' : '') + ' style="margin-top:2px;">' +
             '<span>Reverse Range Priority: PBS tries hardest to keep the last day off, not the first</span></label>' +
-          '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'range\')">Add Prefer Off Range Filter</button>';
+          '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'range\')">' + (editTarget ? 'Save' : 'Add Prefer Off Range Filter') + '</button>';
       }
     }
 
@@ -18609,8 +18892,6 @@ PB.rotationView = (function() {
 
   function layoverOnWire() {
     wireSegAll(['fb-mode', 'fb-lay-when', 'fb-lay-len']);
-    var line = editTarget && editTarget.j == null && editedFilter();
-    if (line) document.querySelectorAll('#fb-mode .segmented__item').forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (line.mode === 'award' ? 'award' : 'avoid'))); });
     document.getElementById('fb-lay-when').addEventListener('click', function(e) {
       if (e.target.closest('.segmented__item')) { keepLayoverRange(); lay.when = modeVal('fb-lay-when'); layoverNightView(); }
     });
@@ -18683,6 +18964,17 @@ PB.rotationView = (function() {
       params.start = lay.start; params.end = lay.end;
     } else if (!params.cities || !params.length) return bad('Pick a night, or a city and a length');
     commit({ type: 'layover-on', mode: isExtraIf() ? 'award' : modeVal('fb-mode'), params: params });
+  };
+
+  // Departing On (weekdays): no + Add Filter for it, but older bids have it
+  function departDowBody() {
+    lay = { when: 'dow', dows: ((editedFilter() || {}).params || {}).dows || [], dates: [] };
+    lay.dows = lay.dows.slice();
+    return modeToggle('fb-mode') + '<div class="field"><div class="field__label">Weekdays</div><div id="fb-lay-night"></div></div><button class="btn btn--primary" onclick="window.pbCommitDepartDow()">Add Filter</button>';
+  }
+  window.pbCommitDepartDow = function() {
+    if (!lay.dows.length) { toast('Tap at least one weekday', 'error'); return; }
+    commit({ type: 'pairing-dow', mode: modeVal('fb-mode'), params: { dows: lay.dows } });
   };
 
   // Carry-out
@@ -20410,6 +20702,13 @@ function lookupCity(code) {
   if (!code) return null;
   return CITY_CODES[code.toUpperCase()] || null;
 }
+
+// 'BOS' → 'Boston'; 'JFK' → 'New York JFK': a city with more than one airport keeps the code. Unknown: the code.
+PB.cityName = function(code) {
+  code = String(code || '').toUpperCase();
+  const name = CITY_CODES[code];
+  return !name ? code : Object.values(CITY_CODES).filter(n => n === name).length > 1 ? name + ' ' + code : name;
+};
 
 // Known crew base codes — these appear in the bid package category chart.
 // When doing reverse name lookups, prefer a match from this set.
