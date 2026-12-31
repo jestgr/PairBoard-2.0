@@ -641,29 +641,6 @@
   font-weight:500;
 }
 
-/* Filter card in sidebar */
-.pb-occ-filter-card {
-  padding:8px 12px; border-radius:var(--r-md);
-  background:var(--bg-subtle); border:1px solid var(--border-subtle);
-  display:flex; align-items:center; gap:8px; font-size:12px; margin-bottom:6px;
-}
-.pb-occ-filter-card__mode {
-  font-size:9px; padding:2px 6px; border-radius:var(--r-sm);
-  font-weight:700; text-transform:uppercase; letter-spacing:.04em;
-}
-.pb-occ-filter-card__mode--avoid { background:var(--danger-bg); color:var(--danger); }
-.pb-occ-filter-card__mode--award { background:var(--success-bg); color:var(--success); }
-.pb-occ-filter-card__text { flex:1; color:var(--text-primary); }
-.pb-occ-filter-card__actions {
-  display:flex; gap:4px;
-}
-.pb-occ-filter-card__btn {
-  width:22px; height:22px; border-radius:var(--r-sm);
-  background:transparent; color:var(--text-muted); cursor:pointer;
-  display:grid; place-items:center; font-size:12px;
-}
-.pb-occ-filter-card__btn:hover { background:var(--bg-hover); color:var(--text-primary); }
-
 /* PDF viewer */
 .pb-pdf-viewer {
   background:var(--bg-app); border-radius:var(--r-lg); overflow:hidden;
@@ -3406,7 +3383,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 36,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 37,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -18021,6 +17998,7 @@ PB.bidWords = (function() {
   window.pbUndoBid = function() {
     if (canUndo()) {
       window._appStateRef.occurrenceFilters = JSON.parse(undo.before);
+      if (undo.options) window._appStateRef.bidOptions = undo.options[0];      // an import brought its own
       undo = null; fresh = [];
       if (window.applyFilters) window.applyFilters();
     }
@@ -18263,7 +18241,7 @@ PB.bidWords = (function() {
       if (!got.ok) { toast(got.error, 'error'); return; }
       var s = window._appStateRef || {};
       changeBid('Bid imported', function() { s.occurrenceFilters = got.filters; });
-      if (got.hadOptions) { s.bidOptions = got.options; if (window.pbSaveBidFilters) window.pbSaveBidFilters(); }
+      if (got.hadOptions) { if (undo) undo.options = [s.bidOptions]; s.bidOptions = got.options; if (window.pbSaveBidFilters) window.pbSaveBidFilters(); }
       window.pbOpenFiltersPanel();
       toast('Imported ' + got.filters.length + ' filter' + (got.filters.length === 1 ? '' : 's') + (got.notes.length ? ' — ' + got.notes.join(' ') : ''), got.notes.length ? 'warning' : 'success');
     };
