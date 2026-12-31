@@ -470,3 +470,4 @@
 - **A day's chance uses the mean pressure of the 40 draws**, put into the formula once. Alt: the formula for each draw and the mean of that.
 - **Four or more asked days read "usually 5 of 8 days off", fewer "off in about 7 of 10 months".** The percentage of a line is on its sheet (tap the line).
 - **The ring sits inside the trip number** on the card: the card's styles count the parts of that row.
+- **One function for the credit before the end of the bid period** (`creditUntil`), used by the card and the simulator.

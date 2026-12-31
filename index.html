@@ -10104,12 +10104,7 @@ function simOcean(leg) {
 
 // The credit of a departure inside the bid period: its duties whose first flight leaves in it, by the date where it leaves (checked
 // against real awards: a 22:45 departure on the west coast on the last day still counts). What the trip pays on top of its duties goes to the next period (handbook, In-Period and Carry-Out Credit: 10:10 and 10:50 of 21:00).
-function simCredit(p, key, end) {
-  var all = Math.round((p.creditHours || 0) * 60), last = simDay(end) - simDay(key);
-  if (p.days - 1 <= last) return all;
-  if (p.tripDays.every(function(d) { return d.offset <= last; })) return all;
-  return Math.min(all, p.tripDays.reduce(function(sum, d) { return sum + (d.offset <= last ? faceMins(d.tl) || 0 : 0); }, 0));
-}
+function simCredit(p, key, end) { return creditUntil(p, simDay(end) - simDay(key)); }
 
 // The trip's duties as the engine wants them for the legal check, in minutes from the first report: a, b = report and release, fdp = flight duty
 // period (0: only deadheads), blk = flight time. The package prints both duty lengths and the rests; report to release is that duty + 30 minutes,
@@ -10541,6 +10536,13 @@ function faceDates(p, occ, left, periodEnd) {
 }
 
 // Everything the card draws. occ: the trip's departure dates; left: Set of the dates left out; periodEnd: Date.
+// The trip's credit in minutes up to its day number last (0 = the first): a duty counts on the local date where its first flight leaves.
+// One rule for the card and the simulated month.
+function creditUntil(p, last) {
+  var all = Math.round((p.creditHours || 0) * 60), at = function(d) { return d.offset != null ? d.offset : d.letter ? d.letter.charCodeAt(0) - p.tripDays[0].letter.charCodeAt(0) : 0; };
+  if (p.days - 1 <= last || p.tripDays.every(function(d) { return at(d) <= last; })) return all;
+  return Math.min(all, p.tripDays.reduce(function(sum, d) { return sum + (at(d) <= last ? faceMins(d.tl) || 0 : 0); }, 0));
+}
 function tripFace(p, occ, left, periodEnd, shortRest) {
   var duties = faceDuties(p);
   if (!duties) return null;
@@ -10550,7 +10552,7 @@ function tripFace(p, occ, left, periodEnd, shortRest) {
   // where the bid period ends on the strip, for the latest start that runs past it; what of the trip is before it
   var line = carry ? Math.round((periodEnd - occurrenceDate(carry.date, 0)) / 864e5) * 24 + 24 : null, part = null;
   if (line != null) part = {
-    credit: td.reduce(function(sum, d, i) { return sum + (duties[i].start < line ? faceMins(d.tl) || 0 : 0); }, 0),
+    credit: creditUntil(p, line / 24 - 1),
     tafb: Math.max(0, Math.round((line - duties[0].start) * 60))
   };
   var lastLeg = td[td.length - 1].legs.slice(-1)[0], arr = faceClock(lastLeg.arrTime), holidays = {};
