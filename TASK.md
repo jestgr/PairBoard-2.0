@@ -6,12 +6,26 @@ Brief: BRIEF-pairboard-simulator (Office Manager, 2026-12-30). Branch `task/brie
 A pilot sets a rough seniority, taps "Simulate my month", sees a month they could get, reacts, runs again. Regular lines only.
 
 ## Done when
-- [ ] 1 Engine `PB.sim`, no screen: trips gone by seniority, the lines top-down as PBS does, only when a complete line stays possible, credit inside the period, rest, Minimum Base Layover, thresholds; same seed, same month.
-- [ ] 2 The page: slider, month on the calendar, trip card with the line that says why, denied lines, how often in words, coverage, "An estimate, not a prediction."; 40 runs within about 2 seconds on a phone, never blocking.
-- [ ] 3 Holidays: the eleven federal ones, Christmas Eve and New Year's Eve, "holiday pay" for the seven that pay; "Away on Christmas".
-- [ ] 4 Decided: Pairings keeps hiding what an Avoid catches; the 👍 👎 row stays.
-- [ ] 5 Tests per rule, all packages here, times, help, version, CHANGELOG, DECISIONS, report.
+- [x] 1 Engine `PB.sim`, no screen: trips gone by seniority, the lines top-down as PBS does, only when a complete line stays possible, credit inside the period, rest, Minimum Base Layover, thresholds; same seed, same month.
+- [x] 2 The page: slider, month on the calendar, trip card with the line that says why, denied lines, how often in words, coverage, "An estimate, not a prediction."; 40 runs within about 2 seconds on a phone, never blocking.
+- [x] 3 Holidays: the eleven federal ones, Christmas Eve and New Year's Eve, "holiday pay" for the seven that pay; "Away on Christmas".
+- [x] 4 Decided: Pairings keeps hiding what an Avoid catches; the 👍 👎 row stays.
+- [x] 5 Tests per rule, the one package here (the other five are with the OM), times, help, version, CHANGELOG, DECISIONS, report.
 
 ## Progress
+- [x] 1 engine · [x] 2 page · [x] 3 holidays · [x] 4 decided · [x] 5 checks, help, version, docs
+
+## Report
+- Help: My Bid has "Simulate my month" (its Layover On line made room); the Pairings line on the strip names the purple holiday.
+- Checked on the one package on this machine (NYC 73N, December): three bids at seniority 5, 55 and 100, 40 runs each. Every month full, credit in the window, rest kept, same seed same month. With the processor slowed 6 times: month after 0.1 s, words after 0.2 s.
+- Not checked: the other five packages, and real awards. Both are with the OM.
+- Holiday pay: all 73 trips that print it touch one of the seven days, and no trip touches one without printing it. No mismatches.
+- The trip window names no holidays, so nothing was added there. The big calendar shows the two new eves, without "holiday pay" (no room).
+- Not simulated: PBS shuffling and swapping, coverage awards, reserve, 48 h between ocean crossings.
+- Android has to take over: `PB.sim`, `PB.pairings.simInput`, the page, the two eves and `holidayPays`, "Away on …".
 
 ## Open questions
+1. OM: are the feature definitions in `PB.sim` the same as in the source of the patterns?
+2. OM: Limit counts only for its own line here (handbook); the reference engine does more. Which fits the real awards?
+3. Jeff: does PBS accept a Prefer Off date after the bid period (Jan 1 in December's bid)? Until then "Away on …" stays inside the period.
+4. Still open from v2.0.37: do PBS's Duty On counts agree with PairBoard's?

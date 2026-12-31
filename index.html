@@ -3417,7 +3417,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 37,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 38,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -18390,7 +18390,7 @@ PB.simPage = (function() {
     }
     var said = report();
     el.innerHTML = '<div class="card__header"><h3 class="card__title">A month you could get</h3><b class="sim-credit">' + time(month.credit) + ' credit</b></div><div class="card__body">' + drawMonth() +
-      '<p class="sim-facts">' + facts() + '</p>' + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
+      '<p class="sim-facts">' + facts() + '<br>An estimate, not a prediction.</p>' + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
       '<button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button>' +
       '<div id="sim-trip"></div>' + (month.lines.length || input.notes.length ? '<div class="sim-said"><h4>What PBS did with your lines</h4>' + (said.length ? '<ul>' + said.map(function(t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>All honored.</p>') + '</div>' : '') + '</div>';
     drawTrip();
