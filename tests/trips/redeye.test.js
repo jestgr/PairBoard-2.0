@@ -22,6 +22,11 @@ test('three or four pilots: not a red-eye; a deadhead is one whatever the figure
   for (const crew of [null, 2, 4]) assert.strictEqual(is(leg('LAX', '2230', 'ATL', '0545', '4.15', { isDH: true, crew })), true);
 });
 
+test('a deadhead on a flight with block over 8:00, which carries three or more pilots: not a red-eye', () => {
+  const dh = (block, arr) => is(leg('LAX', '2100', 'LHR', arr, block, { isDH: true, crew: null }));
+  assert.deepStrictEqual([dh('7.59', '1259'), dh('8.00', '1300'), dh('8.01', '1301'), dh('10.10', '1510')], [true, true, false, false]);
+});
+
 test('westbound or not east at all: never', () => {
   assert.strictEqual(is(leg('BOS', '2330', 'ATL', '0230', '3.00')), false);
   assert.strictEqual(is(leg('ATL', '0100', 'ATL', '0400', '3.00')), false);

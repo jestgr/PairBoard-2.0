@@ -1,7 +1,7 @@
 'use strict';
 
-// A layover is on a date when one of its nights is: from the date of landing to the day before the next departure, local
-// time there. All layover date and weekday filters ask layoverOn(). All trips here are made up; day 0 = 1 Dec 2026, a Tuesday.
+// A layover is on a date when one of its nights is: from the date of the release (landing + 30 minutes) to the day before the
+// next departure, local time there. All layover date and weekday filters ask layoverOn(). All trips here are made up; day 0 = 1 Dec 2026, a Tuesday.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -63,6 +63,15 @@ test('after a duty that ends past midnight: the date it lands, not the date it s
   const letters = stay(['A  9001  ATL  2000  MCO  2130  1.30  739  2', 'B  9003  MCO  0100  BNA  0150  1.50  739  6.50/10.00  6.50/  9.30  2'], 'BNA  32.40', home, { checkIn: '19.00', tafb: '43.30' });
   const one = stay('A  9001  MCO  2330  BNA  0020  1.50  739  2.50/10.00  2.50/  9.30  2', 'BNA  34.10', home, { checkIn: '22.30', tafb: '40.00' });
   assert.deepStrictEqual([nights(letters), nights(one)], [[[1, 1]], [[1, 1]]]);
+});
+
+test('the nights count from the release: landing before midnight, released after it', () => {
+  const at = (arr, block, rest) => nights(stay('A  9001  MCO  2130  BNA  ' + arr + '  ' + block + '  739  4.00/10.00  4.00/  9.30  2', 'BNA  ' + rest,
+    'C  9002  BNA  1300  ATL  1500  1.00  739  2.00/10.00  2.00/  9.30  2', { checkIn: '20.30', tafb: '43.00' }))[0];
+  assert.deepStrictEqual(at('2300', '2.30', '35.30'), [0, 1]);
+  assert.deepStrictEqual(at('2330', '3.00', '35.00'), [0, 1], 'released at 00:00 sharp: still the evening before');
+  assert.deepStrictEqual(at('2346', '3.16', '34.44'), [1, 1], 'released after midnight');
+  assert.deepStrictEqual(at('0010', '3.40', '34.20'), [1, 1]);
 });
 
 test('landing and next departure on one date: that date', () => {

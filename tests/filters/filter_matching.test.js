@@ -26,6 +26,7 @@ function load(filters, withReasons) {
     console,
     appState: { occurrenceFilters: filters || [], bidPeriodStart: '2027-01-01', bidPeriodEnd: '2027-01-31' },
     pairingCheckInMins: (p) => p.ci, pairingCheckOutMins: (p) => p.co,
+    bidDays: (p) => p.days,
     pairingCheckInStation: (p) => p.ciStation, pairingCheckOutStation: (p) => p.coStation,
     pairingWorkStartStation: (p) => p.ciStation, pairingWorkEndStation: (p) => p.coStation,
     pairingLayovers: (p) => p.layovers || [],

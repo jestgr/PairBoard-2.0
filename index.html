@@ -5145,7 +5145,7 @@ PB.help = {
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
       { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
-      { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two pilots or deadhead.' },
+      { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
       { b: 'Filters', t: 'PBS bid, line by line. Layover On: night, city, length together.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] }
     ],
     calendar: [
@@ -8736,7 +8736,7 @@ function extraSort(kind, a, b) {                   // null: not one of them
   if (kind === 'checkin-asc') { var x = pairingCheckInMins(a), y = pairingCheckInMins(b); return (x == null ? 1e6 : x) - (y == null ? 1e6 : y); }
   return null;
 }
-function creditPerDay(p) { return p.days > 0 ? (p.creditHours || 0) / p.days : 0; }
+function creditPerDay(p) { var days = bidDays(p); return days > 0 ? (p.creditHours || 0) / days : 0; }
 function pairingCheckInMins(p) {
   if (!p.checkIn) return null;
   var s = String(p.checkIn).replace(':', '.').replace(/[^\d.]/g, '');
@@ -8760,6 +8760,7 @@ function pairingCheckOutMins(p) {
 }
 // Release time for "commutable, released by …": a release before `earlyFrom` (the pilot's choice) is the end of the
 // evening before (24:00 + its time), so it is late, not early. From that minute on it is a morning release.
+// 00:00 sharp is 24:00 whatever the choice: so PBS counts it.
 var COMMUTE_EARLY_DEFAULT = 2 * 60;
 // The pilot's choice in a Commutable filter's params; filters saved before it existed have none.
 function commuteEarlyFrom(params) {
@@ -8769,7 +8770,7 @@ function commuteEarlyFrom(params) {
 function lateNightMins(mins, earlyFrom) {
   if (mins == null) return null;
   var clock = mins % 1440;
-  return clock < earlyFrom ? clock + 1440 : clock;
+  return clock === 0 || clock < earlyFrom ? clock + 1440 : clock;
 }
 
 // ============================================================
@@ -8778,19 +8779,26 @@ function lateNightMins(mins, earlyFrom) {
 // period can hold two 30ths (30 Nov – 30 Dec), and "day 10" needs a month.
 // ============================================================
 
-// The calendar days a trip touches, as PBS counts them: from check-in to release (check-in + TAFB, base time). A release
-// at 00:00 or later is one more day (seen in real PBS data). The one place for a trip's length: it is written to p.days on
-// import and on loading, so the filters, calendars, clashes and carry-out all have it, saved packages too. Without a
-// check-in or TAFB: what the package's day letters say.
+// The calendar days a trip touches: from check-in to release (check-in + TAFB, base time). A release at 00:00 or later is
+// one more day, as in PBS's award list. It is written to p.days on import and on loading, so the calendars, clashes and
+// Prefer Off all have it, saved packages too. Without a check-in or TAFB: what the package's day letters say.
+// The bid conditions count a release at 00:00 sharp differently: bidDays().
 function tripLength(p) {
   var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
   return from == null || !(away > 0) ? p.days : Math.floor((from + away) / 1440) + 1;
 }
 
+// A trip's length in PBS's bid conditions (Pairing Length, Average Daily Credit / Block, Carry Out): a release at 00:00
+// sharp is the end of the day before, 24:00, not a new day. At 00:01 it is one, here and on the calendar.
+function bidDays(p) {
+  var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
+  return from != null && away > 0 && (from + away) % 1440 === 0 ? Math.max(1, p.days - 1) : p.days;
+}
+
 // ============================================================
 // RED-EYE — as PBS means it (PBS handbook; "redeye flight segment" in the contract). A leg is one when all are true:
 //   east      it goes east, the short way round the globe
-//   crew      a deadhead, or two pilots (more is augmented)
+//   crew      two pilots (more is augmented); a deadhead has no crew figure: block over 8:00 would carry three or more
 //   night     in the air at any moment 02:00–03:59 local time of where it is then (from the local departure to the local
 //             arrival time, the zones changing evenly on the way), or it leaves before 02:00 and lands at 02:00 or later
 //             in base time (the pilot's acclimated time isn't printed in a package)
@@ -8799,7 +8807,7 @@ function tripLength(p) {
 // true, false, or null: not known, because an airport or the crew figure is missing and the rest doesn't rule it out.
 // base: the airport the trip starts at. date: the leg's own, 'YYYY-MM-DD', for the clocks.
 function legIsRedeye(leg, base, date) {
-  if (leg.isGround || (!leg.isDH && leg.crew > 2)) return false;
+  if (leg.isGround || (leg.isDH ? faceMins(leg.block) > 480 : leg.crew > 2)) return false;
   var at = PB.airportsAt(), a = at[leg.depCity], b = at[leg.arrCity];
   var east = a && b ? ((b[0] - a[0] + 540) % 360) - 180 > 0 : null;
   if (east === false) return false;
@@ -8860,10 +8868,11 @@ function settleTrip(p, range) {
   return p;
 }
 // The nights of the layover between two duties, as days of the trip (0 = its first): [first, last]. In local time there:
-// from the date of landing to the day before the next departure; landing and departure on one date: that date.
+// from the date of the release (landing + 30 minutes; 00:00 sharp is still the evening before) to the day before the next
+// departure; release and departure on one date: that date. PBS counts from the release too, not from the landing.
 function layoverNights(d, next, start) {
-  var land = Math.floor(landsAt(d, start) / 1440), leave = d.restTime ? dayAfterRest(d, next, start) : next.offset;
-  return [land, Math.max(land, leave - 1)];
+  var free = Math.ceil((landsAt(d, start) + 30) / 1440) - 1, leave = d.restTime ? dayAfterRest(d, next, start) : next.offset;
+  return [free, Math.max(free, leave - 1)];
 }
 // When a duty's last leg lands, in minutes from 00:00 of the trip's first day, local time there.
 // The clock gains on every leg what the printed times say, over the date line by the zones.
@@ -9402,14 +9411,15 @@ function pairingWorkEndStation(p) {
   return pairingCheckOutStation(p);
 }
 
-// A duty's flight segments: flown and deadhead, without the ones by car
+// A duty's flight segments: flown and deadhead, without the ones by car. PBS's Duty Legs and Total Legs do count those
+// (pairingMaxDutyLegs, pairingTotalLegs).
 function flightLegs(day) { return ((day && day.legs) || []).filter(function(l) { return !l.isGround; }); }
 
 function pairingMaxDutyLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var maxL = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    var cnt = flightLegs(p.tripDays[i]).length;
+    var cnt = (p.tripDays[i].legs || []).length;
     if (cnt > maxL) maxL = cnt;
   }
   return maxL;
@@ -9425,7 +9435,7 @@ function pairingTotalLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var tot = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    tot += flightLegs(p.tripDays[i]).length;
+    tot += (p.tripDays[i].legs || []).length;
   }
   return tot;
 }
@@ -9472,12 +9482,13 @@ function layoverAsks(c) {
 function pairingFilterMatch(p, f) {
   var pr = f.params || {};
   if (f.type === 'pairing-length') {
-    if (f.subtype === 'lt')    return p.days < pr.value;
-    if (f.subtype === 'exact') return p.days === pr.value;
-    if (f.subtype === 'gt')    return p.days > pr.value;
-    if (f.subtype === 'min')   return p.days >= pr.min;
-    if (f.subtype === 'max')   return p.days <= pr.max;
-    if (f.subtype === 'range') return p.days >= pr.min && p.days <= pr.max;
+    var days = bidDays(p);
+    if (f.subtype === 'lt')    return days < pr.value;
+    if (f.subtype === 'exact') return days === pr.value;
+    if (f.subtype === 'gt')    return days > pr.value;
+    if (f.subtype === 'min')   return days >= pr.min;
+    if (f.subtype === 'max')   return days <= pr.max;
+    if (f.subtype === 'range') return days >= pr.min && days <= pr.max;
     return false;
   }
   if (f.type === 'credit') {
@@ -9530,12 +9541,12 @@ function pairingFilterMatch(p, f) {
     return false;
   }
   if (f.type === 'block-time' || f.type === 'avg-credit' || (f.type === 'pairing' && f.subtype === 'avg-daily-credit')) {
-    var hrs = f.type === 'block-time'
-      ? (f.subtype === 'avg-daily' ? (p.days > 0 ? (p.blockHours || 0) / p.days : 0) : (p.blockHours || 0))
-      : (f.type === 'avg-credit' ? (p.days > 0 ? (p.creditHours || 0) / p.days : 0) : (p.days > 0 ? p.creditHours / p.days : 0));
-    if (pr.op === 'min')   return hrs >= pr.min;
-    if (pr.op === 'max')   return hrs <= pr.max;
-    if (pr.op === 'range') return hrs >= pr.min && hrs <= pr.max;
+    // PBS cuts an average down to whole minutes before it compares: 6:35.7 is not > 006:35
+    var mins = Math.round(((f.type === 'block-time' ? p.blockHours : p.creditHours) || 0) * 60), lo = Math.round(pr.min * 60), hi = Math.round(pr.max * 60);
+    if (f.type !== 'block-time' || f.subtype === 'avg-daily') { var perDays = bidDays(p); mins = perDays > 0 ? Math.floor(mins / perDays) : 0; }
+    if (pr.op === 'min')   return mins >= lo;
+    if (pr.op === 'max')   return mins <= hi;
+    if (pr.op === 'range') return mins >= lo && mins <= hi;
     return false;
   }
   if (f.type === 'pairing-number') {
@@ -9543,7 +9554,7 @@ function pairingFilterMatch(p, f) {
     return pNums.has(String(p.number).toUpperCase());
   }
   if (f.type === 'pairing' && (f.subtype === 'checkin-time' || f.subtype === 'checkout-time')) {
-    var m = f.subtype === 'checkin-time' ? pairingCheckInMins(p) : pairingCheckOutMins(p);
+    var m = f.subtype === 'checkin-time' ? pairingCheckInMins(p) : lateNightMins(pairingCheckOutMins(p), 0);      // 00:00 sharp is 24:00
     if (m == null) return null;
     if (pr.op === 'before') return m < pr.mins;
     if (pr.op === 'after')  return m > pr.mins;
@@ -9723,7 +9734,7 @@ function applyOneOccurrenceFilter(f, surviving, p, cx) {
   }
   if (f.type === 'carry-out' && f.mode === 'avoid' && bpEnd) {
     surviving.forEach(function(startKey) {
-      var endD = occurrenceDate(startKey, tripLen - 1);
+      var endD = occurrenceDate(startKey, bidDays(p) - 1);
       if (endD > bpEnd) surviving.delete(startKey);
     });
   }

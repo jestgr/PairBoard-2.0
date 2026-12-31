@@ -1,6 +1,7 @@
 'use strict';
 
-// The Check-Out Time filter compares a clock time (00:00–23:59), as PBS does: a landing at 23:45 is a release at 00:15.
+// The Check-Out Time filter compares a clock time, as PBS does: a landing at 23:45 is a release at 00:15. A release at 00:00
+// sharp is 24:00, the end of the day before.
 // The dashboard's check-out chart and the bid text use the same time.
 
 const test = require('node:test');
@@ -29,15 +30,15 @@ const EDGES = ['23:59', '00:00', '00:15', '00:29', '00:30'];
 const at = (f) => EDGES.map((t) => c.pairingFilterMatch(released(mins(t)), f));
 
 test('release around midnight: before, after, between', () => {
-  assert.deepStrictEqual(at(before('05:00')), [false, true, true, true, true]);
-  assert.deepStrictEqual(at(after('20:00')), [true, false, false, false, false]);
-  assert.deepStrictEqual(at(between('00:00', '00:29')), [false, true, true, true, false]);
+  assert.deepStrictEqual(at(before('05:00')), [false, false, true, true, true]);
+  assert.deepStrictEqual(at(after('20:00')), [true, true, false, false, false]);
+  assert.deepStrictEqual(at(between('00:00', '00:29')), [false, false, true, true, false]);
   assert.deepStrictEqual(at(between('20:00', '23:59')), [true, false, false, false, false]);
   // the limit itself: before and after leave it out, between takes both ends
-  assert.deepStrictEqual(at(before('00:15')), [false, true, false, false, false]);
-  assert.deepStrictEqual(at(after('00:15')), [true, false, false, true, true]);
+  assert.deepStrictEqual(at(before('00:15')), [false, false, false, false, false]);
+  assert.deepStrictEqual(at(after('00:15')), [true, true, false, true, true]);
   assert.deepStrictEqual(at(before('00:00')), [false, false, false, false, false]);
-  assert.deepStrictEqual(at(after('23:59')), [false, false, false, false, false], 'nothing is later than 23:59');
+  assert.deepStrictEqual(at(after('23:59')), [false, true, false, false, false], 'only 24:00 is later than 23:59');
 });
 
 test('Avoid drops, and the trip without a landing time is not judged', () => {
@@ -53,7 +54,7 @@ test('every minute of the day: the filter does what its PBS line says', () => {
     assert.strictEqual(lines.length, 1);
     for (let m = 0; m < 1440; m++) {
       assert.strictEqual(c.pairingCheckOutMins(released(m)), m);
-      assert.strictEqual(c.pairingFilterMatch(released(m), f), lines[0].conditions.every((k) => holds(k, m)), clock(m));
+      assert.strictEqual(c.pairingFilterMatch(released(m), f), lines[0].conditions.every((k) => holds(k, m || 1440)), clock(m));
     }
   }
 });
@@ -61,7 +62,7 @@ test('every minute of the day: the filter does what its PBS line says', () => {
 test('Commutable keeps its own rule: every minute, limits and early-morning times', () => {
   for (const early of [undefined, 0, 1, 15, 30, 120, 300]) for (const limit of [0, 20, 300, 1200, 1439]) {
     const f = { type: 'commutable', mode: 'avoid', params: Object.assign({ checkOutBefore: limit }, early == null ? {} : { checkOutEarliest: early }) };
-    for (let m = 0; m < 1440; m++) assert.strictEqual(c.pairingFilterKeeps(released(m), f), m >= (early ?? 120) && m <= limit, `${clock(m)} early ${early} limit ${limit}`);
+    for (let m = 0; m < 1440; m++) assert.strictEqual(c.pairingFilterKeeps(released(m), f), m > 0 && m >= (early ?? 120) && m <= limit, `${clock(m)} early ${early} limit ${limit}`);
   }
 });
 

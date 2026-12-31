@@ -404,4 +404,11 @@
 - **Carry-out is written as `Carry Out > 0 days`**, not as credit: the filter goes by dates. Its warning that PBS goes by credit is gone, and so is `differs`, which only it used.
 - **Deadhead as first / last flight is a line now**: `(PairingStage Beginning)` / `(PairingStage End)`. "First or last" takes two lines; with another If on the line it can't be written.
 - **`deadheads: false` on a red-eye filter** = PBS's line without the bracket: only the ones flown. No screen sets it: the app has no place yet to paste a typed bid.
-- **A release at 00:00 sharp is one more day**: PBS counts it so in real data. Replaces "00:00 exactly is not a new day" of v2.0.34. The trip's small calendar gives that day a sliver, so it can be seen.
+- **A release at 00:00 sharp is one more day** on the calendar, for clashes and Prefer Off (not in the bid conditions, see below). Replaces "00:00 exactly is not a new day" of v2.0.34. The trip's small calendar gives that day a sliver, so it can be seen.
+- **Two lengths, from PBS's own counts (Office Manager)**: `p.days` for the calendar, clashes and Prefer Off; `bidDays(p)` for Pairing Length, Average Daily Credit / Block and Carry Out. They differ only for a release at 00:00 sharp, which the bid conditions count as 24:00 of the day before. So a card can say 4-day while "Pairing Length = 3" finds the trip. Sorting by credit per day goes with the filter.
+- **Prefer Off keeps the new date occupied**: there is no proof either way, and this way a pilot doesn't count on a day off that may not be one.
+- **Check-out at 00:00 sharp is 24:00 in the Check-Out Time and Commutable filters and in the dashboard's commutable count**, also with "early-morning release OK from 00:00": PBS removes that trip with `Check-Out Time > 20:00`. The dashboard's check-out chart keeps the clock time.
+- **A layover's nights count from the release**, landing + 30 minutes as everywhere in the app; at 00:00 sharp still the evening before, like the trip's own release. Replaces "from the date of landing". Alt: + 15 minutes, which also fits PBS's counts: a second release time in one app.
+- **Daily averages are cut down to whole minutes** before they are compared, so filter and PBS line agree on the minute.
+- **A ground leg counts in Duty Legs and Total Legs only**; landings, first / last deadhead, red-eye and the card's dots leave it out, as before.
+- **A deadhead with block over 8:00 is no red-eye**: that flight carries three or more pilots. 8:00 sharp still is one.

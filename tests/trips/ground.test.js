@@ -1,6 +1,6 @@
 'use strict';
 
-// "DH LIMO … GND": by car to another airport. Shown, but no flight segment and no block.
+// "DH LIMO … GND": by car to another airport. Shown, but no flight segment and no block. PBS counts it in Duty Legs and Total Legs.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -18,9 +18,11 @@ test('kept as a ground deadhead, however the two words are spaced; flight and ai
   }
 });
 
-test('not a flight segment, not a deadhead flight, no red-eye', () => {
+test('a leg for Duty Legs and Total Legs, but no landing, no deadhead flight, no red-eye', () => {
   const [p] = c.trips(trip(LINES, { checkIn: '9.00', tafb: '10.30' }));
-  assert.deepStrictEqual([c.pairingMaxDutyLegs(p), c.pairingTotalLegs(p), p.containsDH, p.containsRedeye, p.redeyeUnknown], [2, 2, false, false, 0]);
+  assert.deepStrictEqual([c.pairingMaxDutyLegs(p), c.pairingTotalLegs(p), p.containsDH, p.containsRedeye, p.redeyeUnknown], [3, 3, false, false, 0]);
+  const legs = (subtype, op, value) => c.pairingFilterMatch(p, { type: 'legs', subtype, params: { op, value } });
+  assert.deepStrictEqual([legs('duty-legs', 'gt', 2), legs('duty-legs', 'lt', 3), legs('total-legs', 'exact', 3), legs('total-legs', 'exact', 2)], [true, false, true, false]);
   assert.strictEqual(c.pairingFilterMatch(p, { type: 'landings-in', params: { stations: ['BED'] } }), false);
   const [first] = c.trips(trip(['A  ' + LIMO, ...LINES.slice(2)], { checkIn: '12.30', tafb: '7.00' }));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(c.deadheadEnds(first))), { front: false, back: false });

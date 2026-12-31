@@ -31,7 +31,8 @@ const onDashboard = (at, f) => {      // check-in is always fine here, so a trip
   return c.commute([released(at)], 0, f.params.checkOutBefore, early == null ? 120 : early).both === 1;
 };
 // what PBS does with the lines: a trip that matches one Avoid line is gone
-const holds = (k, at) => k.op === '<' ? mins(at) < k.value : k.op === '>' ? mins(at) > k.value : assert.fail(k.op);
+const out = (at) => mins(at) || 1440;      // PBS: 00:00 sharp is 24:00
+const holds = (k, at) => k.op === '<' ? out(at) < k.value : k.op === '>' ? out(at) > k.value : assert.fail(k.op);
 const inBid = (at, lines) => !lines.some((l) => l.conditions.every((k) => k.prop === 'checkout-time' && holds(k, at)));
 const lines = (f) => c.PB.bid.linesFromFilter(f).lines;
 const everywhere = (at, f) => {
@@ -50,9 +51,9 @@ test('limit 20:00: the brief\'s release times', () => {
 
 test('both ends count to the minute, and every minute of the day has one answer', () => {
   assert.deepStrictEqual(['20:00', '20:01', '04:59', '05:00'].map((x) => everywhere(x, filter(300))), [true, false, false, true]);
-  assert.deepStrictEqual(['00:00', '00:15', '23:59'].map((x) => everywhere(x, filter(0))), [true, true, false], 'landing before midnight, released after it');
+  assert.deepStrictEqual(['00:00', '00:15', '23:59'].map((x) => everywhere(x, filter(0))), [false, true, false], '24:00 is late, 00:15 is after midnight');
   for (const early of [undefined, 0, 1, 120, 300]) {
-    for (let m = 0; m < 1440; m++) assert.strictEqual(everywhere(clock(m), filter(early)), m >= (early ?? 120) && m <= 1200, clock(m));
+    for (let m = 0; m < 1440; m++) assert.strictEqual(everywhere(clock(m), filter(early)), m > 0 && m >= (early ?? 120) && m <= 1200, clock(m));
   }
 });
 
