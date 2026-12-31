@@ -128,7 +128,8 @@ test('every ⋯ action is decided', () => {
 
 // ── what a pilot who never saw My Bid's month must find ──
 const MUST = {
-  month: ['PBS filled this in', 'PBS forced this trip', 'An estimate', 'Regular lines only'],
+  loop: ['What I want', 'My seniority', 'A typical month', 'Change one thing'],
+  month: ['Typical', 'PBS filled this in', 'PBS forced this trip', 'An estimate', 'Regular lines only'],
   legal: ['Rest', 'Duty', 'Flying', 'Last month', 'Not a legality check'],
 };
 test('the month in My Bid is explained: no entry missing, the limits as the engine has them', () => {

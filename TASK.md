@@ -9,7 +9,7 @@ Only legal months; the category builds its month first; My Bid is a loop: what I
 - [x] 1 Legal: 31 h free in a row within 168 h before every FDP, 60 FDP hours in 168, 100 flight hours in 672; carry-in counts; a line under the month
 - [x] 2 Engine: 40 draws of the whole category per package, read at a place; a forced trip; never blocks
 - [x] 3 Numbers in one block apart from the engine; an unknown factor is skipped and reported by the tests
-- [ ] 4 My Bid: the loop, undo of 10 named steps that survives a reload, typical month, full trip card
+- [x] 4 My Bid: the loop, undo of 10 named steps that survives a reload, typical month, full trip card
 - [ ] 5 Dots: bid line, day, trip; one scale red to green, with words
 - [ ] 6 Card: "In Dec: credit" by the local date
 - [ ] 7 Help in Settings, in the same commit as each change (brief changed 31 Dec): how to use the loop and undo; the dots; typical, "PBS filled this in", "PBS forced this trip"; the three legal limits, no legality check for real flying; limits of the estimate. Old simulator lines out. The help test fails when an entry is missing
@@ -20,5 +20,6 @@ Only legal months; the category builds its month first; My Bid is a loop: what I
 - [x] 1 legal: checked with the OM's far168.js on 2,000 months here: under 31 h 539 before, 0 now; all complete, same speed
 - [x] 3 numbers: all 17,955 factor values of the package here equal the OM's factors.js
 - [x] 2 engine: 40 draws in 30 ms here (399 trips); every month complete at every seniority; Dec 25 off when asked at rank 10 / 60 / 90 / 115 / 140 of 180: 100 / 100 / 100 / 33 / 26 %
+- [x] 4 loop: undo to the start, over a reload, gives the same bid in the browser
 
 ## Open questions

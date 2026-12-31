@@ -249,9 +249,32 @@ test('"complete line possible" is right to the minute', () => {
   }
 });
 
-test('how often, as a word', () => {
-  const x = (...list) => ({ trips: list.map((id) => ({ trip: { id } })) });
-  const t = sim.tally([x('A', 'B'), x('A'), x('A', 'B'), x('A', 'C'), x('C')].concat(Array(5).fill(x('A'))));
-  assert.deepStrictEqual(['A', 'B', 'C'].map((k) => Math.round(100 * t[k])), [90, 20, 20]);
-  assert.deepStrictEqual([0.75, 0.74, 0.25, 0.24].map(sim.often), ['often', 'sometimes', 'sometimes', 'rarely']);
+// Four trips of a day; off, avoid and award lines, and what 4 made-up months say about them
+const outcome = (lines, list, more) => {
+  const trips = [1, 2, 3, 4].map((d) => trip(d, d, 1, 5)), s = setup(trips, lines, more), byId = Object.fromEntries(trips.map((t) => [t.id, t]));
+  return sim.outcome(s, list.map((m, i) => Object.assign({ full: true, group: 0, seed: i + 1, lines: [] }, m, { trips: (m.ids || []).map((id) => ({ trip: byId[id], line: 'pbs' })) })));
+};
+const share = (o) => o.lines.map((l) => l.share);
+
+test('share: the asked days that are off, the months with such a trip, how often an Avoid is honored', () => {
+  const st = (state) => [{ n: 1, kind: 'x', state }];
+  assert.deepStrictEqual(share(outcome([off(1, [1, 2])], [{ ids: [1, 2], lines: st('denied') }, { ids: [1], lines: st('partly') }, { ids: [3], lines: st('honored') }, { ids: [2], lines: st('partly') }])), [0.5]);
+  const award = [{ n: 1, kind: 'award', fits: (t) => t.id === '3' }], avoid = [{ n: 1, kind: 'avoid', fits: (t) => t.id === '3' }];
+  // the trip can come from another line, or be filled in by PBS: the pilot has it
+  assert.deepStrictEqual(share(outcome(award, [{ ids: [3], lines: st('gone') }, { ids: [1], lines: st('gone') }, { ids: [3], lines: st('awarded') }, { ids: [2], lines: st('no fit') }])), [0.5]);
+  // a clean-up Avoid below the Award lines is honored although such a trip is there from above
+  assert.deepStrictEqual(share(outcome(avoid, [{ ids: [3], lines: st('honored') }, { ids: [3], lines: st('honored') }])), [1]);
+});
+
+test('a line most months never get to has no share', () => {
+  const a = [{ n: 1, kind: 'award', fits: () => true }], late = { lines: [{ n: 1, kind: 'award', state: 'not reached' }] }, read = { ids: [1], lines: [{ n: 1, kind: 'award', state: 'awarded' }] };
+  assert.deepStrictEqual(share(outcome(a, [late, late, late, read])), [null]);
+  assert.deepStrictEqual(share(outcome(a, [late, read, read, read])), [0.75]);
+});
+
+test('the typical month comes first, the odd one last, one that is not full never', () => {
+  const m = (credit, more) => Object.assign({ credit }, more), o = outcome([], [m(6000), m(4500), m(4520), m(4540), m(4520, { full: false })]);
+  assert.strictEqual(o.months.length, 4);
+  assert.strictEqual(o.months[0].credit, 4540);
+  assert.strictEqual(o.months[3].credit, 6000);
 });

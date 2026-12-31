@@ -460,3 +460,8 @@
 - **On a day where nothing fits the next pilot, the next-fullest day is tried**; the reference stops there.
 - **Forced trip: only the one day with the highest pressure**, as briefed; when no open trip of that day fits the days taken or the legal rules, none is forced.
 - **Help got subjects of their own below the screens** (`PB.help.about`): five lines a screen weren't enough for what a new pilot must find. Same limits: 12 words a line, 5 lines a subject.
+- **No button "Use my Pairings filters"**: Pairings and My Bid already share one filter list, so filters set in Pairings are in My Bid at once and the button would do nothing.
+- **Undo keeps the bid as it was before each change** (lines and PBS options), 20 steps, in the browser's storage with the package's name and period. Another package starts with none. Seniority and credit window are no steps. A line added from ⋯ in Pairings is a step ("a change made in Pairings"); a star or avoid is one only when tapped on My Bid. Alt: store the opposite of each change; more code and easier to get wrong.
+- **The typical month** = of the 40 the one with the smallest distance to the means: each line's share, weekend days off, credit (20 hours counts as one whole line). Only full months. "Another" goes on in that order and round again.
+- **"Hard to get" names one line**, the lowest share under a half.
+- **A line's share**: Days off = mean part of the asked days that are off (a date after the period counts only when the pilot named it); Avoid = honored, of the months that get to it; Award = months with such a trip, whichever line brought it. Reached in fewer than half of the months: no share.

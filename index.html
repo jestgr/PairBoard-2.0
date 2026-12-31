@@ -2278,22 +2278,20 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .mybid .btn, .bid-sheet .btn { height:44px; }
 .mybid .card__title { font-size:16px; }
 .bid-list { list-style:none; margin:0 0 14px; padding:0; }
-.bid-line { display:flex; gap:6px; padding:12px 0 6px; border-bottom:1px solid var(--border-subtle); }
-.bid-line:first-child { padding-top:0; }
-.bid-line.bid-new { margin:0 -10px; padding:10px 10px 4px; background:var(--warning-bg); border-radius:8px; }
+.bid-line { border-bottom:1px solid var(--border-subtle); }
+.bid-open { display:flex; align-items:center; gap:8px; width:100%; min-height:56px; padding:10px 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.bid-says { padding-left:28px; }
+.bid-edit { flex:none; font-size:14px; color:var(--text-secondary); text-decoration:underline; text-underline-offset:3px; }
+.bid-moves { display:flex; gap:8px; } .bid-moves .btn { flex:1; }
+.bid-remove { color:#B3261E; } [data-theme="dark"] .bid-remove { color:#FF8078; }
+.bid-line.bid-new { margin:0 -10px; padding:0 10px; background:var(--warning-bg); border-radius:8px; }
 .bid-n { flex:none; width:20px; font-weight:700; line-height:1.4; color:var(--text-tertiary); }
 .bid-body { flex:1; min-width:0; }
+.bid-body > span { display:block; }
 .bid-text { font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
 .bid-kind { color:#6b21a8; } .bid-award { color:#17733A; } .bid-avoid { color:#B3261E; }
 [data-theme="dark"] .bid-kind { color:#C4B5FD; } [data-theme="dark"] .bid-award { color:#30D158; } [data-theme="dark"] .bid-avoid { color:#FF8078; }
-.bid-foot { display:flex; align-items:center; justify-content:space-between; gap:4px; }
-.bid-count { font-size:13px; line-height:1.3; color:var(--text-secondary); }
-.bid-count span { white-space:nowrap; margin-right:6px; }
-.bid-acts { display:flex; flex:none; margin-left:auto; }
-.bid-acts button { width:40px; height:44px; padding:0; border:0; background:none; color:var(--text-secondary); font-size:16px; cursor:pointer; border-radius:8px; }
-@media (min-width: 390px) { .bid-acts button { width:44px; } }
-.bid-acts button:hover { background:var(--bg-hover); }
-.bid-acts button:disabled { opacity:.3; cursor:default; }
+.bid-count { font-size:13px; line-height:1.4; color:var(--text-secondary); }
 .bid-say { margin:0 0 8px; padding-left:9px; border-left:3px solid #E6A817; font-size:13px; line-height:1.4; color:var(--text-secondary); }
 .bid-say .btn { display:block; margin-top:6px; }
 .bid-ask { display:flex; gap:8px; }
@@ -2304,7 +2302,10 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .bid-foot-note { margin:12px 0 0; font-size:13px; color:var(--text-secondary); }
 .bid-foot-note:empty { display:none; }
 .bid-files { display:flex; flex-wrap:wrap; justify-content:space-between; padding:4px 12px; border-top:1px solid var(--border-subtle); }
-.bid-undo { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; padding:4px 4px 4px 12px; border-radius:8px; background:var(--bg-subtle); font-size:14px; }
+#pb-bid-undo { position:sticky; z-index:5; bottom:calc(8px + var(--safe-bottom, 0px)); margin-top:14px; }
+#pb-bid-undo[hidden] { display:none; }
+#pb-bid-undo .btn { width:100%; background:var(--bg-elevated); box-shadow:var(--shadow-lg); }
+#pb-bid-undo span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bid-sheet { display:grid; gap:12px; }
 /* Simulate my month */
 #pb-sim > .card { margin-top:14px; }
@@ -2332,6 +2333,8 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sim-last { width:calc(100% - 2px); border-radius:0 7px 7px 0; }
 .sim-first.sim-last { width:calc(100% - 4px); border-radius:7px; }
 .sim-bar[aria-pressed="true"] { box-shadow:inset 0 -4px 0 #E6A817; }
+#sim-result .card__header .btn { height:44px; }
+.sim-usual { margin:0 0 12px; padding-left:9px; border-left:3px solid #E6A817; font-size:15px; line-height:1.4; }
 .sim-facts { margin:10px 0 12px; font-size:14px; color:var(--text-secondary); }
 #sim-trip { margin-top:16px; }
 .sim-why { margin-bottom:8px; padding-left:9px; border-left:3px solid #E6A817; font-size:15px; line-height:1.4; }
@@ -5228,11 +5231,11 @@ PB.help = {
       { b: 'Filters', t: 'how many lines My Bid has; opens it.', at: [['No Filters', 'id="pb-filter-label"']] }
     ],
     bid: [
-      { b: 'Lines', t: 'what you want, most important first; trips each one catches.' },
-      { b: '▲ ▼ ✎ ✕', t: 'move, edit, add a condition, split, remove. Undo helps.', at: [['Undo', 'onclick="window.pbUndoBid()"'], ['+ Add a condition', 'onclick="window.pbAddIf(']] },
+      { b: 'Lines', t: 'most important first; trips each one catches.' },
+      { b: 'Tap a line', t: 'edit, Avoid or Award, move, split, remove.', at: [['▲ Move up', "', -1)\"' + (idx"], ['▼ Move down', "', 1)\"' + (idx"], ['✕ Remove this line', 'bid-remove" onclick'], ['+ Add a condition', 'onclick="window.pbAddIf(']] },
+      { b: 'Undo', t: '↶ takes back your last changes, one by one.' },
       { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
-      { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] },
-      { b: 'Simulate my month', t: 'a possible, legal month at your seniority; an estimate.', at: [['Simulate my month', 'btn--block" data-go>']] }
+      { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] }
     ],
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
@@ -5272,7 +5275,14 @@ PB.help = {
   },
   // Subjects of their own, below the screens
   about: [
+    { id: 'loop', title: 'Try out your bid', steps: true, lines: [
+      { b: 'What I want', t: '+ Add Filter, or set filters in Pairings.', at: [['What I want', 'card__title">What I want<'], ['+ Add Filter', 'onclick="window.pbShowFilterTypes()">+']] },
+      { b: 'My seniority', t: 'move the slider to your place.', at: [['My seniority', 'card__title">My seniority<']] },
+      { b: 'A typical month', t: 'tap a trip. ↻ Another shows the next month.', at: [['A typical month', "Another month you could get'"], ['↻ Another', 'btn--secondary" data-again']] },
+      { b: 'Change one thing', t: 'and look again. ↶ Undo takes it back.' }
+    ] },
     { id: 'month', title: 'The month in My Bid', lines: [
+      { b: 'Typical', t: 'closest to what usually happens. Not a promise.' },
       { b: 'PBS filled this in', t: 'no Award line brought a trip here.', at: [['PBS filled this in.', "return '<b>PBS filled this in."]] },
       { b: 'PBS forced this trip', t: 'too few pilots were left for that day.', at: [['PBS forced this trip:', "return '<b>PBS forced this trip:"]] },
       { b: 'An estimate', t: 'from general patterns. Rough on 330, 350 and 765.' },
@@ -5320,7 +5330,7 @@ PB.helpCard = (function() {
       PB.menu().filter(function(m) { return PB.help.screens[m.id]; }).map(function(m) {
         return block(m.id, m.title, lines(PB.help.screens[m.id], 'ul'), false, m);
       }).join('') +
-      PB.help.about.map(function(a) { return block(a.id, a.title, lines(a.lines, 'ul'), false); }).join('') +
+      PB.help.about.map(function(a) { return block(a.id, a.title, lines(a.lines, a.steps ? 'ol' : 'ul'), false); }).join('') +
       block('good', 'Good to know', lines(PB.help.good, 'ul'), false) +
       '</div></details>';
   }
@@ -9238,7 +9248,7 @@ function updateRatingDOMForPairing(num) {
 
 function cycleFavorite(num, e) {
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-  var cur = getFavoriteTier(num);
+  var cur = getFavoriteTier(num), was = { tier: cur, avoid: isAvoided(num) };
   if (cur === 0) {
     appState.favorites.set(num, 1); // Tier 1: Green / Best
     if (appState.avoided) appState.avoided.delete(num);
@@ -9261,6 +9271,7 @@ function cycleFavorite(num, e) {
   if (PB.modules.active() && PB.modules.active().id === 'calendar') {
     setTimeout(function() { renderCalendar(); }, 50);
   }
+  if (PB.myBid) PB.myBid.rated(num, was);
 }
 
 function toggleFavorite(num, e) {
@@ -9269,6 +9280,7 @@ function toggleFavorite(num, e) {
 
 function toggleAvoid(num, e) {
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+  var was = { tier: getFavoriteTier(num), avoid: isAvoided(num) };
   if (isAvoided(num)) {
     appState.avoided.delete(num);
   } else {
@@ -9289,6 +9301,14 @@ function toggleAvoid(num, e) {
   if (PB.modules.active() && PB.modules.active().id === 'calendar') {
     setTimeout(function() { renderCalendar(); }, 50);
   }
+  if (PB.myBid) PB.myBid.rated(num, was);
+}
+// Back to what it was (Undo in My Bid)
+function setRating(num, tier, avoid) {
+  if (tier) ensureFavoritesMap().set(num, tier); else ensureFavoritesMap().delete(num);
+  if (avoid) ensureAvoidedSet().add(num); else ensureAvoidedSet().delete(num);
+  updateRatingDOMForPairing(num);
+  debouncedSaveRatings();
 }
 var _favFilterActive = false;
 function toggleFavFilter() {
@@ -10162,7 +10182,7 @@ function simGroups(filters, options, pairings, range) {
   var off = function(f) {
     var pr = f.params || {}, out = [], d, iso = function(k) { return PB.bid.isoFromKey(k, periodStart); };
     if (f.subtype === 'dow') (pr.dows || []).forEach(function(w, i) {      // its dates in this bid period come before those a trip runs into
-      for (d = simDay(periodStart); d < last + longest; d++) if ((d + 4) % 7 === w) out.push(date(new Date(d * 864e5).toISOString().slice(0, 10), i * 2 + (d > last ? 1 : 0)));
+      for (d = simDay(periodStart); d < last + longest; d++) if ((d + 4) % 7 === w) out.push(Object.assign(date(new Date(d * 864e5).toISOString().slice(0, 10), i * 2 + (d > last ? 1 : 0)), { late: d > last }));
     });
     else if (f.subtype === 'range') {
       for (d = simDay(iso(pr.start)); d <= simDay(iso(pr.end)); d++) out.push(date(new Date(d * 864e5).toISOString().slice(0, 10)));
@@ -12665,6 +12685,9 @@ PB.pairings.simInput           = simInput;
 PB.pairings.simTrips           = simTrips;
 PB.pairings.simTaken           = simTaken;
 PB.pairings.simCrew            = simCrew;
+PB.pairings.setRating          = setRating;
+PB.pairings.getFavoriteTier    = getFavoriteTier;
+PB.pairings.isAvoided          = isAvoided;
 PB.pairings.simFactors         = simFactors;
 PB.pairings.SIM_FACTORS        = SIM_FACTORS;
 PB.pairings.simCategory        = simCategory;
@@ -12877,6 +12900,7 @@ PB.modules.register({
     appState.excludedOccurrences.get(pNum).add(startDk);
     saveExcludedOccurrences();
     applyFilters();
+    if (PB.myBid) PB.myBid.dated(pNum, startDk, false);
   }
 
   function restoreOccurrence(pNum, startDk) {
@@ -12886,6 +12910,7 @@ PB.modules.register({
     if (s.size === 0) appState.excludedOccurrences.delete(pNum);
     saveExcludedOccurrences();
     applyFilters();
+    if (PB.myBid) PB.myBid.dated(pNum, startDk, true);
   }
 
   // Public API for filter section
@@ -18414,7 +18439,7 @@ PB.sim = (function() {
         return { type: g.type || 'pairing', cssn: !!g.cssn, lines: g.lines.map(function(l) {
           var out = Object.assign({}, l);
           if (l.fits) out.fits = marks(l.fits);
-          if (l.options) out.options = l.options.map(function(o, i) { return { label: o.label, rank: o.rank == null ? i : o.rank, fits: marks(o.fits) }; });
+          if (l.options) out.options = l.options.map(function(o, i) { return { label: o.label, rank: o.rank == null ? i : o.rank, late: !!o.late, fits: marks(o.fits) }; });
           if (l.ordered) out.place = trips.map(function(t) { var i = l.ordered.indexOf(t.id); return i < 0 ? 1e9 : i; });
           return out;
         }) };
@@ -18599,16 +18624,46 @@ PB.sim = (function() {
     return r ? Object.assign({ seed: seed, full: true, group: -1 }, r) : { seed: seed, full: false, group: -1, trips: [], credit: s.had, lines: [] };
   }
 
-  // How often a trip came up in many runs, as a word: the shares themselves come out too high
-  function often(share) { return share >= 0.75 ? 'often' : share >= 0.25 ? 'sometimes' : 'rarely'; }
-  function tally(months) {
-    var out = {};
-    months.forEach(function(m) { m.trips.forEach(function(x) { out[x.trip.id] = (out[x.trip.id] || 0) + 1 / months.length; }); });
-    return out;
+  // What many months say about each line of the bid, by its n: { n, kind, share, of }. off: the mean share of the asked days that are off (of = how
+  // many are asked); avoid: how often PBS honors it, of the months that get to it; award: the months with at least one such trip.
+  // share null: the month is usually full before the line is read. And weekend = { off, of } days, credit: the means.
+  function outcome(s, all) {
+    var months = all.filter(function(m) { return m.full; }), n = months.length || 1, at = {}, g = s.groups[0] && s.groups[0].type !== 'reserve' ? s.groups[0].lines : [], lines = [], by = {};
+    s.trips.forEach(function(t, i) { at[t.id] = i; });
+    var mean = function(of) { return months.reduce(function(a, m) { return a + of(m); }, 0) / n; };
+    g.forEach(function(l) { if (l.kind === 'set' || l.n === 'stop') return; if (!by[l.n]) lines.push(by[l.n] = { n: l.n, kind: l.kind, parts: [] }); by[l.n].parts.push(l); });
+    var each = months.map(function(m) {
+      var state = {};
+      if (m.group === 0) m.lines.forEach(function(r) { (state[r.n] = state[r.n] || []).push(r.state); });
+      return lines.map(function(x) {
+        var got = state[x.n] || ['denied'], here = function(fits) { return m.trips.some(function(y) { return fits[at[y.trip.id]]; }); };
+        var asked = x.kind === 'off' ? [].concat.apply([], x.parts.map(function(l) { return l.options; })).filter(function(o) { return !o.late; }) : null;
+        if (asked) x.of = asked.length;
+        return { late: got.every(function(t) { return t === 'not reached'; }),
+          got: asked ? asked.filter(function(o) { return !here(o.fits); }).length / Math.max(1, asked.length) : x.kind === 'award' ? +x.parts.some(function(l) { return here(l.fits); }) : +got.every(function(t) { return t === 'honored'; }) };
+      });
+    });
+    var out = lines.map(function(x, i) {
+      var read = each.filter(function(e) { return !e[i].late; }), use = x.kind === 'avoid' ? read : each;
+      return { n: x.n, kind: x.kind, of: x.of, share: !each.length || read.length < each.length / 2 ? null : use.reduce(function(a, e) { return a + e[i].got; }, 0) / use.length };
+    });
+    var free = weekendOff(s, months), credit = mean(function(m) { return m.credit; }), off = free.off.reduce(function(a, b) { return a + b; }, 0) / n;
+    // the months in order: first the one closest to what usually happens
+    var far = months.map(function(m, k) {
+      var d = Math.pow((m.credit - credit) / 1200, 2) + Math.pow((free.off[k] - off) / Math.max(1, free.of), 2);
+      out.forEach(function(l, i) { if (l.share != null) d += Math.pow(each[k][i].got - l.share, 2); });
+      return { m: m, d: d };
+    });
+    return { lines: out, credit: credit, weekend: { off: off, of: free.of }, months: far.sort(function(a, b) { return a.d - b.d || a.m.seed - b.m.seed; }).map(function(x) { return x.m; }) };
+  }
+  function weekendOff(s, months) {
+    var days = [], c = s.crew;
+    if (c) for (var d = c.first; d < c.first + c.days; d++) if ((d + 4) % 7 % 6 === 0 && !s.taken.some(function(t) { return t.start < (d + 1) * 1440 && t.end > d * 1440; })) days.push(d);
+    return { of: days.length, off: months.map(function(m) { return days.filter(function(d) { return !m.trips.some(function(x) { return x.trip.day <= d && d < x.trip.day + x.trip.days; }); }).length; }) };
   }
 
   return { CATEGORIES: CATEGORIES, DRAWS: DRAWS, category: category, windowOf: windowOf, position: position, placeOf: placeOf, curve: curve, taste: taste, crew: crew, drawing: drawing, draw: draw,
-    pressure: pressure, legal: legal, LEGAL: LEGAL, random: random, setup: setup, run: run, tally: tally, often: often };
+    pressure: pressure, legal: legal, LEGAL: LEGAL, random: random, setup: setup, run: run, outcome: outcome };
 })();
 
 // ============================================================
@@ -18641,12 +18696,13 @@ PB.simDraws = (function() {
 
 // ============================================================
 // SIMULATE MY MONTH, THE PAGE (PB.simPage) — the lower part of My Bid: seniority, a month from PB.sim, the trip cards with the reason.
-// The bid itself is untouched: a line added or changed runs the same month (seed) again, "Run again" draws a new one.
+// It runs by itself after every change to the bid, the seniority or a setting: the bid on the 40 draws of the category. Of those 40 months the one
+// closest to what usually happens is shown, "Another" shows the next closest.
 // ============================================================
 PB.simPage = (function() {
   var RUNS = 40, STEP = 12;                        // how often in the background; milliseconds at a time
   var COLORS = ['#2563A8', '#A3541A', '#2B7A53', '#7A4AA5', '#A83258', '#4F6470'];
-  var box = null, seed = 0, month = null, input = null, engine = null, known = '', words = null, sel = null, timer = null, months = [];
+  var box = null, month = null, input = null, engine = null, known = '', sel = null, timer = null, months = [], told = null, at = 0;
 
   function state() { return window._appStateRef || {}; }
   function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
@@ -18658,7 +18714,7 @@ PB.simPage = (function() {
   function saved() { return PB.settings.get('simulator', {}) || {}; }
   function own() {
     var name = PB.pairings.simCategory(), o = saved()[name] || {}, cat = PB.sim.category(name), same = o.period === state().bidPeriodStart;
-    return { cat: cat, rank: Math.max(1, Math.min(cat.pilots, o.rank || Math.round(cat.pilots * 0.4))), window: same && o.window || null, credit: same && o.credit != null ? o.credit : null };
+    return { cat: cat, set: !!o.rank, rank: Math.max(1, Math.min(cat.pilots, o.rank || Math.round(cat.pilots * 0.4))), window: same && o.window || null, credit: same && o.credit != null ? o.credit : null };
   }
   function keep(change) {
     var all = Object.assign({}, saved()), name = PB.pairings.simCategory(), o = all[name] || {};
@@ -18670,36 +18726,37 @@ PB.simPage = (function() {
   // Everything a month depends on, to see a change
   function print() {
     var s = state(), list = function(m) { return m ? Array.from(m).map(function(x) { return x && x[1] instanceof Set ? [x[0], Array.from(x[1])] : x; }) : []; }, o = own();
-    return JSON.stringify([PB.pairings.simCategory(), s.bidPeriodStart, (s.pairings || []).length, s.occurrenceFilters, s.bidOptions, list(s.favorites), list(s.avoided), list(s.excludedOccurrences), list(s.preAwards), o.rank, o.window, o.credit]);
+    return JSON.stringify([PB.pairings.simCategory(), s.pdfName, s.bidPeriodStart, (s.pairings || []).length, s.occurrenceFilters, s.bidOptions, list(s.favorites), list(s.avoided), list(s.excludedOccurrences), list(s.preAwards), o.rank, o.window, o.credit]);
   }
 
-  function go(again) {
-    var now = print();
+  function go() {
+    var o = own(), now = print();
     if (now !== known) {
-      var o = own();
       input = PB.pairings.simInput({ rank: o.rank, window: o.window, credit: o.credit });
       if (!input) return;
-      engine = PB.sim.setup(input); known = now; words = null; months = [];
+      engine = PB.sim.setup(input); known = now; months = []; told = null; at = 0;
     }
-    if (again || !seed) seed = 1 + (again && seed ? seed % RUNS : 0);
     clearTimeout(timer);
     PB.simDraws.start(count);
   }
 
-  // The 40 runs, a few milliseconds at a time, each on its own draw. The first month is on the page after one draw.
+  // The 40 months, a few milliseconds at a time, each on its own draw. While the draws are still being made the first month is there already.
   function count() {
     var s = engine, until = performance.now() + STEP, have = PB.simDraws.count();
     clearTimeout(timer);
-    if (!s) return;
+    if (!s || told) return;
     while (months.length < have && performance.now() < until) months.push(PB.sim.run(s, months.length + 1));
-    var m = months[seed - 1] || months[0];
-    if (m && m !== month) {
-      month = m;
-      if (!month.trips.some(function(x) { return x.trip.id === sel; })) sel = month.trips.length ? month.trips[0].trip.id : null;
-      draw();
+    if (months.length >= RUNS) { told = PB.sim.outcome(s, months); show(told.months[0] || months[0]); }
+    else {
+      var first = months.filter(function(m) { return m.full; })[0];
+      if (have < RUNS && first && (!month || month.of !== s)) show(first);
+      if (months.length < have) timer = setTimeout(count, 0);
     }
-    if (months.length < have) timer = setTimeout(count, 0);
-    else if (have >= RUNS) { words = PB.sim.tally(months); drawWhy(); }
+  }
+  function show(m) {
+    month = Object.assign({ of: engine }, m);
+    if (!month.trips.some(function(x) { return x.trip.id === sel; })) sel = null;      // its card closes with it
+    draw();
   }
 
   // ---- words ----
@@ -18744,6 +18801,14 @@ PB.simPage = (function() {
     return out;
   }
 
+  // "Usually 5 of 8 weekend days off and about 78 hours. Hard to get: Dec 25 off."
+  function usually() {
+    if (!told) return 'Working out what usually happens…';
+    var w = told.weekend, hard = told.lines.filter(function(l) { return l.share != null && l.share < 0.5; }).sort(function(a, b) { return a.share - b.share; })[0], f = hard && state().occurrenceFilters[hard.n - 1];
+    var name = !hard ? '' : f ? PB.bidLineName(f) : hard.n === 'star' ? 'your ★ trips' : hard.n === 'avoided' ? 'staying off your ⊘ trips' : '';
+    return 'Usually ' + (w.of ? '<b>' + Math.round(w.off) + ' of ' + w.of + '</b> weekend days off and ' : '') + 'about <b>' + Math.round(told.credit / 60) + ' hours</b>.' + (name ? ' Hard to get: <b>' + esc(name) + '</b>.' : '');
+  }
+
   // ---- drawing ----
   function drawMonth() {
     var s = state(), key = function(d) { return new Date(d * 864e5).toISOString().slice(0, 10); }, day = function(k) { return Date.parse(k + 'T00:00Z') / 864e5; };
@@ -18771,7 +18836,7 @@ PB.simPage = (function() {
       if (s.preAwards && s.preAwards.has(new Date(d * 864e5).toISOString().slice(0, 10))) took++;
       else if (!month.trips.some(function(x) { return x.trip.day <= d && d < x.trip.day + x.trip.days; })) off++;
     }
-    return many(month.trips.length, 'trip') + ' · ' + many(off, 'day') + ' off' + (took ? ' · ' + many(took, 'day') + ' taken' : '') + ' · full line';
+    return 'This one: ' + many(month.trips.length, 'trip') + ' · ' + many(off, 'day') + ' off' + (took ? ' · ' + many(took, 'day') + ' taken' : '') + ' · ' + time(month.credit) + ' credit. Tap a trip.';
   }
 
   // FAR 117 in a sentence. "Legal" only when every rule could be checked for every trip.
@@ -18787,20 +18852,21 @@ PB.simPage = (function() {
   function draw() {
     var el = box && box.querySelector('#sim-result');
     if (!el || !month) return;
-    var cat = input.category, pos = PB.sim.position(cat, input.rank), notes = [];
+    var pos = PB.sim.position(input.category, input.rank), notes = [];
     if (pos > 1) notes.push('At this seniority reserve is about as likely. If you do get a regular line, it could be this.');
     if (month.lines.some(function(l) { return l.n === 'star' || l.n === 'avoided'; })) notes.push('Your ★ and ⊘ count here. In PBS they need a line: ⋯ on the trip.');
     el.hidden = false;
     if (!month.full) {
       el.innerHTML = '<div class="card__header"><h3 class="card__title">No month</h3></div><div class="card__body"><p class="sim-note">' + (month.reserve ? 'Your bid goes on to its Reserve Bid Group. Only regular lines are simulated.'
-        : 'No full line is possible with what is left at this seniority. Check the credit window and your days taken.') + '</p><button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button></div>';
+        : 'No full line is possible with what is left at this seniority. Check the credit window and your days taken.') + '</p></div>';
+      drawTrip();
       return;
     }
     var said = report();
-    el.innerHTML = '<div class="card__header"><h3 class="card__title">A month you could get</h3><b class="sim-credit">' + time(month.credit) + ' credit</b></div><div class="card__body">' + drawMonth() +
-      '<p class="sim-facts">' + facts() + '<br>An estimate, not a prediction.</p>' + legalHtml() + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
-      '<button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button>' +
-      '<div id="sim-trip"></div>' + (month.lines.length || input.notes.length ? '<div class="sim-said"><h4>What PBS did with your lines</h4>' + (said.length ? '<ul>' + said.map(function(t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>All honored.</p>') + '</div>' : '') + '</div>';
+    el.innerHTML = '<div class="card__header"><h3 class="card__title">' + (at ? 'Another month you could get' : 'A typical month') + '</h3><button type="button" class="btn btn--secondary" data-again' + (told && told.months.length > 1 ? '' : ' disabled') + '>↻ Another</button></div><div class="card__body">' +
+      '<p class="sim-usual" role="status">' + usually() + '</p>' + drawMonth() + '<p class="sim-facts">' + facts() + '</p>' + legalHtml() + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
+      (month.lines.length || input.notes.length ? '<div class="sim-said"><h4>What PBS did with your lines here</h4>' + (said.length ? '<ul>' + said.map(function(t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>All honored.</p>') + '</div>' : '') +
+      '<p class="sim-hint">An estimate, not a prediction.</p></div>';
     drawTrip();
   }
   function drawTrip() {
@@ -18814,7 +18880,7 @@ PB.simPage = (function() {
   }
   function drawWhy() {
     var el = box && box.querySelector('.sim-why'), x = month && month.trips.filter(function(y) { return y.trip.id === sel; })[0];
-    if (el && x) el.innerHTML = '<p>' + why(x) + '</p><small>Starts ' + PB.bidWords.date(x.trip.date) + (words ? ' · comes up <b>' + PB.sim.often(words[x.trip.id] || 0) + '</b> in ' + RUNS + ' runs' : '') + '</small>';
+    if (el && x) el.innerHTML = '<p>' + why(x) + '</p><small>Starts ' + PB.bidWords.date(x.trip.date) + '</small>';
   }
 
   function place(cat, rank) { return cat.known ? 'about ' + rank + ' of ' + cat.pilots : 'about ' + Math.round(100 * rank / cat.pilots) + ' % from the top'; }
@@ -18825,17 +18891,19 @@ PB.simPage = (function() {
     if (!(state().pairings || []).length) { box = null; el.innerHTML = ''; return; }
     var o = own(), w = o.window || PB.sim.windowOf(o.cat), range = { start: new Date(state().bidPeriodStart + 'T00:00'), end: new Date(state().bidPeriodEnd + 'T00:00') }, taken = PB.pairings.simTaken(range);
     var field = function(id, label, v) { return '<label>' + label + '<input class="input u-mono" id="' + id + '" inputmode="text" autocomplete="off" value="' + time(v) + '"></label>'; };
-    el.innerHTML = '<section class="card"><div class="card__header"><h3 class="card__title">My seniority in the category</h3></div><div class="card__body">' +
+    el.innerHTML = '<section class="card"><div class="card__header"><h3 class="card__title">My seniority</h3></div><div class="card__body">' +
         '<input type="range" id="sim-rank" min="1" max="' + o.cat.pilots + '" value="' + o.rank + '" aria-label="My seniority in the category" aria-valuetext="' + place(o.cat, o.rank) + '">' +
         '<div class="sim-ends"><small>Most senior</small><b id="sim-place">' + place(o.cat, o.rank) + '</b><small>Most junior</small></div>' +
+        (o.set ? '' : '<p class="sim-note sim-place-first">Move the slider to your place.</p>') +
         (o.cat.known ? '' : '<p class="sim-note">No numbers for ' + esc(o.cat.name.replace(/-/g, ' ')) + ' yet: this is the average of other categories.</p>') +
         '<details class="sim-more"><summary>Credit window' + (taken.days ? ' and ' + many(taken.days, 'day') + ' taken' : '') + '</summary><div class="sim-fields">' +
           field('sim-lo', 'At least', w.lo) + field('sim-th', 'Full from', w.th) + field('sim-hi', 'At most', w.hi) + field('sim-had', 'Credit already on my line', o.credit != null ? o.credit : taken.credit) + '</div>' +
           '<p class="sim-hint" id="sim-hint">PBS stops adding trips at “Full from”.' + (taken.days ? ' Days taken are your Pre-Awards on the Calendar.' : '') + '</p>' +
           '<button type="button" class="btn btn--ghost" data-usual' + (o.window || o.credit != null ? '' : ' hidden') + '>Back to the usual</button>' + '</details>' +
-        '<button type="button" class="btn btn--primary btn--block" data-go>Simulate my month</button><p class="sim-hint">An estimate, not a prediction.</p></div></section>' +
-      '<section class="card" id="sim-result" hidden></section>';
-    if (month) sync(true);
+        '</div></section><section class="card" id="sim-result" hidden></section><div id="sim-trip"></div>';
+    month = null; sel = null;
+    if (told && print() === known) { at = 0; show(told.months[0] || months[0]); }
+    go();
   }
   function readFields() {
     var v = {}, bad = false;
@@ -18856,6 +18924,15 @@ PB.simPage = (function() {
     return true;
   }
 
+  // The slider: the month follows while it moves
+  var slide = null;
+  function rank(v) {
+    if (own().set && own().rank === v) return;
+    keep({ rank: v });
+    var hint = box && box.querySelector('.sim-place-first');
+    if (hint) hint.remove();
+    sync();
+  }
   var wired = false;
   function wire() {
     if (wired) return;
@@ -18864,23 +18941,22 @@ PB.simPage = (function() {
       if (e.target.id !== 'sim-rank' || !box) return;
       var cat = own().cat, text = place(cat, +e.target.value);
       box.querySelector('#sim-place').textContent = text; e.target.setAttribute('aria-valuetext', text);
+      clearTimeout(slide);
+      slide = setTimeout(rank, 150, +e.target.value);
     });
     document.addEventListener('change', function(e) {
       if (!box || !box.contains(e.target)) return;
-      if (e.target.id === 'sim-rank') keep({ rank: +e.target.value });
-      else if (!/^sim-(lo|th|hi|had)$/.test(e.target.id) || !readFields()) return;
+      if (e.target.id === 'sim-rank') { clearTimeout(slide); rank(+e.target.value); return; }
+      if (!/^sim-(lo|th|hi|had)$/.test(e.target.id) || !readFields()) return;
       sync();
     });
     document.addEventListener('click', function(e) {
       var b = box && box.contains(e.target) && e.target.closest('button');
       if (!b) return;
-      if (b.hasAttribute('data-go') || b.hasAttribute('data-again')) {
-        if (b.hasAttribute('data-go') && !readFields()) { box.querySelector('.sim-more').open = true; return; }
-        go(true);
-        box.querySelector('#sim-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (b.hasAttribute('data-usual')) { keep({ window: null, credit: null }); mount(box); }
+      if (b.hasAttribute('data-again')) { at = (at + 1) % told.months.length; show(told.months[at]); box.querySelector('[data-again]').focus({ preventScroll: true }); }
+      else if (b.hasAttribute('data-usual')) { keep({ window: null, credit: null }); mount(box); }
       else if (b.hasAttribute('data-trip')) {
-        sel = b.getAttribute('data-trip');
+        sel = b.getAttribute('data-trip') === sel ? null : b.getAttribute('data-trip');
         box.querySelectorAll('.sim-bar').forEach(function(x) { x.setAttribute('aria-pressed', x.getAttribute('data-trip') === sel); });
         drawTrip();
         box.querySelector('#sim-trip').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -18888,13 +18964,76 @@ PB.simPage = (function() {
     });
   }
 
-  // The bid or a setting may have changed: a month on the page is run again
-  function sync(redraw) {
-    if (!box || !box.isConnected || !month) return;
-    if (print() !== known) go(false); else if (redraw) draw();
+  // The bid or a setting may have changed: then the months are built again
+  function sync() {
+    if (!box || !box.isConnected) return;
+    if (print() !== known) go();
   }
   return { mount: mount, sync: sync };
 })();
+
+// ============================================================
+// UNDO IN MY BID (PB.bidHistory) — the last changes, each by name, one step back at a time. Kept with the package: a reload changes nothing.
+//   app = { of(): which package, bid(): lines and PBS options as text, setBid(text), setTrip(change), read(), write(x) }
+//   change = { text, bid: as it was before } | { text, number, was: { tier, avoid } } (star, avoid) | { text, number, date, out: was it crossed out }
+// Seniority and the credit window are no part of it.
+// ============================================================
+PB.bidHistory = function(app) {
+  var MOST = 20, past = null, busy = false;
+  function load() {
+    var of = app.of();
+    if (!past || past.of !== of) {
+      var kept = app.read();
+      past = kept && kept.of === of && Array.isArray(kept.steps) ? kept : { of: of, seen: app.bid(), steps: [] };
+    }
+    return past;
+  }
+  function add(step) {
+    var p = load();
+    p.steps.push(step);
+    if (p.steps.length > MOST) p.steps.shift();
+  }
+  function save() { past.seen = app.bid(); app.write(past); }
+  // A line that came in another way (⋯ on a trip in Pairings) is a step too
+  function look() {
+    var p = load();
+    if (busy || p.seen === app.bid()) return;
+    add({ text: 'a change made in Pairings', bid: p.seen });
+    save();
+  }
+  function change(text, make) {
+    look();
+    var before = app.bid();
+    busy = true;
+    try { make(); } finally { busy = false; }
+    if (app.bid() !== before) add({ text: typeof text === 'function' ? text() : text, bid: before });
+    save();
+  }
+  function trip(step) {
+    if (busy) return;                              // Undo itself crossed a date out
+    look();
+    var last = past.steps[past.steps.length - 1];
+    // ☆ goes round: a second tap right after the first is the same change
+    if (last && step.was && last.was && last.number === step.number && step.at - last.at < 1500) { last.text = step.text; last.at = step.at; } else add(step);
+    save();
+  }
+  function undo() {
+    look();
+    var step = past.steps.pop();
+    if (!step) return null;
+    busy = true;
+    try { if (step.bid != null) app.setBid(step.bid); else app.setTrip(step); } finally { busy = false; }
+    save();
+    return step;
+  }
+  return {
+    look: look, change: change, trip: trip, undo: undo,
+    last: function() { look(); return past.steps[past.steps.length - 1] || null; },
+    count: function() { return load().steps.length; },
+    // The last two steps as one: a question answered after the change it belongs to
+    join: function(text) { var p = load(), top = p.steps.pop(), one = p.steps[p.steps.length - 1]; if (one && one.bid != null) one.text = text; else p.steps.push(top); save(); }
+  };
+};
 
 // ============================================================
 // FILTER BUILDER — Avoid/Award mode filters for pairings
@@ -19053,7 +19192,7 @@ PB.simPage = (function() {
   window.pbRemoveIf = function(idx, j) {            // j = -1: the line's first condition; the next one takes its place
     var f = bidList()[idx];
     if (!f || !f.and) return;
-    changeBid('Condition taken out', function(list) {
+    changeBid(function() { return 'took a condition out of ' + lineName(bidList()[idx]); }, function(list) {
       var g = list[idx], and = g.and.slice(), first = j < 0 ? and.shift() : { type: g.type, subtype: g.subtype, params: g.params };
       if (j >= 0) and.splice(j, 1);
       list[idx] = lineOf(g.mode, [first].concat(and));
@@ -19074,24 +19213,41 @@ PB.simPage = (function() {
   // ---- MY BID: the page -----------------------------------------------------------------------------
   // One bid for the whole app: _appStateRef.occurrenceFilters. This page draws and changes it; Pairings and Calendar show its trips.
   var fresh = [];      // the lines just added or changed: marked on the page
-  var undo = null;     // { before, after, text }: the last change, while nothing else has changed the bid since
   function bidList() { var s = window._appStateRef || {}; return s.occurrenceFilters || (s.occurrenceFilters = []); }
-  function changeBid(text, change) {
-    var before = JSON.stringify(bidList());
-    fresh = [];
-    change(bidList());
-    if (window.applyFilters) window.applyFilters();
-    var after = JSON.stringify(bidList());
-    undo = before === after ? null : { before: before, after: after, text: text };
-  }
-  function canUndo() { return !!undo && undo.after === JSON.stringify(bidList()); }
-  window.pbUndoBid = function() {
-    if (canUndo()) {
-      window._appStateRef.occurrenceFilters = JSON.parse(undo.before);
-      if (undo.options) window._appStateRef.bidOptions = undo.options[0];      // an import brought its own
-      undo = null; fresh = [];
+  var past = PB.bidHistory({
+    of: function() { var s = window._appStateRef || {}; return [s.pdfName, s.bidPeriodStart, s.bidPeriodEnd, (s.pairings || []).length].join('|'); },
+    bid: function() { return JSON.stringify(PB.bid.savedForm(bidList(), (window._appStateRef || {}).bidOptions)); },
+    setBid: function(text) {
+      var was = JSON.parse(text), s = window._appStateRef;
+      s.occurrenceFilters = was.filters; s.bidOptions = was.options;
       if (window.applyFilters) window.applyFilters();
-    }
+    },
+    setTrip: function(c) {
+      if (c.was) PB.pairings.setRating(c.number, c.was.tier, c.was.avoid);
+      else if (c.out) window.pbExcludeOccurrence(c.number, c.date); else window.pbRestoreOccurrence(c.number, c.date);
+    },
+    read: function() { return PB.storage.get('bidUndo', null); },
+    write: function(x) { PB.storage.set('bidUndo', x); }
+  });
+  function onBid() { return (PB.modules.active() || {}).id === 'bid'; }
+  // A line's name in the list of changes: “Weekends off”, “Avoid check-in before 07:00”
+  function lineName(f) {
+    if (f.type !== 'prefer-off') return '“' + PB.bidWords.text(f) + '”';
+    var d = f.subtype === 'dow' ? (f.params.dows || []).slice().sort().join() : '';
+    return '“' + (d === '0,6' ? 'Weekends' : PB.bidWords.line(f).parts[0].text) + ' off”';
+  }
+  PB.bidLineName = function(f) { return lineName(f).slice(1, -1); };
+  function changeBid(text, change) {
+    past.change(text, function() {
+      fresh = [];
+      change(bidList());
+      if (window.applyFilters) window.applyFilters();
+    });
+  }
+  function canUndo() { return past.count() > 0; }
+  window.pbUndoBid = function() {
+    fresh = [];
+    past.undo();
     drawBid();
   };
 
@@ -19119,7 +19275,7 @@ PB.simPage = (function() {
       (a.to === i - 1 ? 'Swap them' : 'Put it above line ' + last) + '</button>' : '') + '</div>';
   }
   window.pbLineAbove = function(idx, to) {
-    changeBid(to === idx - 1 ? 'Lines swapped' : 'Line moved', function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
+    changeBid('moved ' + lineName(bidList()[idx]) + ' up', function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
     drawBid();
   };
 
@@ -19130,16 +19286,15 @@ PB.simPage = (function() {
     var s = window._appStateRef || {}, list = bidList(), trips = (s.pairings || []).length;
     var rows = trips ? PB.pairings.bidNumbers(list, s.pairings) : null;
     var act = function(call, icon, label, off) { return '<button type="button" onclick="window.' + call + '" aria-label="' + label + '" title="' + label + '"' + (off ? ' disabled' : '') + '>' + icon + '</button>'; };
-    el.innerHTML = (canUndo() ? '<div class="bid-undo" role="status"><span>' + PB.escapeHtml(undo.text) + '</span><button type="button" class="btn btn--secondary" onclick="window.pbUndoBid()">Undo</button></div>' : '') +
-      (list.length ? '<ol class="bid-list">' + list.map(function(f, i) {
+    el.innerHTML = list.length ? '<ol class="bid-list">' + list.map(function(f, i) {
         var n = i + 1, says = lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('') + (rows ? adviceHtml(PB.pairings.bidAdvice(rows, list, i), i) : '');
-        return '<li class="bid-line' + (fresh.indexOf(f) >= 0 ? ' bid-new' : '') + '"><span class="bid-n">' + n + '</span><div class="bid-body">' +
-          '<div class="bid-text">' + lineHtml(f) + '</div>' +
-          '<div class="bid-foot"><span class="bid-count">' + (rows ? '<span>' + many(rows[i].got.trips, 'trip') + '</span> <span>' + many(rows[i].got.days, 'departure') + '</span>' : '') + '</span><span class="bid-acts">' +
-            act('pbMoveFilter(' + i + ', -1)', '▲', 'Move line ' + n + ' up', !i) + act('pbMoveFilter(' + i + ', 1)', '▼', 'Move line ' + n + ' down', i === list.length - 1) +
-            act('pbOpenLine(' + i + ')', '✎', 'Edit line ' + n) + act('pbRemoveFilter(' + i + ')', '✕', 'Remove line ' + n) + '</span></div>' + says + '</div></li>';
+        return '<li class="bid-line' + (fresh.indexOf(f) >= 0 ? ' bid-new' : '') + '"><button type="button" class="bid-open" onclick="window.pbOpenLine(' + i + ')"><span class="bid-n">' + n + '</span><span class="bid-body">' +
+          '<span class="bid-text">' + lineHtml(f) + '</span>' +
+          (rows ? '<span class="bid-count">' + many(rows[i].got.trips, 'trip') + ', ' + many(rows[i].got.days, 'departure') + '</span>' : '') + '</span><span class="bid-edit">Edit</span></button>' + (says ? '<div class="bid-says">' + says + '</div>' : '') + '</li>';
       }).join('') + '</ol>'
-      : '<p class="bid-empty">Nothing yet. Add what you like to fly, and what you don’t.</p>');
+      : '<p class="bid-empty">Nothing yet. Filters you set in Pairings come here too. Or tap 👍 👎 on a trip.</p>';
+    var last = past.last(), back = document.getElementById('pb-bid-undo');
+    if (back) { back.hidden = !last; back.innerHTML = last ? '<button type="button" class="btn btn--secondary" onclick="window.pbUndoBid()"><span>↶ Undo: ' + PB.escapeHtml(last.text) + '</span></button>' : ''; }
     var foot = document.getElementById('pb-bid-foot');
     if (foot) foot.textContent = !trips ? 'Import a bid package to see how many trips each line catches.' : list.length ? 'PBS reads from the top. A trip counts at the first line that catches it.' : '';
     var clear = document.getElementById('pb-bid-clear');
@@ -19162,14 +19317,14 @@ PB.simPage = (function() {
         return;
       }
       root.innerHTML = '<div class="mybid"><section class="card">' +
-        '<div class="card__header"><h3 class="card__title">What I asked for</h3><button type="button" class="btn btn--secondary" onclick="window.pbGeneratePBSReport()">PBS lines</button></div>' +
+        '<div class="card__header"><h3 class="card__title">What I want</h3><button type="button" class="btn btn--secondary" onclick="window.pbGeneratePBSReport()">PBS lines</button></div>' +
         '<div class="card__body"><div id="pb-bid-lines"></div>' +
           '<button type="button" class="btn btn--primary btn--block" onclick="window.pbShowFilterTypes()">+ Add Filter</button><p class="bid-foot-note" id="pb-bid-foot"></p></div>' +
         '<div class="bid-files"><button type="button" class="btn btn--ghost" onclick="window.pbExportFilters()">⬇ Export</button>' +
           '<button type="button" class="btn btn--ghost" onclick="document.getElementById(\'pb-fb-file\').click()">⬆ Import</button>' +
           '<input type="file" id="pb-fb-file" accept=".json" style="display:none;" onchange="window.pbImportFilters(this)">' +
           '<button type="button" class="btn btn--ghost" id="pb-bid-clear" onclick="window.pbClearFilters()">Clear all</button></div>' +
-        '</section><div id="pb-sim"></div></div>';
+        '</section><div id="pb-sim"></div><div id="pb-bid-undo" hidden></div></div>';
       drawBid();
       PB.simPage.mount(document.getElementById('pb-sim'));
     }
@@ -19185,7 +19340,7 @@ PB.simPage = (function() {
     var pbs = PB.bid.linesFromFilter(f, { periodStart: (window._appStateRef || {}).bidPeriodStart }).lines.map(PB.bid.lineText);
     var mo = ensureModal();
     mo.innerHTML = '<div class="pb-port-modal__inner" style="max-width:480px;">' +
-      '<div class="pb-port-modal__header"><div class="pb-port-modal__title">Line ' + n + '</div><button class="pb-port-modal__close" aria-label="Close" onclick="window.pbOpenFiltersPanel();">✕</button></div>' +
+      '<div class="pb-port-modal__header"><div class="pb-port-modal__title">Line ' + n + ' of ' + bidList().length + '</div><button class="pb-port-modal__close" aria-label="Close" onclick="window.pbOpenFiltersPanel();">✕</button></div>' +
       '<div class="pb-port-modal__body bid-sheet">' +
         (off || aloneFlips(conds) ? '' : '<div class="segmented">' + [['avoid', 'Avoid'], ['award', 'Award']].map(function(m) {
           return '<button type="button" class="segmented__item" aria-pressed="' + ((f.mode === 'award') === (m[0] === 'award')) + '" onclick="window.pbLineMode(' + idx + ', \'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>') +
@@ -19198,6 +19353,9 @@ PB.simPage = (function() {
         '<div class="bid-pbs"><small>In PBS</small>' + pbs.map(function(t) { return '<code>' + PB.escapeHtml(t) + '</code>'; }).join('') + lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('') + '</div>' +
         (off || aloneFlips(conds) ? '' : '<button type="button" class="btn btn--secondary btn--block" onclick="window.pbAddIf(' + idx + ')">+ Add a condition</button>') +
         (canSplit(f) ? '<button type="button" class="btn btn--secondary btn--block" onclick="window.pbSplitLine(' + idx + ')">Split into ' + conds.length + ' lines</button>' : '') +
+        '<div class="bid-moves"><button type="button" class="btn btn--secondary" onclick="window.pbMoveFilter(' + idx + ', -1)"' + (idx ? '' : ' disabled') + '>▲ Move up</button>' +
+          '<button type="button" class="btn btn--secondary" onclick="window.pbMoveFilter(' + idx + ', 1)"' + (idx < bidList().length - 1 ? '' : ' disabled') + '>▼ Move down</button></div>' +
+        '<button type="button" class="btn btn--ghost btn--block bid-remove" onclick="window.pbRemoveFilter(' + idx + ')">✕ Remove this line</button>' +
       '</div></div>';
     mo.setAttribute('data-open', 'true');
   };
@@ -19205,7 +19363,7 @@ PB.simPage = (function() {
   function canSplit(f) { var conds = PB.bidWords.conditions(f); return conds.length > 1 && !conds.some(function(c) { return c.type === 'commutable'; }); }
   window.pbSplitLine = function(idx) {
     if (!bidList()[idx] || !canSplit(bidList()[idx])) return;
-    changeBid('Line split', function(list) {
+    changeBid('split ' + lineName(bidList()[idx]), function(list) {
       fresh = PB.bidWords.conditions(list[idx]).map(function(c) { return lineOf(list[idx].mode, [c]); });
       list.splice.apply(list, [idx, 1].concat(fresh));
     });
@@ -19225,11 +19383,11 @@ PB.simPage = (function() {
       '<div class="bid-text">' + conds.map(function(c) { return PB.escapeHtml(PB.bidWords.condition(c)); }).join(' <b>+</b> ') + '</div>' + askHtml(lines, true) + '</div></div>';
     mo.setAttribute('data-open', 'true');
     mo.querySelector('.bid-ask').onclick = function(e) {
-      var pick = e.target.closest('[data-all]'), was = undo;
+      var pick = e.target.closest('[data-all]');
       if (!pick) return;
       if (pick.getAttribute('data-all') === 'false') {
-        changeBid('Line added', function(list) { fresh = lines.map(function(l) { return lineOf(f.mode, l); }); list.splice(idx, 1, fresh[0], fresh[1]); });
-        if (was && undo) undo.before = was.before;     // Undo goes back to before the condition
+        changeBid('added a line', function(list) { fresh = lines.map(function(l) { return lineOf(f.mode, l); }); list.splice(idx, 1, fresh[0], fresh[1]); });
+        past.join('added ' + lineName(fresh[1]));      // Undo goes back to before the condition
       }
       closeBuilder(); drawBid();
     };
@@ -19237,19 +19395,18 @@ PB.simPage = (function() {
 
   // New lines from More / Less like this, a list of conditions each. Said in a bar with Undo and a way to the page; there they are marked.
   function addLines(mode, lines) {
-    var said = '';
-    changeBid('', function(list) {
+    var said = '', name = '';
+    changeBid(function() { return name; }, function(list) {
       lines.map(function(conds) { return lineOf(mode, conds); }).forEach(function(f) {
         var old = list.filter(function(g) { return JSON.stringify(g) === JSON.stringify(f); })[0];
         if (!old) list.splice(PB.pairings.bidPlace(list, f, window._appStateRef.pairings), 0, f);
         fresh.push(old || f);
+        name = 'added ' + (lines.length > 1 ? lines.length + ' lines' : lineName(f));
         said = (old ? 'In My Bid already: ' : 'Added to My Bid: ') + PB.bidWords.text(f);
       });
       if (lines.length > 1) said = 'Added to My Bid: ' + lines.length + (mode === 'award' ? ' Award' : lines.some(function(l) { return l[0].type === 'prefer-off'; }) ? '' : ' Avoid') + ' lines';
     });
-    if (undo) undo.text = said;
-    if ((PB.modules.active() || {}).id === 'bid') drawBid();      // from a trip of the simulated month
-    bidBar(said);
+    if (onBid()) drawBid(); else bidBar(said);       // from a trip of the month: the page says it itself
   }
   var barTimer = null;
   function bidBar(text) {
@@ -19273,11 +19430,23 @@ PB.simPage = (function() {
     barTimer = setTimeout(function() { bar.hidden = true; }, 12000);
   }
   function showFresh() { var el = document.querySelector('.bid-new'); if (el) el.scrollIntoView({ block: 'center' }); }
-  PB.myBid = { add: addLines, askHtml: askHtml };
+  // Star, avoid and crossed-out dates on My Bid's own trip card (called after the change). Elsewhere they aren't a change to the bid's page.
+  function rated(number, was) {
+    if (!onBid()) return;
+    var tier = PB.pairings.getFavoriteTier(number), avoid = PB.pairings.isAvoided(number);
+    past.trip({ text: avoid ? 'avoided #' + number : tier ? 'starred #' + number : was.avoid ? 'no longer avoid #' + number : 'took the star off #' + number, number: number, was: was, at: Date.now() });
+    drawBid();
+  }
+  function dated(number, date, out) {
+    if (!onBid()) return;
+    past.trip({ text: (out ? 'brought back ' : 'crossed out ') + PB.bidWords.date(date) + ' of #' + number, number: number, date: date, out: out });
+    drawBid();
+  }
+  PB.myBid = { add: addLines, askHtml: askHtml, rated: rated, dated: dated };
 
   window.pbLineMode = function(idx, mode) {
     if (bidList()[idx].mode === mode) return;
-    changeBid('Line changed', function(list) { list[idx] = lineOf(mode, PB.bidWords.conditions(list[idx])); fresh = [list[idx]]; });
+    changeBid(function() { return 'changed to ' + lineName(bidList()[idx]); }, function(list) { list[idx] = lineOf(mode, PB.bidWords.conditions(list[idx])); fresh = [list[idx]]; });
     window.pbOpenLine(idx);
   };
 
@@ -19301,15 +19470,15 @@ PB.simPage = (function() {
   window.pbMoveFilter = function(idx, dir) {
     var to = idx + dir, n = bidList().length;
     if (idx < 0 || idx >= n || to < 0 || to >= n) return;
-    changeBid('Line moved', function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
+    changeBid('moved ' + lineName(bidList()[idx]) + (dir < 0 ? ' up' : ' down'), function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
     window.pbOpenFiltersPanel();
   };
   window.pbRemoveFilter = function(idx) {
-    changeBid('Line ' + (idx + 1) + ' removed', function(list) { list.splice(idx, 1); });
+    changeBid('removed ' + lineName(bidList()[idx]), function(list) { list.splice(idx, 1); });
     window.pbOpenFiltersPanel();
   };
   window.pbClearFilters = function() {
-    changeBid('All lines removed', function(list) { list.length = 0; });
+    changeBid('removed all lines', function(list) { list.length = 0; });
     window.pbOpenFiltersPanel();
   };
 
@@ -19333,8 +19502,7 @@ PB.simPage = (function() {
       input.value = '';                                 // the same file can be picked again
       if (!got.ok) { toast(got.error, 'error'); return; }
       var s = window._appStateRef || {};
-      changeBid('Bid imported', function() { s.occurrenceFilters = got.filters; });
-      if (got.hadOptions) { if (undo) undo.options = [s.bidOptions]; s.bidOptions = got.options; if (window.pbSaveBidFilters) window.pbSaveBidFilters(); }
+      changeBid('imported a bid', function() { s.occurrenceFilters = got.filters; if (got.hadOptions) s.bidOptions = got.options; });
       window.pbOpenFiltersPanel();
       toast('Imported ' + got.filters.length + ' filter' + (got.filters.length === 1 ? '' : 's') + (got.notes.length ? ' — ' + got.notes.join(' ') : ''), got.notes.length ? 'warning' : 'success');
     };
@@ -19355,7 +19523,8 @@ PB.simPage = (function() {
     r.out = PB.bid.render(r.bid);
     return r;
   };
-  window.pbReportOpt = function(key, value) {
+  window.pbReportOpt = function(key, value) { past.change('changed the PBS options', function() { reportOpt(key, value); }); window.pbGeneratePBSReport(); };
+  function reportOpt(key, value) {
     var o = reportOptions();
     if (key === 'minBaseLayover') {
       var m = String(value || '').trim() === '' ? null : PB.readTime(value, 'hours');
@@ -19374,8 +19543,7 @@ PB.simPage = (function() {
       o[key] = value;
     }
     if (window.pbSaveBidFilters) window.pbSaveBidFilters();
-    window.pbGeneratePBSReport();
-  };
+  }
 
   window.pbGeneratePBSReport = function() {
     var s = window._appStateRef || {};
@@ -19677,7 +19845,7 @@ PB.simPage = (function() {
     var target = editTarget, stack = stackTarget != null && bidList()[stackTarget] ? stackTarget : null;
     var c = { type: f.type, params: f.params || {} };
     if (f.subtype) c.subtype = f.subtype;
-    changeBid(target ? 'Line changed' : stack != null ? 'Condition added' : 'Line added', function(list) {
+    changeBid(function() { return (target ? 'edited ' : stack != null ? 'added a condition to ' : 'added ') + lineName(fresh[0]); }, function(list) {
       if (target) {
         var line = list[target.idx];
         if (target.j != null) line.and[target.j] = c;

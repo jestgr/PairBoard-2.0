@@ -13,7 +13,7 @@ const text = (h) => h.replace(/<li>/g, '\n').replace(/<[^>]*>/g, '').trim();
 // lines, trips: as PB.sim.run gives them. → the parts of the page as text
 function show(month, more) {
   const o = Object.assign({ rank: 5, category: cat({ name: 'BAS-1-CA', known: true }), notes: [] }, more), on = {}, parts = {};
-  const part = (id) => (parts[id] = parts[id] || { innerHTML: '', hidden: true, value: '60:00', appendChild() {}, scrollIntoView() {}, removeAttribute() {}, setAttribute() {} });
+  const part = (id) => (parts[id] = parts[id] || { innerHTML: '', hidden: true, value: '60:00', appendChild() {}, scrollIntoView() {}, focus() {}, remove() {}, removeAttribute() {}, setAttribute() {} });
   const box = { innerHTML: '', isConnected: true, contains: () => true, querySelector: part, querySelectorAll: () => [] };
   Object.assign(part('#sim-th'), { value: '60:00' }); part('#sim-hi').value = '80:00'; part('#sim-had').value = '0:00';
   const window = { getPreAwardStyle: () => ({ label: 'Vacation', abbr: 'V' }), _appStateRef: { bidPeriodStart: '2027-01-01', bidPeriodEnd: '2027-01-31', preAwards: new Map(more && more.preAwards),
@@ -21,16 +21,18 @@ function show(month, more) {
     pairings: [{ number: '7', tripDays: [{ nights: [0, 0], layoverCity: 'BOS' }, { nights: null }] }] } };
   const words = load();
   const PB = { bidWords: words.PB.bidWords, bid: words.PB.bid, escapeHtml: String, settings: { get: (k, d) => d, set() {} }, readTime: (t) => { const m = /(\d+):(\d\d)/.exec(t); return m[1] * 60 + +m[2]; },
-    sim: Object.assign({}, sim, { category: () => o.category, setup: () => ({}), run: () => Object.assign({ full: true, credit: 4000, trips: [], lines: [] }, month) }),
+    sim: Object.assign({}, sim, { category: () => o.category, setup: () => ({}), run: (s, seed) => Object.assign({ full: true, credit: 4000, trips: [], lines: [], seed }, month), outcome: (s, all) => Object.assign({ lines: [], credit: 4680, weekend: { off: 5.2, of: 8 }, months: all.filter((m) => m.full) }, more && more.told) }),
+    bidLineName: (f) => f.mode + ' ' + f.type,
     pairings: { simCategory: () => 'BAS-1-CA', simTaken: () => ({ days: 0, credit: 0 }), simInput: () => o, buildPairingCard: () => ({}) } };
   PB.simDraws = { count: () => 40, start: (f) => f(40) };
   const document = { addEventListener: (t, fn) => { on[t] = fn; } };
   new Function('PB', 'window', 'document', 'setTimeout', 'clearTimeout', '// ' + between('// SIMULATE MY MONTH, THE PAGE (PB.simPage)', '// FILTER BUILDER — Avoid/Award mode filters'))(PB, window, document, () => {}, () => {});
   PB.simPage.mount(box);
-  const card = box.innerHTML;
-  on.click({ target: { closest: () => ({ hasAttribute: (a) => a === 'data-go' }) } });
+  const card = box.innerHTML, tap = (name, value) => on.click({ target: { closest: () => ({ hasAttribute: (a) => a === name, getAttribute: () => value }) } });
+  if (month.trips && month.trips.length) tap('data-trip', month.trips[0].trip.id);
+  if (more && more.again) for (let i = 0; i < more.again; i++) tap('data-again');
   const result = part('#sim-result').innerHTML;
-  return { card: text(card), result, all: text(result), why: text(part('.sim-why').innerHTML), said: (text(result).split('What PBS did with your lines')[1] || '').trim().split('\n') };
+  return { card: text(card), result, all: text(result), why: text(part('.sim-why').innerHTML), said: (text(result).split('What PBS did with your lines here')[1] || '').replace('An estimate, not a prediction.', '').trim().split('\n') };
 }
 const got = (line, more) => ({ trip: Object.assign(trip('7|2027-01-05', Date.UTC(2027, 0, 5) / 864e5, 2, 12), { number: '7', date: '2027-01-05' }, more), line });
 
@@ -40,7 +42,7 @@ test('one line that says why the trip is there', () => {
   assert.match(show({ trips: [got('star')], lines: award }).why, /^From your star\./);
   assert.match(show({ trips: [got('pbs')], lines: award }).why, /^PBS filled this in\. Your Award lines had no more trips/);
   assert.match(show({ trips: [got('pbs')], lines: [] }).why, /^PBS filled this in\. No Award line/);
-  assert.match(show({ trips: [got(1)], lines: award }).why, /comes up (often|sometimes|rarely) in 40 runs$/);
+  assert.match(show({ trips: [got(1)], lines: award }).why, /Starts Jan 5$/);
 });
 
 test('which lines were denied and which brought nothing', () => {
@@ -73,8 +75,8 @@ test('about as likely reserve, no full line', () => {
 test('days off, days taken, credit; "an estimate" is always there', () => {
   const p = show({ trips: [got(1)], credit: 4687 }, { preAwards: [['2027-01-10', 'VACATION'], ['2027-01-11', 'VACATION']] });
   assert.match(p.all, /78:07 credit/);
-  assert.match(p.all, /1 trip · 27 days off · 2 days taken · full line/);
-  assert.match(p.card, /An estimate, not a prediction\./);
+  assert.match(p.all, /This one: 1 trip · 27 days off · 2 days taken · 78:07 credit\. Tap a trip\./);
+  assert.match(p.all, /An estimate, not a prediction\./);
   assert.match(show({}, { category: cat({ name: 'SEA-330-CA', known: false }) }).card, /No numbers for SEA 330 CA yet/);
 });
 
@@ -86,4 +88,18 @@ test('the legal line: the tightest rest, and never "Legal" when something isn\'t
   assert.match(blind, /Not checked: the duty times of #7 aren’t known\./); assert.doesNotMatch(blind, /Legal/);
   const other = show({ trips: [at(9)] }, { taken: [{ start: Date.UTC(2027, 0, 5) / 6e4, end: Date.UTC(2027, 0, 6) / 6e4, duty: true }] }).all;
   assert.match(other, /Rest: before every report .* The hours of your training and other days aren’t known\./); assert.doesNotMatch(other, /Legal/);
+});
+
+test('what usually happens, and the line that is hardest to get', () => {
+  const lines = [{ n: 1, kind: 'award', share: 0.4 }, { n: 2, kind: 'award', share: 0.2 }, { n: 'star', kind: 'award', share: null }];
+  assert.match(show({}, { told: { lines } }).all, /Usually 5 of 8 weekend days off and about 78 hours\. Hard to get: award pairing-length\./);
+  assert.doesNotMatch(show({}, { told: { lines: [{ n: 1, kind: 'award', share: 0.5 }] } }).all, /Hard to get/);
+});
+
+test('no button to run it; Another shows the next month, and after the last the typical one again', () => {
+  const month = { trips: [got(1)], lines: [] };
+  assert.doesNotMatch(show(month).card + show(month).result, /Simulate|Run again/);
+  assert.match(show(month).all, /^A typical month/);
+  assert.match(show(month, { again: 1 }).all, /^Another month you could get/);
+  assert.match(show(month, { again: 40 }).all, /^A typical month/);
 });
