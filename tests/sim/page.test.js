@@ -56,6 +56,8 @@ test('coverage, probably reserve, no full line', () => {
   assert.doesNotMatch(says(9), /nobody chose/);
   assert.match(says(10), /PBS may also put a trip on your line that nobody chose\./);
   assert.match(says(21), /probably reserve/);
+  const own = cat({ name: 'BAS-1-CA', known: true, december: { coverageByDecile: Array(10).fill(1) } });
+  assert.deepStrictEqual([true, false].map((december) => /nobody chose/.test(show({}, { category: own, rank: 9, december }).all)), [true, false]);
   assert.match(show({ full: false }).all, /No full line is possible/);
   assert.match(show({ full: false, reserve: true }).all, /Reserve Bid Group/);
 });

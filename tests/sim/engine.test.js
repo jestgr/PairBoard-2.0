@@ -49,6 +49,13 @@ test('a category that isn\'t known gets the average of its seat', () => {
   assert.strictEqual(sim.category('NYC-73N-CA').known, true);
 });
 
+test('coverage: December has its own numbers where they are known', () => {
+  const dec = (x) => ({ coverageByDecile: Array(10).fill(x) }), c = cat({ december: dec(0.9) });
+  assert.deepStrictEqual([sim.coverage(c, 0.95, true), sim.coverage(c, 0.95, false), sim.coverage(cat(), 0.95, true)], [0.9, 0, 0]);
+  const avg = sim.category('BOS-220-CA'), ca = Object.entries(sim.CATEGORIES).filter(([k]) => /CA$/.test(k)).map(([, v]) => (v.december || v).coverageByDecile[9]);
+  assert.ok(Math.abs(sim.coverage(avg, 0.95, true) - ca.reduce((a, b) => a + b, 0) / ca.length) < 1e-9);
+});
+
 test('the patterns: 71 categories, each complete', () => {
   assert.strictEqual(Object.keys(sim.CATEGORIES).length, 71);
   for (const [k, c] of Object.entries(sim.CATEGORIES)) {
