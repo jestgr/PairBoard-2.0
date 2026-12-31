@@ -111,3 +111,4 @@
 - 2026-12-31 — Simulator: patterns of 71 categories from December and January, instead of 12 from December (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulator: patterns of 71")"
 - 2026-12-31 — Simulator: how often PBS forces a trip, by month (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulator: coverage by month")"
 - 2026-12-31 — 👎 offers "Away on …" for a holiday after the bid period too (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Away on a holiday after")"
+- 2026-12-31 — Simulated months are legal: 31 hours free in 168 before every report, 60 hours of flight duty in 168, 100 flight hours in 672; a line under the month says so (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log -1 --format=%h --grep="^Only legal months")"

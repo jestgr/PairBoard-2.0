@@ -72,3 +72,13 @@ test('days off, days taken, credit; "an estimate" is always there', () => {
   assert.match(p.card, /An estimate, not a prediction\./);
   assert.match(show({}, { category: cat({ name: 'SEA-330-CA', known: false }) }).card, /No numbers for SEA 330 CA yet/);
 });
+
+test('the legal line: the tightest rest, and never "Legal" when something isn\'t known', () => {
+  const duties = (n) => [{ a: 0, b: 600, fdp: 540, blk: 300 }].slice(0, n), at = (d, more) => { const day = Date.UTC(2027, 0, d) / 864e5; return { line: 1, trip: Object.assign(trip('7|' + d, day, 1, 5), { number: '7', date: '2027-01-0' + d, duties: duties(1) }, more) }; };
+  assert.match(show({ trips: [at(1), at(2), at(3)] }).all, /Legal: before every report at least 120 hours in a row free within 168; the tightest is Jan 3\. Trips from last month are not counted\./);
+  assert.match(show({ trips: [at(1)] }).all, /Legal: before every report a full week free\./);
+  const blind = show({ trips: [at(1), at(3, { duties: null })] }).all;
+  assert.match(blind, /Not checked: the duty times of #7 aren’t known\./); assert.doesNotMatch(blind, /Legal/);
+  const other = show({ trips: [at(9)] }, { taken: [{ start: Date.UTC(2027, 0, 5) / 6e4, end: Date.UTC(2027, 0, 6) / 6e4, duty: true }] }).all;
+  assert.match(other, /Rest: before every report .* The hours of your training and other days aren’t known\./); assert.doesNotMatch(other, /Legal/);
+});

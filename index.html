@@ -2320,6 +2320,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sim-hint { margin:10px 0 0; font-size:13px; line-height:1.4; color:var(--text-secondary); }
 .sim-note { margin:0 0 12px; padding-left:9px; border-left:3px solid #E6A817; font-size:14px; line-height:1.4; }
 .sim-credit { white-space:nowrap; }
+.sim-legal { margin:0 0 12px; padding-left:9px; border-left:3px solid #17733A; font-size:14px; line-height:1.4; }
 .sim-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px 0; }
 .sim-month > b { font-size:12px; text-align:center; color:var(--text-secondary); }
 .sim-day { min-height:54px; text-align:center; font-size:12px; color:var(--text-secondary); }
@@ -5231,7 +5232,7 @@ PB.help = {
       { b: '▲ ▼ ✎ ✕', t: 'move, edit, add a condition, split, remove. Undo helps.', at: [['Undo', 'onclick="window.pbUndoBid()"'], ['+ Add a condition', 'onclick="window.pbAddIf(']] },
       { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
       { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] },
-      { b: 'Simulate my month', t: 'a possible month at your seniority; an estimate.', at: [['Simulate my month', 'btn--block" data-go>']] }
+      { b: 'Simulate my month', t: 'a possible, legal month at your seniority; an estimate.', at: [['Simulate my month', 'btn--block" data-go>']] }
     ],
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
@@ -10056,6 +10057,32 @@ function simCredit(p, key, end) {
   return Math.min(all, p.tripDays.reduce(function(sum, d) { return sum + (d.offset <= last ? faceMins(d.tl) || 0 : 0); }, 0));
 }
 
+// The trip's duties as the engine wants them for the legal check, in minutes from the first report: a, b = report and release, fdp = flight duty
+// period (0: only deadheads), blk = flight time. The package prints both duty lengths and the rests; report to release is that duty + 30 minutes,
+// and together it is the TAFB (all trips of a real package agree to the minute). What doesn't add up is spread over the duties. null: not known.
+function simDuties(p) {
+  var D = p.tripDays.filter(function(d) { return d.legs.length; }), rests = 0, long = 0, known = D.length > 0;
+  var out = D.map(function(d, i) {
+    var lim = d.legs.filter(function(l) { return l.blkMax || l.fdpMax; }).pop() || {}, first = function(t) { return t ? faceMins(String(t).split('/')[0]) : null; };
+    var at = 60, fdp = 0, blk = 0, before = null;
+    d.legs.forEach(function(l) {
+      var dep = faceClock(l.depTime), arr = faceClock(l.arrTime), b = faceMins(l.block), flown = !l.isDH && !l.isGround;
+      if (before != null && dep != null) at += (dep - before + 1440) % 1440; else if (before != null) known = false;
+      if (b == null) { if (dep == null || arr == null) known = false; else b = (arr - dep + 1440) % 1440; }
+      at += b || 0; before = arr;
+      if (flown) { fdp = at; blk += b || 0; }
+    });
+    var printed = first(lim.fdpMax), far = first(lim.blkMax), rest = i < D.length - 1 ? faceMins(d.restTime) : 0;
+    if (rest == null) known = false;
+    var len = printed || at;
+    rests += rest || 0; long += len;
+    return { len: len, fdp: !fdp ? 0 : far || Math.min(fdp, len), blk: blk, rest: rest || 0 };
+  });
+  var away = Math.round((p.tafbHours || 0) * 60), left = away ? (away - rests - long) / out.length : 30, t = 0;
+  if (!known || left < 0 || left > 240) return null;
+  return out.map(function(x) { var a = t, b = a + x.len + left; t = b + x.rest; return { a: Math.round(a), b: Math.round(b), fdp: x.fdp, blk: x.blk }; });
+}
+
 // Every departure of the package as a trip for the engine
 function simTrips(pairings, range) {
   var out = [], end = dateToKey(range.end);
@@ -10063,7 +10090,7 @@ function simTrips(pairings, range) {
     var ci = pairingCheckInMins(p), co = pairingCheckOutMins(p), long = Math.round((p.tafbHours || 0) * 60), days = bidDays(p), ocean = p.tripDays.some(function(d) { return d.legs.some(simOcean); });
     var rests = pairingLayovers(p).map(function(l) { return l.durationMins; }).filter(function(m) { return m != null; });
     var legs = p.tripDays.reduce(function(sum, d) { return sum + d.legs.length; }, 0), extra = p.payTL > 0 ? p.payTL - p.creditHours : 0;
-    var late = co === 0 ? 1440 : co;
+    var late = co === 0 ? 1440 : co, duties = ci == null ? null : simDuties(p);
     var same = {
       'length (day)': days, 'credit/day +1h': (p.creditHours || 0) / days, 'extra pay/day +1h': extra / days, 'legs/day +1': legs / Math.max(1, p.tripDays.length),
       'report before 07': ci != null && ci < 420, 'report after 16': ci != null && ci > 960, 'back before 12': co != null && late < 720, 'back after 20': co != null && late > 1200,
@@ -10072,7 +10099,7 @@ function simTrips(pairings, range) {
     computeOccurrences(p).forEach(function(key) {
       var day = simDay(key), start = day * 1440 + (ci || 0), md = occurrenceDateKeys(key, p.days).map(function(k) { return k.slice(5); }), has = function(k) { return md.indexOf(k) >= 0; };
       out.push({ id: p.number + '|' + key, number: p.number, date: key, day: day, days: p.days, start: start, end: long ? start + long : (day + p.days) * 1440,
-        credit: simCredit(p, key, end), rest: ocean ? 1080 : 720, features: Object.assign({
+        credit: simCredit(p, key, end), rest: ocean ? 1080 : 720, duties: duties, features: Object.assign({
           'weekend day': occurrenceDateKeys(key, days).filter(function(k) { return occurrenceDate(k).getDay() % 6 === 0; }).length,
           'Christmas Eve': has('12-24'), 'Christmas Day': has('12-25'), 'New Year Eve/Day': has('12-31') || has('01-01'), 'into January': day + days - 1 > simDay(end)
         }, same) });
@@ -10139,11 +10166,12 @@ function simGroups(filters, options, pairings, range) {
 }
 
 // The days already taken (Pre-Awards), as whole days without work: { taken, days, credit: what vacation and training days bring }
+// duty: Training, and Other (a trip that comes in from last month): no rest from duty, but its hours aren't known.
 function simTaken(range) {
   var out = { taken: [], days: 0, credit: 0 }, rate = PB.dayRates(dateToKey(range.start)), from = simDay(dateToKey(range.start)), to = simDay(dateToKey(range.end));
   (appState.preAwards || new Map()).forEach(function(type, key) {
     var d = simDay(key);
-    out.taken.push({ start: d * 1440, end: (d + 1) * 1440 });
+    out.taken.push({ start: d * 1440, end: (d + 1) * 1440, duty: type === 'TRAINING' || type === 'OTHER' });
     if (d < from || d > to) return;
     out.days++;
     out.credit += Math.round(60 * (type === 'VACATION' ? rate.vacation : type === 'TRAINING' ? rate.training : 0));
@@ -17991,7 +18019,9 @@ PB.bidWords = (function() {
 //
 //   input = { trips: [ trip ], groups: [ group ], category: PB.sim.category('NYC-73N-CA'), rank, december: bool,
 //             window: { lo, th, hi } | null (the category's own), alv, credit: already on the line, taken: [ { start, end, work } ] }
-//   trip  = { id, start, end (report, release), day, days (calendar), credit (inside the bid period), rest (after it, at base), features: { name: value } }
+//   trip  = { id, start, end (report, release), day, days (calendar), credit (inside the bid period), rest (after it, at base), features: { name: value },
+//             duties: [ { a, b (report, release, minutes after start), fdp, blk } ] | null: not known, so not checked }
+//   taken may have duties too (minutes after its start), or duty: true: on duty all the time, its hours not known
 //   group = { type: 'pairing' | 'reserve', cssn, lines: [ line ] }
 //   line  = { n, kind: 'avoid' | 'award', fits, esn, limit, ordered: [ids] } | { n, kind: 'off', options: [ { label, rank, fits } ], esn, allOrNothing }
 //         | { n, kind: 'set', cond, value, esn, name }        fits = function(trip) or a Set of trip ids
@@ -18104,7 +18134,65 @@ PB.sim = (function() {
   function covered(cat, december) { return (december && cat.december || cat).coverageByDecile; }
   function coverage(cat, pos, december) { return covered(cat, december)[Math.min(9, Math.max(0, Math.floor(pos * 10)))]; }
 
-  var DRAWS = 20;
+  var DRAWS = 20, TRIES = 4;
+
+  // <legal> FAR 117: before every flight duty period 30 hours in a row free from all duty within 168 (117.25; PBS keeps 31), at most 60 hours of
+  // flight duty in 168 and 100 hours of flight time in 672 (117.23). Layovers and time between trips both count as free. A duty with only
+  // deadheads is duty, but no flight duty period.
+  var LEGAL = { freeInRowMin: 1860, within: 10080, dutyMin: 3600, dutyWithin: 10080, flightMin: 6000, flightWithin: 40320 };
+  // </legal>
+
+  // A month's duties in order: { a, b, fdp, blk } in real minutes. With `more` (a trip's duties and its start) put in.
+  function dutiesWith(list, more, start) {
+    var out = [], i = 0;
+    more.forEach(function(d) {
+      var a = d.a + start;
+      while (i < list.length && list[i].a <= a) out.push(list[i++]);
+      out.push({ a: a, b: d.b + start, fdp: d.fdp, blk: d.blk });
+    });
+    while (i < list.length) out.push(list[i++]);
+    return out;
+  }
+  // The three rules at duty i: { rest: the longest free stretch in the 168 hours before it, fdp, flight }
+  function rules(list, i) {
+    var d = list[i], w = d.a - LEGAL.within, next = d.a, rest = 0, k;
+    for (k = i - 1; k >= 0 && next > w; k--) { rest = Math.max(rest, next - Math.max(list[k].b, w)); next = Math.min(next, list[k].a); }
+    rest = Math.max(rest, next - w);
+    var end = d.a + d.fdp, fdp = 0, flight = 0;
+    for (k = i; k >= 0 && list[k].b > end - LEGAL.flightWithin; k--) {
+      var x = list[k], e = x.a + x.fdp;
+      if (!x.fdp) continue;
+      fdp += Math.max(0, e - Math.max(x.a, end - LEGAL.dutyWithin));
+      flight += x.blk * Math.max(0, e - Math.max(x.a, end - LEGAL.flightWithin)) / x.fdp;
+    }
+    return { rest: rest, fdp: fdp, flight: flight };
+  }
+  function legalAt(list, from) {                     // only what is after a new trip can change by it
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].fdp || list[i].a < from) continue;
+      var r = rules(list, i);
+      if (r.rest < LEGAL.freeInRowMin || r.fdp > LEGAL.dutyMin || r.flight > LEGAL.flightMin) return false;
+    }
+    return true;
+  }
+  // A whole month. trips: as in run(), taken: as in the input. → { ok, rest, at: the least free stretch and the report (minutes) after it, fdp, flight: the most, unknown: [ids] }
+  function legal(trips, taken) {
+    var list = dutiesTaken(taken || []), out = { ok: true, rest: Infinity, at: null, fdp: 0, flight: 0, unknown: [] };
+    trips.forEach(function(t) { if (t.duties) list = dutiesWith(list, t.duties, t.start); else { list = dutiesWith(list, [{ a: 0, b: t.end - t.start, fdp: 0, blk: 0 }], t.start); out.unknown.push(t.id); } });
+    list.forEach(function(d, i) {
+      if (!d.fdp) return;
+      var r = rules(list, i);
+      if (r.rest < out.rest) { out.rest = r.rest; out.at = d.a; }
+      out.fdp = Math.max(out.fdp, r.fdp); out.flight = Math.max(out.flight, r.flight);
+    });
+    out.ok = out.rest >= LEGAL.freeInRowMin && out.fdp <= LEGAL.dutyMin && out.flight <= LEGAL.flightMin;
+    return out;
+  }
+  function dutiesTaken(taken) {
+    return taken.reduce(function(list, t) {
+      return t.duties ? dutiesWith(list, t.duties, t.start) : t.duty ? dutiesWith(list, [{ a: 0, b: t.end - t.start, fdp: 0, blk: 0 }], t.start) : list;
+    }, []);
+  }
 
   // The same numbers for the same seed, on every device (mulberry32)
   function random(seed) {
@@ -18132,7 +18220,7 @@ PB.sim = (function() {
       trips: trips, n: n, start: col('start'), end: col('end'), credit: col('credit'), rest: rest,
       score: Float64Array.from(trips, function(t) { return FEATURES.reduce(function(sum, name, i) { return sum + w[i] * (+(t.features || {})[name] || 0); }, 0); }),
       position: pos, gone: Math.round(gone(cat, pos) * n), window: input.window || windowOf(cat), alv: input.alv || null, had: input.credit || 0,
-      taken: (input.taken || []).map(function(x) { return { start: x.start, end: x.end, work: !!x.work }; }),
+      taken: (input.taken || []).map(function(x) { return { start: x.start, end: x.end, work: !!x.work }; }), duties: dutiesTaken(input.taken || []),
       groups: input.groups.map(function(g) {
         return { type: g.type || 'pairing', cssn: !!g.cssn, lines: g.lines.map(function(l) {
           var out = Object.assign({}, l);
@@ -18190,7 +18278,7 @@ PB.sim = (function() {
 
   // One bid group. null: it can't be honored, on to the next one.
   function runGroup(s, g, taken, rnd) {
-    var open = taken.slice(), n = s.n, lo = s.window.lo, hi = s.window.hi, th = Math.min(s.window.th, hi), gap = 0, cr = s.had, got = [], said = [], i;
+    var open = taken.slice(), n = s.n, lo = s.window.lo, hi = s.window.hi, th = Math.min(s.window.th, hi), gap = 0, cr = s.had, got = [], said = [], duties = s.duties, i;
     var can = function() { return possible(s, open, cr, lo, hi, gap); };
     // what doesn't go with a day already taken: around work the rest counts, before and after a day off only the trip itself
     var clash = function(k, t) {
@@ -18214,13 +18302,15 @@ PB.sim = (function() {
       for (var a = 0; a < list.length && cr < th && (limit == null || count < limit); a++) {
         var x = list[a], sum = cr + s.credit[x], was = open, free = freeFrom(s, gap).at;
         if (!open[x]) continue;
-        if (sum <= hi) {
+        // more trips never make it legal again. A trip whose duties aren't known is on duty all the time for the ones around it.
+        var then = dutiesWith(duties, s.trips[x].duties || [{ a: 0, b: s.end[x] - s.start[x], fdp: 0, blk: 0 }], s.start[x]), legalNow = legalAt(then, s.start[x]);
+        if (sum <= hi && legalNow) {
           open = open.slice();
           for (var k = 0; k < n; k++) if (open[k] && s.start[k] < free[x] && s.start[x] < free[k]) open[k] = 0;
-          if (possible(s, open, sum, lo, hi, gap)) { cr = sum; got.push({ trip: s.trips[x], line: line }); count++; continue; }
+          if (possible(s, open, sum, lo, hi, gap)) { cr = sum; duties = then; got.push({ trip: s.trips[x], line: line }); count++; continue; }
           open = was;
         }
-        open[x] = 0;                                 // no complete line with this one, now or further down
+        open[x] = 0;                                 // not legal, or no complete line with this one: now or further down
       }
       return count;
     };
@@ -18280,20 +18370,22 @@ PB.sim = (function() {
   // full false: no complete line; reserve true: the bid itself goes on to a Reserve Bid Group
   function run(s, seed) {
     var rnd = random(seed), open, i, r, plain = { type: 'pairing', lines: [] };
+    // "a complete line stays possible" doesn't look at the legal rules: a line that got stuck on them is built again, with other chance
+    var build = function(g) { for (var t = 0, m = null; t < TRIES && !m; t++) m = runGroup(s, g, open, rnd); return m; };
     // what is gone is drawn again when the rest holds no complete line at all: a pilot who gets a regular line had one
     for (var draw = 0; draw < DRAWS && !r; draw++) {
       var luck = Float64Array.from(s.score, function(x) { return x - Math.log(-Math.log(rnd() || 1e-12)); });
       var order = Array.from(luck.keys()).sort(function(a, b) { return luck[b] - luck[a]; });
       open = new Uint8Array(s.n).fill(1);
       for (i = 0; i < s.gone; i++) open[order[i]] = 0;
-      r = runGroup(s, plain, open, rnd);
+      r = build(plain);
     }
     for (i = 0; i < s.groups.length; i++) {
       if (s.groups[i].type === 'reserve') return { seed: seed, full: false, reserve: true, group: i, trips: [], credit: s.had, lines: [] };
-      r = runGroup(s, s.groups[i], open, rnd);
+      r = build(s.groups[i]);
       if (r) return Object.assign({ seed: seed, full: true, group: i }, r);
     }
-    r = runGroup(s, plain, open, rnd);               // the group PBS adds itself
+    r = build(plain);                                // the group PBS adds itself
     return r ? Object.assign({ seed: seed, full: true, group: -1 }, r) : { seed: seed, full: false, group: -1, trips: [], credit: s.had, lines: [] };
   }
 
@@ -18305,7 +18397,7 @@ PB.sim = (function() {
     return out;
   }
 
-  return { FEATURES: FEATURES, CATEGORIES: CATEGORIES, category: category, windowOf: windowOf, position: position, gone: gone, coverage: coverage,
+  return { FEATURES: FEATURES, CATEGORIES: CATEGORIES, category: category, windowOf: windowOf, position: position, gone: gone, coverage: coverage, legal: legal, LEGAL: LEGAL,
     random: random, setup: setup, run: run, tally: tally, often: often };
 })();
 
@@ -18438,6 +18530,16 @@ PB.simPage = (function() {
     return many(month.trips.length, 'trip') + ' · ' + many(off, 'day') + ' off' + (took ? ' · ' + many(took, 'day') + ' taken' : '') + ' · full line';
   }
 
+  // FAR 117 in a sentence. "Legal" only when every rule could be checked for every trip.
+  function legalHtml() {
+    var f = PB.sim.legal(month.trips.map(function(x) { return x.trip; }), input.taken), day = function(m) { return PB.bidWords.date(new Date(Math.floor(m / 1440) * 864e5).toISOString().slice(0, 10)); };
+    var blind = (input.taken || []).some(function(t) { return t.duty && !t.duties; }), short = month.trips.filter(function(x) { return f.unknown.indexOf(x.trip.id) >= 0; }).map(function(x) { return '#' + esc(x.trip.number); });
+    var rest = f.at == null ? '' : f.rest >= PB.sim.LEGAL.within ? 'before every report a full week free' : 'before every report at least ' + Math.floor(f.rest / 60) + ' hours in a row free within 168; the tightest is ' + day(f.at);
+    var text = short.length ? '<b>Not checked:</b> the duty times of ' + and(short) + ' aren’t known.' : !f.ok ? '<b>Not legal</b> with the days you have already: check the rest around them.' :
+      blind ? '<b>Rest:</b> ' + rest + '. The hours of your training and other days aren’t known.' : '<b>Legal:</b> ' + rest + '.';
+    return !month.trips.length ? '' : '<p class="sim-legal">' + text + ' Trips from last month are not counted.</p>';
+  }
+
   function draw() {
     var el = box && box.querySelector('#sim-result');
     if (!el || !month) return;
@@ -18453,7 +18555,7 @@ PB.simPage = (function() {
     }
     var said = report();
     el.innerHTML = '<div class="card__header"><h3 class="card__title">A month you could get</h3><b class="sim-credit">' + time(month.credit) + ' credit</b></div><div class="card__body">' + drawMonth() +
-      '<p class="sim-facts">' + facts() + '<br>An estimate, not a prediction.</p>' + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
+      '<p class="sim-facts">' + facts() + '<br>An estimate, not a prediction.</p>' + legalHtml() + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
       '<button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button>' +
       '<div id="sim-trip"></div>' + (month.lines.length || input.notes.length ? '<div class="sim-said"><h4>What PBS did with your lines</h4>' + (said.length ? '<ul>' + said.map(function(t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>All honored.</p>') + '</div>' : '') + '</div>';
     drawTrip();

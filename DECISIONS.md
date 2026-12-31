@@ -448,3 +448,8 @@
 - **PBS accepts Prefer Off dates after the bid period** (replaces "inside the period only", 30 Dec). The result names such a date when it is denied, if the pilot picked it; for a weekday only the period's own days are named.
 - **Average December coverage of a category that isn't known** = the mean of each category's December numbers, or its general ones where it has none.
 - **Limit for its own line only, and the feature definitions, are confirmed** by the check.
+
+## 2026-12-31 — a month you could really get (task/brief-pairboard-bid-loop, v2.0.39) (opus)
+- **Duty times for the legal check are the printed ones**: report to last block-in, + 30 minutes to the release, + the printed rest. On the real package here all 282 trips add up to the printed time away from base to the minute. A remainder (another kind of package) is spread over the duties; more than 4 hours a duty, or a rest that isn't printed: the trip counts as "not checked" and the page never says "Legal".
+- **Training and "Other" days on the calendar count as on duty all day** (Other = where a trip from last month is marked): no rest then. Their hours aren't known, so the line says "Rest:" instead of "Legal:". Alt: count them as free, which could show an illegal month.
+- **A line that gets stuck on the legal rules is built again, up to 4 times**, with other chance: "a complete line stays possible" doesn't look at the rules (it would cost too much).

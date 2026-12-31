@@ -1,34 +1,21 @@
-# Task: simulate my month (v2.0.38)
+# Task: a month you could really get (v2.0.39)
 
-Brief: BRIEF-pairboard-simulator (Office Manager, 2026-12-30). Branch `task/brief-pairboard-simulator`. No push, no merge. One commit per section.
+Brief: BRIEF-pairboard-bid-loop (Office Manager, 2026-12-31). Branch `task/brief-pairboard-bid-loop`. No push, no merge. One commit per section, section 1 first.
 
 ## Goal
-A pilot sets a rough seniority, taps "Simulate my month", sees a month they could get, reacts, runs again. Regular lines only.
+Only legal months; the category builds its month first; My Bid is a loop: what I want, my seniority, a typical month, a trip, change it, undo.
 
 ## Done when
-- [x] 1 Engine `PB.sim`, no screen: trips gone by seniority, the lines top-down as PBS does, only when a complete line stays possible, credit inside the period, rest, Minimum Base Layover, thresholds; same seed, same month.
-- [x] 2 The page: slider, month on the calendar, trip card with the line that says why, denied lines, how often in words, coverage, "An estimate, not a prediction."; 40 runs within about 2 seconds on a phone, never blocking.
-- [x] 3 Holidays: the eleven federal ones, Christmas Eve and New Year's Eve, "holiday pay" for the seven that pay; "Away on Christmas".
-- [x] 4 Decided: Pairings keeps hiding what an Avoid catches; the 👍 👎 row stays.
-- [x] 5 Tests per rule, the one package here (the other five are with the OM), times, help, version, CHANGELOG, DECISIONS, report.
+- [x] 1 Legal: 31 h free in a row within 168 h before every FDP, 60 FDP hours in 168, 100 flight hours in 672; carry-in counts; a line under the month
+- [ ] 2 Engine: 40 draws of the whole category per package, read at a place; a forced trip; never blocks
+- [ ] 3 Numbers in one block apart from the engine; an unknown factor is skipped and reported by the tests
+- [ ] 4 My Bid: the loop, undo of 10 named steps that survives a reload, typical month, full trip card
+- [ ] 5 Dots: bid line, day, trip; one scale red to green, with words
+- [ ] 6 Card: "In Dec: credit" by the local date
+- [ ] 8 Checks: invented package, the packages here, times, 360 / 390 / iPad, light / dark, help, version, report
+- Not now (v2.0.40): suggestions, reasons for a trip's dot, sort "hard to get first"
 
 ## Progress
-- [x] 1 engine · [x] 2 page · [x] 3 holidays · [x] 4 decided · [x] 5 checks, help, version, docs
-
-## Report
-- Help: My Bid has "Simulate my month" (its Layover On line made room); the Pairings line on the strip names the purple holiday.
-- Checked on the one package on this machine (NYC 73N, December): three bids at seniority 5, 55 and 100, 40 runs each. Every month full, credit in the window, rest kept, same seed same month. With the processor slowed 6 times: month after 0.1 s, words after 0.2 s.
-- The OM ran the engine on about 18,000 real bids (December and January): no overlap, rest and credit window kept; "honored" agrees with PBS in 97 % of the lines, "denied" in 94 %.
-- Holiday pay: all 73 trips that print it touch one of the seven days, and no trip touches one without printing it. No mismatches.
-- The trip window names no holidays, so nothing was added there. The big calendar shows the two new eves, without "holiday pay" (no room).
-- Not simulated: PBS shuffling and swapping, coverage awards, reserve, 48 h between ocean crossings.
-- Android has to take over: `PB.sim`, `PB.pairings.simInput`, the page, the two eves and `holidayPays`, "Away on …".
-
-## Section 6, after the OM check (31 Dec)
-- [x] credit by local date · [x] 71 categories · [x] coverage by month · [x] Prefer Off dates after the period
-- Help: nothing to change; no word of the help changed.
-- Android has to take over these four too.
+- [x] 1 legal: checked with the OM's far168.js on 2,000 months here: under 31 h 539 before, 0 now; all complete, same speed
 
 ## Open questions
-1. Should the card's strip ("In Dec: credit …") also go by the local date? It uses base time, as on Android.
-2. Still open from v2.0.37: do PBS's Duty On counts agree with PairBoard's?
