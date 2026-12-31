@@ -412,3 +412,18 @@
 - **Daily averages are cut down to whole minutes** before they are compared, so filter and PBS line agree on the minute.
 - **A ground leg counts in Duty Legs and Total Legs only**; landings, first / last deadhead, red-eye and the card's dots leave it out, as before.
 - **A deadhead with block over 8:00 is no red-eye**: that flight carries three or more pilots. 8:00 sharp still is one.
+
+## 2026-12-30 — My Bid: a page for the bid, combined conditions, More / Less like this (task/brief-pairboard-my-bid) (opus)
+- **The bid's data didn't change**: the same list `occurrenceFilters`, the same saved form. The page draws it, so old bids and files open as they are. Filters on Pairings opens the page; the window is gone. `pbOpenFiltersPanel` keeps its name because the Android app calls it.
+- **Numbers of a line are top-down, as PBS reads** (`bidNumbers`): a departure counts at the first line that catches it. Dates crossed out by the pilot count too, as PBS doesn't know them.
+- **Pairings is unchanged: an Avoid below an Award still hides its trips there**, while My Bid says it comes too late, as PBS does. Alt: let Pairings follow the order too: then the same bid would show other trips than before.
+- **The words** (`PB.bidWords`) are apart from the PBS text (`PB.bid`). The trip's length is said first; the PBS line keeps the order the conditions were added in. Cities by name, with the code when a city has more than one airport.
+- **Edit opens the form the line was made with.** What a form has no button for ("fewer than 3") is shown as the same thing in its words ("at most 2"). Length got Between, Deadhead got None. Carry-out has nothing to edit.
+- **Commutable can't be split off or left alone on a line**: alone it means "keep only", the opposite of the condition. No "+ Add a condition" on it for the same reason.
+- **A condition added to a line is on it at once; the question comes after.** So nothing is lost when the question is closed. "Any of them" gives it its own line below.
+- **Swap = the narrower line moves to just above the broad one**, also with lines in between. Offered only when both then catch something.
+- **Facts use round numbers near the trip's own** (report 06:30 = before 07:00, layover 26:30 = longer than 24:00): the trip's exact time would fit hardly any other trip. The number can be changed with ✎.
+- **City + length of the same layover become one Layover On**; two different cities on a line no longer get the "two layovers" warning.
+- **New condition `duty-on`** (`dates` or `dows`, `not`): PBS's Any Duty On, for weekends and holidays. From the handbook: base time, and a day-long layover is no duty. Report to release (landing + 30), 00:00 sharp still the day before. It is in + Add Filter, as every line must be editable. Holidays are the app's own list.
+- **Places**: a new Avoid above the first Award, a new Award above the first one that asks for all its trips and more, else at the end. Only for More / Less like this; + Add Filter and ⋯ still add at the end, where stopper lines belong.
+- **After adding, the pilot stays where they are**: a bar with Undo and Show, 12 seconds; on My Bid the line is marked and Undo stays until the next change.
