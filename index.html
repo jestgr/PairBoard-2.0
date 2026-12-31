@@ -2683,6 +2683,8 @@ button.cm-item:hover b { text-decoration:underline; }
 }
 .pb-why-box { background:rgba(245,158,11,0.08); border:1px solid #f59e0b; color:#b45309; padding:8px 12px;
   border-radius:6px; font-size:11px; margin-bottom:10px; min-width:0; }
+.pb-award-box { background:rgba(16,185,129,0.08); border-color:#10b981; color:var(--pb-green); }
+.award-days { background:rgba(16,185,129,0.15); border:1px solid #10b981; color:var(--pb-green); font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; cursor:default; }
 .pb-why-line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; padding:1px 0; }
 .pb-why-line.open { white-space:normal; overflow-wrap:anywhere; }
 #pb-pairing-cal-reason { margin-top:6px; font-size:11px; color:#b45309; }
@@ -3342,7 +3344,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 35,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 36,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -5143,8 +5145,8 @@ PB.help = {
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
       { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
-      { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two pilots or deadhead.' },
-      { b: 'Filters', t: 'build your PBS bid line by line.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">']] }
+      { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
+      { b: 'Filters', t: 'PBS bid, line by line. Layover On: night, city, length together.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] }
     ],
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
@@ -8734,7 +8736,7 @@ function extraSort(kind, a, b) {                   // null: not one of them
   if (kind === 'checkin-asc') { var x = pairingCheckInMins(a), y = pairingCheckInMins(b); return (x == null ? 1e6 : x) - (y == null ? 1e6 : y); }
   return null;
 }
-function creditPerDay(p) { return p.days > 0 ? (p.creditHours || 0) / p.days : 0; }
+function creditPerDay(p) { var days = bidDays(p); return days > 0 ? (p.creditHours || 0) / days : 0; }
 function pairingCheckInMins(p) {
   if (!p.checkIn) return null;
   var s = String(p.checkIn).replace(':', '.').replace(/[^\d.]/g, '');
@@ -8758,6 +8760,7 @@ function pairingCheckOutMins(p) {
 }
 // Release time for "commutable, released by …": a release before `earlyFrom` (the pilot's choice) is the end of the
 // evening before (24:00 + its time), so it is late, not early. From that minute on it is a morning release.
+// 00:00 sharp is 24:00 whatever the choice: so PBS counts it.
 var COMMUTE_EARLY_DEFAULT = 2 * 60;
 // The pilot's choice in a Commutable filter's params; filters saved before it existed have none.
 function commuteEarlyFrom(params) {
@@ -8767,7 +8770,7 @@ function commuteEarlyFrom(params) {
 function lateNightMins(mins, earlyFrom) {
   if (mins == null) return null;
   var clock = mins % 1440;
-  return clock < earlyFrom ? clock + 1440 : clock;
+  return clock === 0 || clock < earlyFrom ? clock + 1440 : clock;
 }
 
 // ============================================================
@@ -8776,19 +8779,26 @@ function lateNightMins(mins, earlyFrom) {
 // period can hold two 30ths (30 Nov – 30 Dec), and "day 10" needs a month.
 // ============================================================
 
-// The calendar days a trip touches, as PBS counts them: from check-in to release (check-in + TAFB, base time). A release
-// after midnight is one more day; at 00:00 exactly it isn't. The one place for a trip's length: it is written to p.days on
-// import and on loading, so the filters, calendars, clashes and carry-out all have it, saved packages too. Without a
-// check-in or TAFB: what the package's day letters say.
+// The calendar days a trip touches: from check-in to release (check-in + TAFB, base time). A release at 00:00 or later is
+// one more day, as in PBS's award list. It is written to p.days on import and on loading, so the calendars, clashes and
+// Prefer Off all have it, saved packages too. Without a check-in or TAFB: what the package's day letters say.
+// The bid conditions count a release at 00:00 sharp differently: bidDays().
 function tripLength(p) {
   var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
-  return from == null || !(away > 0) ? p.days : Math.ceil((from + away) / 1440);
+  return from == null || !(away > 0) ? p.days : Math.floor((from + away) / 1440) + 1;
+}
+
+// A trip's length in PBS's bid conditions (Pairing Length, Average Daily Credit / Block, Carry Out): a release at 00:00
+// sharp is the end of the day before, 24:00, not a new day. At 00:01 it is one, here and on the calendar.
+function bidDays(p) {
+  var from = pairingCheckInMins(p), away = Math.round((p.tafbHours || 0) * 60);
+  return from != null && away > 0 && (from + away) % 1440 === 0 ? Math.max(1, p.days - 1) : p.days;
 }
 
 // ============================================================
 // RED-EYE — as PBS means it (PBS handbook; "redeye flight segment" in the contract). A leg is one when all are true:
 //   east      it goes east, the short way round the globe
-//   crew      a deadhead, or two pilots (more is augmented)
+//   crew      two pilots (more is augmented); a deadhead has no crew figure: block over 8:00 would carry three or more
 //   night     in the air at any moment 02:00–03:59 local time of where it is then (from the local departure to the local
 //             arrival time, the zones changing evenly on the way), or it leaves before 02:00 and lands at 02:00 or later
 //             in base time (the pilot's acclimated time isn't printed in a package)
@@ -8797,7 +8807,7 @@ function tripLength(p) {
 // true, false, or null: not known, because an airport or the crew figure is missing and the rest doesn't rule it out.
 // base: the airport the trip starts at. date: the leg's own, 'YYYY-MM-DD', for the clocks.
 function legIsRedeye(leg, base, date) {
-  if (leg.isGround || (!leg.isDH && leg.crew > 2)) return false;
+  if (leg.isGround || (leg.isDH ? faceMins(leg.block) > 480 : leg.crew > 2)) return false;
   var at = PB.airportsAt(), a = at[leg.depCity], b = at[leg.arrCity];
   var east = a && b ? ((b[0] - a[0] + 540) % 360) - 180 > 0 : null;
   if (east === false) return false;
@@ -8858,10 +8868,11 @@ function settleTrip(p, range) {
   return p;
 }
 // The nights of the layover between two duties, as days of the trip (0 = its first): [first, last]. In local time there:
-// from the date of landing to the day before the next departure; landing and departure on one date: that date.
+// from the date of the release (landing + 30 minutes; 00:00 sharp is still the evening before) to the day before the next
+// departure; release and departure on one date: that date. PBS counts from the release too, not from the landing.
 function layoverNights(d, next, start) {
-  var land = Math.floor(landsAt(d, start) / 1440), leave = d.restTime ? dayAfterRest(d, next, start) : next.offset;
-  return [land, Math.max(land, leave - 1)];
+  var free = Math.ceil((landsAt(d, start) + 30) / 1440) - 1, leave = d.restTime ? dayAfterRest(d, next, start) : next.offset;
+  return [free, Math.max(free, leave - 1)];
 }
 // When a duty's last leg lands, in minutes from 00:00 of the trip's first day, local time there.
 // The clock gains on every leg what the printed times say, over the date line by the zones.
@@ -9349,11 +9360,15 @@ function pairingLayovers(p) {
   return layovers;
 }
 
-// Is one of the trip's layover nights, for a departure on startKey, a date that fits? fits(Date) → true / false.
-// PBS: a layover is on a date when at least one of its nights is. The one place for every layover date and weekday filter.
-function layoverOn(p, startKey, fits) {
-  return p.tripDays.some(function(d) {
-    for (var n = d.nights ? d.nights[0] : 0; d.nights && n <= d.nights[1]; n++) if (fits(occurrenceDate(startKey, n))) return true;
+// Has the trip, for a departure on startKey, ONE layover that fits all of it? night(Date) → true / false for its nights (null:
+// any night), stay(layover) → true / false for its city and length (null: any). PBS: a layover is on a date when at least one
+// of its nights is, and all details of an If belong to the same layover. The one place for every layover date and weekday filter.
+function layoverOn(p, startKey, night, stay) {
+  return pairingLayovers(p).some(function(l) {
+    var nights = p.tripDays[l.dayIdx].nights;
+    if (stay && !stay(l)) return false;
+    if (!night) return true;
+    for (var n = nights ? nights[0] : 0; nights && n <= nights[1]; n++) if (night(occurrenceDate(startKey, n))) return true;
     return false;
   });
 }
@@ -9396,14 +9411,15 @@ function pairingWorkEndStation(p) {
   return pairingCheckOutStation(p);
 }
 
-// A duty's flight segments: flown and deadhead, without the ones by car
+// A duty's flight segments: flown and deadhead, without the ones by car. PBS's Duty Legs and Total Legs do count those
+// (pairingMaxDutyLegs, pairingTotalLegs).
 function flightLegs(day) { return ((day && day.legs) || []).filter(function(l) { return !l.isGround; }); }
 
 function pairingMaxDutyLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var maxL = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    var cnt = flightLegs(p.tripDays[i]).length;
+    var cnt = (p.tripDays[i].legs || []).length;
     if (cnt > maxL) maxL = cnt;
   }
   return maxL;
@@ -9419,7 +9435,7 @@ function pairingTotalLegs(p) {
   if (!p || !p.tripDays || !p.tripDays.length) return 0;
   var tot = 0;
   for (var i = 0; i < p.tripDays.length; i++) {
-    tot += flightLegs(p.tripDays[i]).length;
+    tot += (p.tripDays[i].legs || []).length;
   }
   return tot;
 }
@@ -9440,19 +9456,39 @@ function fmtFilterMins(m) {
 //   Award  removes nothing; it marks the trips it matches (see awardRanks).
 // A filter with no `and` behaves exactly as it always has (pairingFilterKeeps).
 // ============================================================
-var OCCURRENCE_FILTER_TYPES = { 'prefer-off': 1, 'pairing-dow': 1, 'layover-dow': 1, 'layover-range': 1, 'carry-out': 1 };
+var OCCURRENCE_FILTER_TYPES = { 'prefer-off': 1, 'pairing-dow': 1, 'layover-on': 1, 'layover-dow': 1, 'layover-range': 1, 'carry-out': 1 };
+
+// What a layover filter asks of one layover, for layoverOn: { night, stay }. params: dates | start + end | dows, cities,
+// length { op: 'gt' | 'lt' | 'range', mins | from + to }. 'layover-dow' and 'layover-range' (saved before v2.0.36) have a night only.
+function layoverAsks(c) {
+  var pr = c.params || {}, len = pr.length, night = null;
+  var cities = [].concat(pr.cities || []).map(function(x) { return String(x).toUpperCase(); });
+  if (c.type === 'layover-range' || pr.start || pr.end) {
+    var from = parseBPDate(pr.start), to = parseBPDate(pr.end);
+    night = function(d) { return !!from && !!to && d >= from && d <= to; };
+  } else if (pr.dates) night = function(d) { return pr.dates.indexOf(dateToKey(d)) >= 0; };
+  else if (c.type === 'layover-dow' || pr.dows) night = function(d) { return (pr.dows || []).indexOf(d.getDay()) >= 0; };
+  if (!night && !cities.length && !len) night = function() { return false; };      // asks nothing: fits nothing
+  return { night: night, stay: !cities.length && !len ? null : function(l) {
+    if (cities.length && cities.indexOf(l.city.toUpperCase()) < 0) return false;
+    if (!len) return true;
+    var m = l.durationMins;
+    return m != null && (len.op === 'gt' ? m > len.mins : len.op === 'lt' ? m < len.mins : m >= len.from && m <= len.to);
+  } };
+}
 
 // The plain test of one condition, whatever the filter's mode: true / false, null when the pairing lacks the
 // data to tell, undefined when the type is not a pairing-level test (day/date filters, unknown types).
 function pairingFilterMatch(p, f) {
   var pr = f.params || {};
   if (f.type === 'pairing-length') {
-    if (f.subtype === 'lt')    return p.days < pr.value;
-    if (f.subtype === 'exact') return p.days === pr.value;
-    if (f.subtype === 'gt')    return p.days > pr.value;
-    if (f.subtype === 'min')   return p.days >= pr.min;
-    if (f.subtype === 'max')   return p.days <= pr.max;
-    if (f.subtype === 'range') return p.days >= pr.min && p.days <= pr.max;
+    var days = bidDays(p);
+    if (f.subtype === 'lt')    return days < pr.value;
+    if (f.subtype === 'exact') return days === pr.value;
+    if (f.subtype === 'gt')    return days > pr.value;
+    if (f.subtype === 'min')   return days >= pr.min;
+    if (f.subtype === 'max')   return days <= pr.max;
+    if (f.subtype === 'range') return days >= pr.min && days <= pr.max;
     return false;
   }
   if (f.type === 'credit') {
@@ -9505,12 +9541,12 @@ function pairingFilterMatch(p, f) {
     return false;
   }
   if (f.type === 'block-time' || f.type === 'avg-credit' || (f.type === 'pairing' && f.subtype === 'avg-daily-credit')) {
-    var hrs = f.type === 'block-time'
-      ? (f.subtype === 'avg-daily' ? (p.days > 0 ? (p.blockHours || 0) / p.days : 0) : (p.blockHours || 0))
-      : (f.type === 'avg-credit' ? (p.days > 0 ? (p.creditHours || 0) / p.days : 0) : (p.days > 0 ? p.creditHours / p.days : 0));
-    if (pr.op === 'min')   return hrs >= pr.min;
-    if (pr.op === 'max')   return hrs <= pr.max;
-    if (pr.op === 'range') return hrs >= pr.min && hrs <= pr.max;
+    // PBS cuts an average down to whole minutes before it compares: 6:35.7 is not > 006:35
+    var mins = Math.round(((f.type === 'block-time' ? p.blockHours : p.creditHours) || 0) * 60), lo = Math.round(pr.min * 60), hi = Math.round(pr.max * 60);
+    if (f.type !== 'block-time' || f.subtype === 'avg-daily') { var perDays = bidDays(p); mins = perDays > 0 ? Math.floor(mins / perDays) : 0; }
+    if (pr.op === 'min')   return mins >= lo;
+    if (pr.op === 'max')   return mins <= hi;
+    if (pr.op === 'range') return mins >= lo && mins <= hi;
     return false;
   }
   if (f.type === 'pairing-number') {
@@ -9518,7 +9554,7 @@ function pairingFilterMatch(p, f) {
     return pNums.has(String(p.number).toUpperCase());
   }
   if (f.type === 'pairing' && (f.subtype === 'checkin-time' || f.subtype === 'checkout-time')) {
-    var m = f.subtype === 'checkin-time' ? pairingCheckInMins(p) : pairingCheckOutMins(p);
+    var m = f.subtype === 'checkin-time' ? pairingCheckInMins(p) : lateNightMins(pairingCheckOutMins(p), 0);      // 00:00 sharp is 24:00
     if (m == null) return null;
     if (pr.op === 'before') return m < pr.mins;
     if (pr.op === 'after')  return m > pr.mins;
@@ -9534,7 +9570,11 @@ function pairingFilterMatch(p, f) {
     return false;
   }
   if (f.type === 'pairing' && f.subtype === 'has-dh')     return pr.value ? !!p.containsDH : !p.containsDH;
-  if (f.type === 'pairing' && f.subtype === 'has-redeye') return pr.value ? !!p.containsRedeye : !p.containsRedeye;
+  if (f.type === 'pairing' && f.subtype === 'has-redeye') {
+    // deadheads: false = PBS "Any Leg Is Redeye" without "(Counting Deadhead Legs)": only the ones the crew flies
+    var red = pr.deadheads === false ? p.tripDays.some(function(d) { return d.legs.some(function(l) { return l.isRedeye && !l.isDH; }); }) : !!p.containsRedeye;
+    return pr.value ? red : !red;
+  }
   if (f.type === 'pairing' && f.subtype === 'has-dh-position') {
     var dh = deadheadEnds(p), front = dh.front, back = dh.back;
     if (pr.pos === 'front') return front;
@@ -9597,28 +9637,35 @@ function pairingFilterKeeps(p, f) {
   return filterRemovesMatches(f) ? !m : m;
 }
 
-// Is the pairing one this Award filter asks for? `alive` = its departures still standing (a Set of dates).
-function pairingMatchesAwardFilter(p, f, alive) {
-  if (!pairingConditionsMatch(p, f)) return false;
+// The departures (dates) this Award filter asks for, out of `alive` = those still standing (a Set of dates).
+// null: a filter without a day/date If, which speaks of the whole trip.
+function awardDepartures(p, f, alive) {
   var conds = filterConditions(f);
-  if (!conds.some(function(c) { return OCCURRENCE_FILTER_TYPES[c.type]; })) {
-    return isStackedFilter(f) || pairingFilterMatch(p, f) === true;
-  }
-  if (!isStackedFilter(f)) return false;       // a lone day/date Award has never marked trips
-  return occurrencesMatchingAll(conds, alive || new Set(computeOccurrences(p)), p).size > 0;
+  if (!conds.some(function(c) { return OCCURRENCE_FILTER_TYPES[c.type]; })) return null;
+  if (f.type === 'prefer-off' || !pairingConditionsMatch(p, f)) return new Set();
+  return occurrencesMatchingAll(conds, alive || new Set(computeOccurrences(p)), p);
+}
+
+// Is the pairing one this Award filter asks for?
+function pairingMatchesAwardFilter(p, f, alive) {
+  var days = awardDepartures(p, f, alive);
+  return days ? days.size > 0 : pairingConditionsMatch(p, f);
 }
 
 // Award marking, PBS-style: lines are read top-down, so a trip belongs to the FIRST Award filter it matches.
 // Sets p._awardLine (that filter's place in the whole list, 1-based; 0 = none) and p._awardScore (higher =
-// earlier Award filter; 0 = none) — the list sorts on the score.
+// earlier Award filter; 0 = none) — the list sorts on the score. p._awardDays: the departures that filter asks for, in
+// order, when it goes by date; null = all of them.
 function awardRanks(pairings, filters, survivingMap) {
   var awards = [];
   filters.forEach(function(f, i) { if (f.mode === 'award') awards.push({ f: f, line: i + 1 }); });
   pairings.forEach(function(p) {
-    p._awardScore = 0; p._awardLine = 0;
+    p._awardScore = 0; p._awardLine = 0; p._awardDays = null;
     for (var i = 0; i < awards.length; i++) {
-      if (pairingMatchesAwardFilter(p, awards[i].f, survivingMap && survivingMap.get(p.number))) {
-        p._awardScore = awards.length - i; p._awardLine = awards[i].line;
+      var alive = survivingMap && survivingMap.get(p.number);
+      if (pairingMatchesAwardFilter(p, awards[i].f, alive)) {
+        var days = awardDepartures(p, awards[i].f, alive);
+        p._awardScore = awards.length - i; p._awardLine = awards[i].line; p._awardDays = days && Array.from(days).sort();
         break;
       }
     }
@@ -9679,23 +9726,15 @@ function applyOneOccurrenceFilter(f, surviving, p, cx) {
       if (pdows.has(d.getDay())) surviving.delete(startKey);
     });
   }
-  if (f.type === 'layover-dow' && f.mode === 'avoid') {
-    var ldows = new Set(f.params.dows || []);
+  if ((f.type === 'layover-on' || f.type === 'layover-dow' || f.type === 'layover-range') && f.mode === 'avoid') {
+    var asks = layoverAsks(f);
     surviving.forEach(function(startKey) {
-      if (layoverOn(p, startKey, function(d) { return ldows.has(d.getDay()); })) surviving.delete(startKey);
+      if (layoverOn(p, startKey, asks.night, asks.stay)) surviving.delete(startKey);
     });
-  }
-  if (f.type === 'layover-range' && f.mode === 'avoid') {
-    var lrs = parseBPDate(f.params.start), lre = parseBPDate(f.params.end);
-    if (lrs && lre) {
-      surviving.forEach(function(startKey) {
-        if (layoverOn(p, startKey, function(d) { return d >= lrs && d <= lre; })) surviving.delete(startKey);
-      });
-    }
   }
   if (f.type === 'carry-out' && f.mode === 'avoid' && bpEnd) {
     surviving.forEach(function(startKey) {
-      var endD = occurrenceDate(startKey, tripLen - 1);
+      var endD = occurrenceDate(startKey, bidDays(p) - 1);
       if (endD > bpEnd) surviving.delete(startKey);
     });
   }
@@ -9762,6 +9801,20 @@ function occurrenceRemovalReasons(p) {
   return out;
 }
 window.occurrenceRemovalReasons = occurrenceRemovalReasons;
+
+// Which departures do the Award filters that go by date ask for? Top-down, like PBS: a departure belongs to the first Award
+// filter it fits. → [{ index, filter, days: [dates] }]
+function occurrenceAwards(p, alive) {
+  var left = new Set(alive || computeOccurrences(p)), out = [];
+  (appState.occurrenceFilters || []).forEach(function(f, i) {
+    if (f.mode !== 'award') return;
+    var days = awardDepartures(p, f, left);
+    if (days && days.size) out.push({ index: i, filter: f, days: Array.from(days).sort() });
+    if (!days && pairingMatchesAwardFilter(p, f)) left.clear();
+    else if (days) days.forEach(function(d) { left.delete(d); });
+  });
+  return out;
+}
 
 // 'Dec 6' for a departure date.
 function occurrenceDayLabel(startKey) {
@@ -10669,6 +10722,13 @@ function buildPairingCard(p) {
   if (p.holPay   > 0) badges.push('<span style="' + pBS + '" data-tip="Holiday pay: '        + payHM(p.holPay) + '" tabindex="0" onclick="event.stopPropagation()">H</span>');
   if (p.carvePay > 0) badges.push('<span style="' + pBS + '" data-tip="Carve pay: '          + payHM(p.carvePay) + '" tabindex="0" onclick="event.stopPropagation()">C</span>');
 
+  // An Award filter that goes by date: the departures it asks for
+  if (p._awardDays) {
+    var awDays = p._awardDays.map(occurrenceDayLabel);
+    badges.push('<span class="award-days" data-tip="Award filter #' + p._awardLine + ' fits the departure' + (awDays.length > 1 ? 's' : '') + ' on ' + awDays.join(', ') + '" tabindex="0" onclick="event.stopPropagation()">✓ ' +
+      awDays.slice(0, 3).join(', ') + (awDays.length > 3 ? ' +' + (awDays.length - 3) : '') + '</span>');
+  }
+
   // Occurrence Filtering Badge
   var allOccs = computeOccurrences(p);
   var survivingOccs = appState.survivingMap ? appState.survivingMap.get(p.number) : null;
@@ -10892,6 +10952,16 @@ function showPairingDetail(p, survivingDays) {
       whyLines.join('') + '</div>';
   }
 
+  // The departures an Award filter by date asks for
+  var asked = occurrenceAwards(p, new Set(Array.from(why.surviving).filter(function(d) { return !exKeys.has(d); })));
+  if (asked.length) {
+    headerBannerHtml += '<div class="pb-why-box pb-award-box"><div style="font-weight:700;margin-bottom:4px;">✓ Departures your Award filters ask for</div>' +
+      asked.map(function(r) {
+        return '<div class="pb-why-line" onclick="this.classList.toggle(\'open\')" title="Tap to see all of it"><b>' + esc(r.days.map(occurrenceDayLabel).join(', ')) +
+          '</b> — ' + esc(window.filterDescription ? window.filterDescription(r.filter) : r.filter.type) + '</div>';
+      }).join('') + '</div>';
+  }
+
   renderTripActions(p);
   var bannersEl = document.getElementById('pb-pairing-modal-banners');
   if (bannersEl) bannersEl.innerHTML = headerBannerHtml;
@@ -10956,9 +11026,9 @@ function renderPairingCalendar(p, survivingDays, excludedDateKeys) {
     var isAlive    = survivingSet.has(startKey) && !isExcluded;
     for (var offset = 0; offset < tripDays + 1; offset++) {
       var dayStartMins = offset * 1440;
-      if (dayStartMins >= totalMins) break;
+      if (dayStartMins > totalMins || (dayStartMins === totalMins && offset >= tripDays)) break;
       var barStart = Math.max(0, offset === 0 ? ciMins / 1440 : 0);
-      var barEnd   = Math.min(1, (totalMins - dayStartMins) / 1440);
+      var barEnd   = Math.max(0.06, Math.min(1, (totalMins - dayStartMins) / 1440));      // a release at 00:00 shows too
       if (barEnd <= barStart) continue;
       var key = dateToKey(occurrenceDate(startKey, offset));
       if (!dayBars[key]) dayBars[key] = [];
@@ -12025,6 +12095,7 @@ PB.pairings.packageDate        = packageDate;
 PB.pairings.allPackages        = allPackages;
 PB.pairings.loadAllData        = loadAllData;
 PB.pairings.applyFilters       = applyFilters;
+PB.pairings.dateToKey          = dateToKey;
 PB.pairings.showPairingDetail  = showPairingDetail;
 PB.pairings.closePairingDetail = closePairingDetail;
 PB.pairings.shortRestText = function() { return faceHM(shortRestLimit()); };
@@ -16521,7 +16592,8 @@ PB.rotationView = (function() {
 //         | { kind: 'avoid' | 'award', conditions: [ cond, … ], esn (avoid), limit (award) }
 //         | { kind: 'clear-schedule' }                 Clear Schedule and Start Next Bid Group
 //         | { kind: 'raw', text }                      a line this code doesn't model, kept word for word
-//   cond  = { prop, op: '<' | '>' | '=' | 'between', value, value2, anyEvery: 'any' | 'every', not, countingDeadhead }
+//   cond  = { prop, op: '<' | '>' | '=' | 'between', value, value2, anyEvery: 'any' | 'every', not, countingDeadhead, stage: 'beginning' | 'end', details }
+//           details (layovers) = more about the SAME layover, printed with "And": [{ prop: 'duration' | 'on', op, value, value2 }]
 //           (see PROPS; times are minutes or 'H:MM' text, dates 'YYYY-MM-DD', lists are arrays)
 //
 // The order of groups, lines and listed dates IS the bid: nothing here sorts or reorders.
@@ -16537,7 +16609,8 @@ PB.rotationView = (function() {
 
   // Pairing properties. value = how the value prints; ops = operators PBS offers (none = no operator);
   // browse = PairBoard can test it against a trip (false = only PBS can, e.g. it depends on the line being built);
-  // seen = where the wording comes from: 'bid' (a real submitted bid), 'handbook' (a printed example), or
+  // anyEvery = PBS always writes Any or Every (Any when the data doesn't say); countingDeadhead, stages = what can stand in
+  // brackets after the name. seen = where the wording comes from: 'bid' (written so by PBS in real bids), 'handbook' (a printed example), or
   // 'assumed' (built by analogy — check against NAVBLUE before trusting the exact words).
   var PROPS = {
     'checkin-station':  { pbs: 'Pairing Check-In Station',  value: 'stations', browse: true,  seen: 'bid' },
@@ -16545,29 +16618,36 @@ PB.rotationView = (function() {
     'checkin-time':     { pbs: 'Pairing Check-In Time',     value: 'clock',    ops: ['<', '>', 'between'], browse: true, seen: 'bid' },
     'checkout-time':    { pbs: 'Pairing Check-Out Time',    value: 'clock',    ops: ['<', '>', 'between'], browse: true, seen: 'handbook' },
     'length':           { pbs: 'Pairing Length',            value: 'days',     ops: ['<', '>', '=', 'between'], browse: true, seen: 'bid' },
-    'credit':           { pbs: 'Pairing Credit',            value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'bid' },
+    'credit':           { pbs: 'Pairing Total Credit',      value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'bid' },
     'carry-out-credit': { pbs: 'Pairing Carry-Out Credit',  value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'bid' },
+    'carry-out':        { pbs: 'Carry Out',                 value: 'days-out', ops: ['<', '>', '='], browse: true, seen: 'bid' },
     'in-period-credit': { pbs: 'Pairing In-Period Credit',  value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'handbook' },
     'total-block':      { pbs: 'Pairing Total Block Time',  value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'handbook' },
     'avg-daily-credit': { pbs: 'Average Daily Credit',      value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'handbook' },
     'avg-daily-block':  { pbs: 'Average Daily Block Time',  value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'handbook' },
-    'tafb':             { pbs: 'TAFB',                      value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'assumed' },
+    'tafb':             { pbs: 'TAFB',                      value: 'duration', ops: ['<', '>', 'between'], browse: true, seen: 'bid' },
     'time-off-before':  { pbs: 'Time Off Before',           value: 'duration', browse: false, seen: 'bid' },
     'time-off-after':   { pbs: 'Time Off After',            value: 'duration', browse: false, seen: 'handbook' },
-    'layover-in':       { pbs: 'Layover In',                value: 'stations', anyEvery: true, browse: true, seen: 'handbook' },
-    'layover-duration': { pbs: 'Layover Duration',          value: 'duration', ops: ['<', '>', 'between'], anyEvery: true, browse: true, seen: 'assumed' },
-    'landings-in':      { pbs: 'Landings In',               value: 'stations', countingDeadhead: true, browse: true, seen: 'handbook' },
+    'layover-in':       { pbs: 'Layover In',                value: 'stations', anyEvery: true, details: ['duration', 'on'], browse: true, seen: 'bid' },
+    'layover-duration': { pbs: 'Layover Of Duration',       value: 'duration', ops: ['<', '>', 'between'], anyEvery: true, details: ['on'], browse: true, seen: 'bid' },
+    'landings-in':      { pbs: 'Landing In',                value: 'stations', anyEvery: true, countingDeadhead: true, browse: true, seen: 'bid' },
     'work-start':       { pbs: 'Work Start Station',        value: 'stations', browse: true,  seen: 'handbook' },
     'work-end':         { pbs: 'Work End Station',          value: 'stations', browse: true,  seen: 'handbook' },
     'departing-on':     { pbs: 'Departing On',              value: 'when',     browse: true,  seen: 'handbook' },
-    'duty-on':          { pbs: 'Duty On',                   value: 'when',     browse: true,  seen: 'handbook' },
-    'layover-on':       { pbs: 'Layover On',                value: 'when',     browse: true,  seen: 'assumed' },
-    'pairing-number':   { pbs: 'Pairing Number',            value: 'numbers',  browse: true,  seen: 'handbook' },
-    'redeye':           { pbs: 'Redeye',                    value: 'flag',     browse: true,  seen: 'handbook' },
-    'deadhead':         { pbs: 'Deadhead Legs',             value: 'flag',     browse: true,  seen: 'assumed' },
-    'duty-legs':        { pbs: 'Duty Legs',                 value: 'legs',     ops: ['<', '>', '='], anyEvery: true, browse: true, seen: 'handbook' },
-    'total-legs':       { pbs: 'Total Legs In Pairing',     value: 'legs',     ops: ['<', '>', '=', 'between'], browse: true, seen: 'assumed' },
-    'sit-length':       { pbs: 'Sit Length',                value: 'duration', ops: ['<', '>'], anyEvery: true, browse: true, seen: 'handbook' },
+    'duty-on':          { pbs: 'Duty On',                   value: 'when',     anyEvery: true, browse: true,  seen: 'bid' },
+    'layover-on':       { pbs: 'Layover On',                value: 'when',     ops: ['between'], opOptional: true, anyEvery: true, browse: true, seen: 'bid' },
+    'pairing-number':   { pbs: 'Pairing Number',            value: 'numbers',  browse: true,  seen: 'bid' },
+    'redeye':           { pbs: 'Leg Is Redeye',             value: 'flag',     anyEvery: true, countingDeadhead: true, browse: true,  seen: 'bid' },
+    'deadhead':         { pbs: 'Deadhead Legs',             value: 'legs',     ops: ['<', '>', '='], stages: true, browse: true, seen: 'bid' },
+    'duty-legs':        { pbs: 'Duty Legs',                 value: 'legs',     ops: ['<', '>', '='], anyEvery: true, countingDeadhead: true, browse: true, seen: 'bid' },
+    'total-legs':       { pbs: 'Total Legs In Pairing',     value: 'legs',     ops: ['<', '>', '=', 'between'], countingDeadhead: true, browse: true, seen: 'bid' },
+    'sit-length':       { pbs: 'Sit Length',                value: 'duration', ops: ['<', '>'], anyEvery: true, browse: true, seen: 'bid' },
+  };
+
+  // More about the same layover, after "And"
+  var LAYOVER_DETAILS = {
+    'duration': { pbs: 'Of Duration', value: 'duration', ops: ['<', '>', 'between'] },
+    'on':       { pbs: 'On',          value: 'when',     ops: ['between'], opOptional: true },
   };
 
   // Set Conditions. value: none | duration | number | pattern ({min, max, off}). reserve = allowed in a Reserve group.
@@ -16620,6 +16700,8 @@ PB.rotationView = (function() {
     return list(v).map(function(x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? pbsDate(x) : dayName(x); }).join(', ');
   }
 
+  function isCount(kind) { return kind === 'days' || kind === 'legs' || kind === 'days-out'; }
+
   function valueText(kind, v) {
     switch (kind) {
       case 'stations': return list(v).map(function(s) { return String(s).toUpperCase(); }).join(', ');
@@ -16627,30 +16709,46 @@ PB.rotationView = (function() {
       case 'clock':    return clock(v);
       case 'duration': return duration(v);
       case 'days':     return v + ' Days';     // PBS prints "1 Days"
-      case 'legs':     return v + ' Legs';
+      case 'days-out': return v + ' days';
+      case 'legs':     return v + ' legs';
       case 'when':     return when(v);
     }
     return '';
   }
 
   // ---- printing -------------------------------------------------------------------------------------
+  var COUNTING = '(Counting Deadhead Legs)';
+  var STAGES = { beginning: '(PairingStage Beginning)', end: '(PairingStage End)' };
   function conditionText(c) {
     var def = PROPS[c.prop];
     if (!def) return 'If ' + (c.prop || '?');
     var out = 'If ';
     if (c.not) out += 'Not ';
-    if (c.anyEvery) out += (c.anyEvery === 'every' ? 'Every ' : 'Any ');
+    if (c.anyEvery || def.anyEvery) out += (c.anyEvery === 'every' ? 'Every ' : 'Any ');
     out += def.pbs;
+    if (c.countingDeadhead) out += ' ' + COUNTING;
+    if (c.stage) out += ' ' + (STAGES[c.stage] || '?');
     if (def.value === 'flag') return out;
-    if (c.op === 'between') {
+    out += valuePart(def, c);
+    (c.details || []).forEach(function(d) {
+      var dd = LAYOVER_DETAILS[d.prop];
+      out += ' And ' + (dd ? dd.pbs + valuePart(dd, d) : d.prop || '?');
+    });
+    return out;
+  }
+
+  // The operator and value(s) of a condition or a layover detail
+  function valuePart(def, c) {
+    var out = '';
+    if (c.op === 'between' && def.value === 'when') out += ' Date Between ' + when(c.value) + ' And ' + when(c.value2);
+    else if (c.op === 'between') {
       // one unit, after the second value: "Between 2 And 4 Days"
-      var a = def.value === 'days' || def.value === 'legs' ? String(c.value) : valueText(def.value, c.value);
+      var a = isCount(def.value) ? String(c.value) : valueText(def.value, c.value);
       out += ' Between ' + a + ' And ' + valueText(def.value, c.value2);
     } else {
       if (c.op) out += ' ' + c.op;
       out += ' ' + valueText(def.value, c.value);
     }
-    if (c.countingDeadhead) out += ' Counting Deadhead Legs';
     return out;
   }
 
@@ -16787,25 +16885,39 @@ PB.rotationView = (function() {
   function conditionProblems(c) {
     var def = PROPS[c.prop];
     if (!def) return ['Unknown pairing property "' + c.prop + '".'];
+    var out = valueProblems(def, c);
+    if (c.anyEvery && !def.anyEvery) out.push(def.pbs + ' has no Any / Every choice.');
+    if (c.countingDeadhead && !def.countingDeadhead) out.push(def.pbs + ' takes no ' + COUNTING + '.');
+    if (c.stage && !(def.stages && STAGES[c.stage])) out.push(def.pbs + ' takes no stage "' + c.stage + '".');
+    (c.details || []).forEach(function(d) {
+      if ((def.details || []).indexOf(d.prop) < 0) out.push(def.pbs + ' takes no "' + d.prop + '".');
+      else out = out.concat(valueProblems(LAYOVER_DETAILS[d.prop], d));
+    });
+    return out;
+  }
+
+  function valueProblems(def, c) {
     var out = [];
     var ops = def.ops || [];
-    if (ops.length && ops.indexOf(c.op) < 0) out.push(def.pbs + ' takes ' + ops.join(', ') + (c.op ? ', not "' + c.op + '".' : '.'));
+    if (ops.length && ops.indexOf(c.op) < 0 && !(def.opOptional && !c.op)) out.push(def.pbs + ' takes ' + ops.join(', ') + (c.op ? ', not "' + c.op + '".' : '.'));
     if (!ops.length && c.op) out.push(def.pbs + ' takes no operator.');
-    if (c.anyEvery && !def.anyEvery) out.push(def.pbs + ' has no Any / Every choice.');
-    if (c.countingDeadhead && !def.countingDeadhead) out.push('Counting Deadhead Legs only goes with Landings In.');
     var vals = c.op === 'between' ? [c.value, c.value2] : [c.value];
     vals.forEach(function(v) {
       var bad = false;
       if (def.value === 'clock' || def.value === 'duration') bad = mins(v) == null;
-      else if (def.value === 'days' || def.value === 'legs') bad = !(typeof v === 'number' && v >= 0);
+      else if (def.value === 'flag') bad = false;
+      else if (isCount(def.value)) bad = !(typeof v === 'number' && v >= 0);
       else if (def.value === 'stations' || def.value === 'numbers' || def.value === 'when') bad = !list(v).length || valueText(def.value, v).indexOf('?') >= 0;
+      if (def.value === 'when' && c.op === 'between') bad = !/^\d{4}-\d{2}-\d{2}$/.test(String(v)) || when(v).indexOf('?') >= 0;
+      if (def.value === 'numbers' && list(v).some(function(x) { return !/^[A-Za-z0-9]+$/.test(String(x)); })) bad = true;
       if (bad) out.push(def.pbs + ' needs a value.');
     });
+    if (def.value === 'when' && c.op === 'between' && !out.length && c.value2 < c.value) out.push(def.pbs + ' ends before it starts.');
     if (def.value === 'clock' && vals.some(function(v) { var m = mins(v); return m != null && m >= 24 * 60; })) out.push(def.pbs + ' is a clock time (00:00–23:59).');
     return out;
   }
 
-  // "Avoid Pairings If Pairing Credit > 000:01": matches every trip, so everything after it is off the table.
+  // "Avoid Pairings If Pairing Total Credit > 000:01": matches every trip, so everything after it is off the table.
   // Placed after an Award line it stops PBS adding trips once the line is inside the credit window (if the
   // line is still short, PBS denies the Avoid and carries on). Kept by PBS; useless as a browsing filter.
   function isStopper(l) {
@@ -16826,10 +16938,27 @@ PB.rotationView = (function() {
       case 'clock':
       case 'duration': return mins(text);
       case 'days':
+      case 'days-out':
       case 'legs':     var m = /^(\d+)/.exec(text); return m ? parseInt(m[1], 10) : null;
       case 'when':     var ds = splitDates(text); return ds.length ? ds.map(isoDate) : text.split(/\s*,\s*/).filter(Boolean).map(dayName);
     }
     return null;
+  }
+
+  // An If as PairBoard wrote it up to v2.0.35 → as PBS writes it. Those lines counted deadheads without saying so.
+  var OLD_WORDING = [
+    [/^Pairing Credit /, 'Pairing Total Credit '],
+    [/^(Not )?Redeye$/, '$1Any Leg Is Redeye ' + COUNTING],
+    [/^Not Deadhead Legs$/, 'Deadhead Legs = 0 legs'],
+    [/^Deadhead Legs$/, 'Deadhead Legs > 0 legs'],
+    [/^(Not )?Landings In (.+) Counting Deadhead Legs$/, '$1Any Landing In ' + COUNTING + ' $2'],
+    [/^(Not )?Landings In /, '$1Any Landing In '],
+    [/^(Not )?(Duty On|Layover In|Layover On) /, '$1Any $2 '],
+    [/^(Not )?((?:Any |Every )?)Layover Duration /, function(m, not, any) { return (not || '') + (any || 'Any ') + 'Layover Of Duration '; }],
+    [/^((?:Not )?(?:(?:Any|Every) Duty Legs|Total Legs In Pairing)) ([<>=B].*) Legs$/, '$1 ' + COUNTING + ' $2 legs'],
+  ];
+  function newWording(text) {
+    return OLD_WORDING.reduce(function(t, x) { return t.replace(x[0], x[1]); }, text.trim());
   }
 
   function parseCondition(text) {
@@ -16847,17 +16976,34 @@ PB.rotationView = (function() {
     var def = PROPS[id];
     c.prop = id;
     rest = rest.slice(def.pbs.length).trim();
+    if (def.countingDeadhead && rest.indexOf(COUNTING) === 0) { c.countingDeadhead = true; rest = rest.slice(COUNTING.length).trim(); }
+    if (def.stages) for (var st in STAGES) if (rest.indexOf(STAGES[st]) === 0) { c.stage = st; rest = rest.slice(STAGES[st].length).trim(); }
     if (def.value === 'flag') return rest ? null : c;
-    if (/ Counting Deadhead Legs$/i.test(rest)) { c.countingDeadhead = true; rest = rest.replace(/ Counting Deadhead Legs$/i, ''); }
-    var bt = /^Between (.+?) And (.+)$/i.exec(rest);
+    if (def.details) {
+      var parts = rest.split(/ And (?=Of Duration |On )/);
+      rest = parts.shift();
+      for (var k = 0; k < parts.length; k++) {
+        var dp = /^On /.test(parts[k]) ? 'on' : 'duration';
+        var d = { prop: dp };
+        readValue(LAYOVER_DETAILS[dp], d, parts[k].slice(LAYOVER_DETAILS[dp].pbs.length).trim());
+        (c.details = c.details || []).push(d);
+      }
+    }
+    readValue(def, c, rest);
+    return conditionProblems(c).length ? null : c;
+  }
+
+  // The operator and value(s) after a property's name, into c
+  function readValue(def, c, rest) {
+    var bt = (def.value === 'when' ? /^Date Between (.+?) And (.+)$/ : /^Between (.+?) And (.+)$/i).exec(rest);
     if (bt) {
-      c.op = 'between'; c.value = parseValue(def.value, bt[1]); c.value2 = parseValue(def.value, bt[2]);
+      var one = function(t) { var v = parseValue(def.value, t); return def.value === 'when' ? v[0] : v; };
+      c.op = 'between'; c.value = one(bt[1]); c.value2 = one(bt[2]);
     } else {
       var op = /^([<>=])\s*/.exec(rest);
       if (op) { c.op = op[1]; rest = rest.slice(op[0].length); }
       c.value = parseValue(def.value, rest);
     }
-    return conditionProblems(c).length ? null : c;
   }
 
   // One typed line (no number) → line data; anything not understood is kept word for word as a raw line.
@@ -16867,7 +17013,7 @@ PB.rotationView = (function() {
     if (text === CSSN) return { kind: 'clear-schedule' };
     var esn = false;
     if (text.slice(-ESN.length) === ESN && text.length > ESN.length) { esn = true; text = text.slice(0, -ESN.length).trim(); }
-    var line = null;
+    var line = null, typed = raw.text;      // typed: the line, its older wording replaced
     var m;
     if ((m = /^Prefer Off (.+)$/.exec(text))) {
       var body = m[1];
@@ -16909,6 +17055,8 @@ PB.rotationView = (function() {
       if (lim) { line.limit = parseInt(lim[1], 10); tail = tail.slice(0, -lim[0].length); }
       var parts = tail.split(/(?:^| )If /).slice(1);
       if (tail.trim() && !parts.length) return raw;
+      parts = parts.map(newWording);
+      typed = [m[1] + ' Pairings'].concat(parts).join(' If ') + (lim ? lim[0] : '') + (esn ? ' ' + ESN : '');
       for (var j = 0; j < parts.length; j++) {
         var c = parseCondition(parts[j]);
         if (!c) return raw;
@@ -16917,7 +17065,7 @@ PB.rotationView = (function() {
     } else return raw;
     if (esn) line.esn = true;
     // Only trust the reading if it prints back exactly as it was typed.
-    return lineText(line) === raw.text ? line : raw;
+    return lineText(line) === typed ? line : raw;
   }
 
   // A bid as typed or copied ("1. Reserve Bid Group", "2. Prefer Off …"). Unnumbered lines are PBS's own
@@ -16943,7 +17091,7 @@ PB.rotationView = (function() {
       properties: Object.keys(PROPS).map(function(id) {
         var d = PROPS[id];
         return { id: id, pbs: d.pbs, value: d.value, ops: d.ops || [], anyEvery: !!d.anyEvery,
-                 countingDeadhead: !!d.countingDeadhead, browse: d.browse, seen: d.seen };
+                 details: d.details || [], countingDeadhead: !!d.countingDeadhead, stages: !!d.stages, browse: d.browse, seen: d.seen };
       }),
       setConditions: Object.keys(SET_CONDITIONS).map(function(id) {
         var d = SET_CONDITIONS[id];
@@ -16983,7 +17131,7 @@ PB.rotationView = (function() {
     if (t === 'credit') return [bounds('credit', st, hoursToMins(p.min), hoursToMins(p.max))];
     if (t === 'layovers-in' || (t === 'layover' && st === 'station')) {
       var lc = { prop: 'layover-in', value: stations(t === 'layovers-in' ? p.cities : p.stations) };
-      if (p.match === 'every') lc.anyEvery = 'every';
+      lc.anyEvery = p.match === 'every' ? 'every' : 'any';
       return [lc];
     }
     if (t === 'layover' && st === 'duration') {
@@ -16991,24 +17139,24 @@ PB.rotationView = (function() {
       if (p.op === 'lt') return [{ prop: 'layover-duration', op: '<', value: hoursToMins(p.val), anyEvery: 'any' }];
       return [{ prop: 'layover-duration', op: 'between', value: hoursToMins(p.min), value2: hoursToMins(p.max), anyEvery: 'any' }];
     }
-    if (t === 'landings-in') return [{ prop: 'landings-in', value: stations(p.stations), countingDeadhead: true }];
+    if (t === 'landings-in') return [{ prop: 'landings-in', anyEvery: 'any', value: stations(p.stations), countingDeadhead: true }];
     if (t === 'station') {
       var sp = st === 'checkin' ? 'checkin-station' : st === 'checkout' ? 'checkout-station' : st === 'work-start' ? 'work-start' : 'work-end';
       return [{ prop: sp, value: stations(p.stations) }];
     }
     if (t === 'legs' && st === 'duty-legs') {
-      // the filter tests the busiest duty day
-      if (p.op === 'lt')  return [{ prop: 'duty-legs', op: '<', value: p.value, anyEvery: 'every' }];
-      if (p.op === 'max') return [{ prop: 'duty-legs', op: '<', value: p.value + 1, anyEvery: 'every' }];
-      if (p.op === 'gt')  return [{ prop: 'duty-legs', op: '>', value: p.value, anyEvery: 'any' }];
-      if (p.op === 'min') return [{ prop: 'duty-legs', op: '>', value: p.value - 1, anyEvery: 'any' }];
-      return [{ prop: 'duty-legs', op: '<', value: p.value + 1, anyEvery: 'every' }, { prop: 'duty-legs', op: '=', value: p.value, anyEvery: 'any' }];
+      // the filter tests the busiest duty day; both count deadheads
+      if (p.op === 'lt')  return [{ prop: 'duty-legs', op: '<', value: p.value, anyEvery: 'every', countingDeadhead: true }];
+      if (p.op === 'max') return [{ prop: 'duty-legs', op: '<', value: p.value + 1, anyEvery: 'every', countingDeadhead: true }];
+      if (p.op === 'gt')  return [{ prop: 'duty-legs', op: '>', value: p.value, anyEvery: 'any', countingDeadhead: true }];
+      if (p.op === 'min') return [{ prop: 'duty-legs', op: '>', value: p.value - 1, anyEvery: 'any', countingDeadhead: true }];
+      return [{ prop: 'duty-legs', op: '<', value: p.value + 1, anyEvery: 'every', countingDeadhead: true }, { prop: 'duty-legs', op: '=', value: p.value, anyEvery: 'any', countingDeadhead: true }];
     }
     if (t === 'legs' && st === 'total-legs') {
-      if (p.op === 'lt')    return [{ prop: 'total-legs', op: '<', value: p.value }];
-      if (p.op === 'exact') return [{ prop: 'total-legs', op: '=', value: p.value }];
-      if (p.op === 'gt')    return [{ prop: 'total-legs', op: '>', value: p.value }];
-      return [bounds('total-legs', p.op, p.op === 'range' ? p.min : p.value, p.op === 'range' ? p.max : p.value)];
+      if (p.op === 'lt')    return [{ prop: 'total-legs', op: '<', value: p.value, countingDeadhead: true }];
+      if (p.op === 'exact') return [{ prop: 'total-legs', op: '=', value: p.value, countingDeadhead: true }];
+      if (p.op === 'gt')    return [{ prop: 'total-legs', op: '>', value: p.value, countingDeadhead: true }];
+      return [bounds('total-legs', p.op, p.op === 'range' ? p.min : p.value, p.op === 'range' ? p.max : p.value, { countingDeadhead: true })];
     }
     if (t === 'block-time') return [bounds(st === 'avg-daily' ? 'avg-daily-block' : 'total-block', p.op, hoursToMins(p.min), hoursToMins(p.max))];
     if (t === 'avg-credit' || (t === 'pairing' && st === 'avg-daily-credit')) return [bounds('avg-daily-credit', p.op, hoursToMins(p.min), hoursToMins(p.max))];
@@ -17019,13 +17167,54 @@ PB.rotationView = (function() {
       if (p.op === 'after')  return [{ prop: tp, op: '>', value: p.mins }];
       return [{ prop: tp, op: 'between', value: p.from, value2: p.to }];
     }
-    if (t === 'pairing' && st === 'has-dh')     return [p.value ? { prop: 'deadhead' } : { prop: 'deadhead', not: true }];
-    if (t === 'pairing' && st === 'has-redeye') return [p.value ? { prop: 'redeye' } : { prop: 'redeye', not: true }];
+    if (t === 'pairing' && st === 'has-dh')     return [{ prop: 'deadhead', op: p.value ? '>' : '=', value: 0 }];
+    if (t === 'pairing' && st === 'has-dh-position') return deadheadPosition(p);
+    if (t === 'pairing' && st === 'has-redeye') {
+      var red = { prop: 'redeye', anyEvery: 'any' };
+      if (p.deadheads !== false) red.countingDeadhead = true;
+      if (!p.value) red.not = true;
+      return [red];
+    }
     if (t === 'pairing-number') return [{ prop: 'pairing-number', value: (p.numbers || []).slice() }];
     if (t === 'pairing-dow')    return [{ prop: 'departing-on', value: (p.dows || []).slice() }];
-    if (t === 'layover-dow')    return [{ prop: 'layover-on', value: (p.dows || []).slice() }];
-    if (t === 'carry-out')      return [{ prop: 'carry-out-credit', op: '>', value: 1 }];
+    if (isLayoverNight(t))      return [layoverCondition(t, p)];
+    if (t === 'carry-out')      return [{ prop: 'carry-out', op: '>', value: 0 }];
     return null;
+  }
+
+  // The trip's first / last flight is a deadhead. null: first OR last, which takes two lines.
+  function deadheadPosition(p) {
+    var at = function(stage) { return { prop: 'deadhead', stage: stage, op: '>', value: 0 }; };
+    if (p.pos === 'front') return [at('beginning')];
+    if (p.pos === 'back')  return [at('end')];
+    if (p.pos === 'front-back') return p.logic === 'and' ? [at('beginning'), at('end')] : null;
+    return [{ prop: 'deadhead', op: '>', value: 0 }];
+  }
+
+  // 'layover-on' = one layover with a night (dates, start + end, or dows), cities and length, each optional.
+  // 'layover-dow' and 'layover-range' are the same with only the night, from bids saved before v2.0.36.
+  function isLayoverNight(t) { return t === 'layover-on' || t === 'layover-dow' || t === 'layover-range'; }
+  function layoverCondition(t, p) {
+    var cities = list(p.cities).map(function(s) { return String(s).toUpperCase(); }), len = p.length, more = [], on = null;
+    if (len) more.push(len.op === 'range' ? { prop: 'duration', op: 'between', value: len.from, value2: len.to } : { prop: 'duration', op: len.op === 'lt' ? '<' : '>', value: len.mins });
+    if (t === 'layover-range' || p.start || p.end) on = p.start && p.start === p.end ? { prop: 'on', value: [p.start] } : { prop: 'on', op: 'between', value: p.start, value2: p.end };
+    else if (p.dates) on = { prop: 'on', value: list(p.dates).slice() };
+    else if (p.dows || !(cities.length || len)) on = { prop: 'on', value: list(p.dows).map(dayName) };
+    if (on) more.push(on);
+    var c = cities.length ? { prop: 'layover-in', anyEvery: 'any', value: cities }
+      : len ? Object.assign(more.shift(), { prop: 'layover-duration', anyEvery: 'any' }) : Object.assign(more.shift(), { prop: 'layover-on', anyEvery: 'any' });
+    if (more.length) c.details = more;
+    return c;
+  }
+
+  // Layover Ifs on one line that don't mean one layover. Said next to the filter and in the report.
+  var TWO_LAYOVERS = 'These may be two different layovers. For one and the same, use Layover On.';
+  function cautions(f) {
+    // "Every layover in …" speaks of all layovers, so also of the other If's one
+    var some = [f].concat(f.and || []).filter(function(x) {
+      return isLayoverNight(x.type) || ((x.type === 'layovers-in' || x.type === 'layover') && (x.params || {}).match !== 'every');
+    });
+    return some.length > 1 ? [TWO_LAYOVERS] : [];
   }
 
   // A Commutable If on a stacked line: the trip IS commutable, so every end is a condition that must hold.
@@ -17054,15 +17243,7 @@ PB.rotationView = (function() {
     return year + '-' + pad(mi + 1, 2) + '-' + pad(+m[2], 2);
   }
 
-  // Conditions whose PBS words don't mean exactly what the filter does here. Said next to the filter and in the report.
-  var DIFFERS = {
-    'carry-out': 'PairBoard goes by dates (the trip ends after the bid period), PBS by credit (more than one minute in the next period). They can differ.'
-  };
-  function differsFrom(f) {
-    return [f].concat(f.and || []).map(function(c) { return DIFFERS[c.type]; }).filter(function(t, i, all) { return t && all.indexOf(t) === i; });
-  }
-
-  // A filter → { lines: [bid lines], notes: [why something could not be written], differs: [where the line means something else] }. Usually one line.
+  // A filter → { lines: [bid lines], notes: [why something could not be written] }. Usually one line.
   // ctx = { periodStart: 'YYYY-MM-DD' } (only needed for Prefer Off dates saved without a year).
   function linesFromFilter(f, ctx) {
     var p = f.params || {};
@@ -17087,17 +17268,20 @@ PB.rotationView = (function() {
       if (p.checkOutBefore != null && early > 0) out.push({ kind: 'avoid', conditions: [{ prop: 'checkout-time', op: '<', value: early }] });
       return { lines: out, notes: [] };
     }
+    if (f.subtype === 'has-dh-position' && p.pos === 'front-back' && p.logic !== 'and' && !(f.and && f.and.length)) {
+      return { lines: ['front', 'back'].map(function(pos) { return { kind: f.mode === 'award' ? 'award' : 'avoid', conditions: deadheadPosition({ pos: pos }) }; }), notes: [] };
+    }
     var conds = [];
     var notes = [];
     [f].concat(f.and || []).forEach(function(c) {
       var got = c.type === 'commutable'
         ? commutableConditions(c.params || {})
         : conditionsFromFilter(c);
-      if (!got) notes.push('PBS has no line for "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '"; it only works while browsing, so PBS can still award what it hides here.');
+      if (!got) notes.push('PairBoard can\'t write "' + c.type + (c.subtype ? ' / ' + c.subtype : '') + '" as one PBS line; it only works while browsing, so PBS can still award what it hides here.');
       else conds = conds.concat(got);
     });
     if (notes.length) return { lines: [], notes: notes };
-    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [], differs: differsFrom(f) };
+    return { lines: [{ kind: f.mode === 'award' ? 'award' : 'avoid', conditions: conds }], notes: [] };
   }
 
   // ---- a whole bid from the filter list + the report options ------------------------------------------
@@ -17127,7 +17311,7 @@ PB.rotationView = (function() {
     var made = [];
     (filters || []).forEach(function(f, i) {
       var r = linesFromFilter(f, ctx);
-      r.notes.concat(r.differs || []).forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
+      r.notes.concat(cautions(f)).forEach(function(t) { notes.push('Filter #' + (i + 1) + ': ' + t); });
       r.lines.forEach(function(l) { made.push(l); });
     });
     var copy = function(l) { return JSON.parse(JSON.stringify(l)); };
@@ -17249,7 +17433,7 @@ PB.rotationView = (function() {
     VERSION: VERSION, MAX_LINES: MAX_LINES, PROPS: PROPS, SET_CONDITIONS: SET_CONDITIONS,
     render: render, validate: validate, lineText: lineText, conditionText: conditionText,
     parse: parse, parseLine: parseLine, catalog: catalog,
-    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, differsFrom: differsFrom, conditionsFromFilter: conditionsFromFilter,
+    isStopper: isStopper, stopper: stopper, linesFromFilter: linesFromFilter, cautions: cautions, isLayoverNight: isLayoverNight, conditionsFromFilter: conditionsFromFilter,
     fromFilters: fromFilters, defaultOptions: defaultOptions, isoFromKey: isoFromKey,
     savedForm: savedForm, readSaved: readSaved,
     mins: mins, clock: clock, duration: duration, pbsDate: pbsDate, isoDate: isoDate, dayName: dayName,
@@ -17324,7 +17508,7 @@ PB.rotationView = (function() {
         if (f.subtype === 'has-dh')     return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If ' + (p.value ? 'Contains Deadhead' : 'No Deadhead');
         if (f.subtype === 'has-redeye') return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If ' + (p.value ? 'Contains Redeye' : 'No Redeye');
         if (f.subtype === 'has-dh-position') return (p.op === 'avoid' ? 'Avoid' : 'Award') + ' trips with a deadhead ' +
-          (p.pos === 'front' ? 'as the first leg' : p.pos === 'back' ? 'as the last leg' : p.pos === 'front-back' ? (p.logic === 'and' ? 'as the first and last leg' : 'as the first or last leg') : '') + ' (PairBoard only: PBS has no such line)';
+          (p.pos === 'front' ? 'as the first leg' : p.pos === 'back' ? 'as the last leg' : p.pos === 'front-back' ? (p.logic === 'and' ? 'as the first and last leg' : 'as the first or last leg') : '');
         if (f.subtype === 'tafb')       return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If TAFB ' + (p.op === 'min' ? '≥ ' + p.min : p.op === 'max' ? '≤ ' + p.max : p.min + '–' + p.max + ' Hours');
         if (f.subtype === 'checkin-time')  return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If Check-In ' + (p.op === 'after' ? 'After ' : 'Before ') + PB.pairings.fmtFilterMins(p.mins != null ? p.mins : p.from);
         if (f.subtype === 'checkout-time') return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If Check-Out ' + (p.op === 'after' ? 'After ' : 'Before ') + PB.pairings.fmtFilterMins(p.mins != null ? p.mins : p.from);
@@ -17372,8 +17556,8 @@ PB.rotationView = (function() {
         var poLine = PB.bid.linesFromFilter(f, { periodStart: (window._appStateRef || {}).bidPeriodStart }).lines[0];
         return poLine ? PB.bid.lineText(poLine) : 'Prefer Off';
       case 'pairing-dow':   return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If Operating On ' + (p.dows || []).join(', ');
-      case 'layover-dow':   return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings If Layover On ' + (p.dows || []).join(', ');
-      case 'layover-range': return (f.mode === 'award' ? 'Award' : 'Avoid') + ' trips with a layover from ' + PB.bid.pbsDate(p.start) + ' to ' + PB.bid.pbsDate(p.end) + ' (PairBoard only: PBS has no such line)';
+      case 'layover-on': case 'layover-dow': case 'layover-range':
+        return (f.mode === 'award' ? 'Award' : 'Avoid') + ' Pairings ' + PB.bid.conditionsFromFilter(f).map(PB.bid.conditionText).join(' ');
       case 'carry-out':     return 'Avoid Pairings If Carry-Out > 0';
     }
     return (f.mode || 'Avoid') + ' ' + f.type + ' / ' + (f.subtype || '');
@@ -17390,6 +17574,17 @@ PB.rotationView = (function() {
 
   // "+ If": the next filter built is added to this line (index in the list) as one more condition.
   var stackTarget = null;
+  // A layover filter open in its form: { idx, j } — j = which extra If of that line, null = the line's first.
+  var editTarget = null;
+  window.pbEditFilter = function(idx, j) {
+    editTarget = { idx: idx, j: j == null ? null : j };
+    if (editedFilter()) window.pbBuildFilter('layoverOn');
+  };
+  function editedFilter() {
+    var f = editTarget && ((window._appStateRef || {}).occurrenceFilters || [])[editTarget.idx];
+    return f && editTarget.j != null ? (f.and || [])[editTarget.j] : f;
+  }
+  function isExtraIf() { return stackTarget != null || !!(editTarget && editTarget.j != null); }
   window.pbAddIf = function(idx) {
     var list = (window._appStateRef || {}).occurrenceFilters || [];
     if (!list[idx] || list[idx].type === 'prefer-off') return;
@@ -17406,10 +17601,11 @@ PB.rotationView = (function() {
   };
 
   window.pbOpenFiltersPanel = function() {
-    stackTarget = null;
+    stackTarget = null; editTarget = null;
     var s = window._appStateRef || {};
     var list = s.occurrenceFilters || [];
     var mo = ensureModal();
+    var edit = function(idx, j) { return ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;" onclick="window.pbEditFilter(' + idx + ', ' + j + ')" title="Edit" aria-label="Edit">✎</button>'; };
     var rows = list.length === 0
       ? '<div class="pb-empty" style="padding:24px 20px;text-align:center;"><div class="pb-empty__title" style="font-weight:600;font-size:14px;color:var(--text-secondary);">No active filters</div><div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">Click + Add Filter to build priority rules in top-down order.</div></div>'
       : list.map(function(f, idx) {
@@ -17418,23 +17614,23 @@ PB.rotationView = (function() {
           var modeLabel = f.type === 'prefer-off' ? 'Off' : f.mode === 'award' ? 'Award' : (f.mode === 'set-condition' ? 'Set Cond' : 'Avoid');
           var modeClass = f.type === 'prefer-off' ? 'setcond' : f.mode === 'award' ? 'prefer' : (f.mode === 'set-condition' ? 'setcond' : 'avoid');
 
-          return '<div class="pb-occ-filter-card" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:var(--r-md);margin-bottom:6px;">' +
+          return '<div class="pb-occ-filter-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:var(--r-md);margin-bottom:6px;">' +
             '<span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--text-tertiary);min-width:24px;">#' + (idx + 1) + '</span>' +
             '<span class="pb-occ-filter-card__mode pb-occ-filter-card__mode--' + modeClass + '" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;background:' + (modeClass === 'prefer' ? 'rgba(16,185,129,0.15)' : modeClass === 'setcond' ? 'rgba(139,92,246,0.15)' : 'rgba(239,68,68,0.15)') + ';color:' + (modeClass === 'prefer' ? '#047857' : modeClass === 'setcond' ? '#6d28d9' : '#b91c1c') + ';">' + modeLabel + '</span>' +
-            '<span class="pb-occ-filter-card__text" style="flex:1;font-size:12px;font-weight:500;color:var(--text-primary);">' +
-              PB.escapeHtml(filterDescription({ type: f.type, subtype: f.subtype, mode: f.mode, params: f.params })) +
+            '<span class="pb-occ-filter-card__text" style="flex:1 1 170px;font-size:12px;font-weight:500;color:var(--text-primary);">' +
+              PB.escapeHtml(filterDescription({ type: f.type, subtype: f.subtype, mode: f.mode, params: f.params })) + (PB.bid.isLayoverNight(f.type) ? edit(idx, null) : '') +
               (f.and || []).map(function(c, j) {
-                return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) +
+                return '<div style="margin-top:3px;color:var(--text-secondary);">and If ' + PB.escapeHtml(ifDescription(c)) + (PB.bid.isLayoverNight(c.type) ? edit(idx, j) : '') +
                   ' <button class="btn btn--ghost btn--icon" style="padding:0 4px;font-size:10px;" onclick="window.pbRemoveIf(' + idx + ', ' + j + ')" title="Remove this If">✕</button></div>';
               }).join('') +
             '</span>' +
-            '<div class="pb-occ-filter-card__actions" style="display:flex;gap:4px;align-items:center;">' +
+            '<div class="pb-occ-filter-card__actions" style="margin-left:auto;display:flex;gap:4px;align-items:center;">' +
               (f.type === 'prefer-off' ? '' : '<button class="btn btn--ghost btn--sm" style="font-size:11px;white-space:nowrap;" onclick="window.pbAddIf(' + idx + ')" title="Add another If to this line: the line then applies only when every If is true">+ If</button>') +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', -1)" title="Move Up in Priority Ladder" ' + (isFirst ? 'disabled style="opacity:0.3;"' : '') + '>▲</button>' +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbMoveFilter(' + idx + ', 1)" title="Move Down in Priority Ladder" ' + (isLast ? 'disabled style="opacity:0.3;"' : '') + '>▼</button>' +
               '<button class="btn btn--ghost btn--icon" onclick="window.pbRemoveFilter(' + idx + ')" title="Remove Filter">✕</button>' +
             '</div>' +
-          '</div>' + PB.bid.differsFrom(f).map(function(t) { return '<div style="margin:-2px 0 8px;padding:0 12px;font-size:12px;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('');
+          '</div>' + PB.bid.cautions(f).map(function(t) { return '<div style="margin:-2px 0 8px;padding:0 12px;font-size:12px;color:var(--text-secondary);">⚠ ' + PB.escapeHtml(t) + '</div>'; }).join('');
         }).join('');
 
     mo.innerHTML =
@@ -17715,6 +17911,7 @@ PB.rotationView = (function() {
       { k: 'commutable',  l: 'Commutable Window' },
       { k: 'layoverCity', l: 'Layover Cities (Any / Every)' },
       { k: 'layoverDur',  l: 'Layover Duration' },
+      { k: 'layoverOn',   l: 'Layover On (Night, City, Length)' },
       { k: 'landings',    l: 'Landing Cities' },
       { k: 'preferOff',   l: 'Prefer Off (Dates / DOW / Range)' },
       { k: 'carryOut',    l: 'Carry-Out Past Bid End' },
@@ -17758,6 +17955,7 @@ PB.rotationView = (function() {
       case 'commutable':  title = 'Commutable'; body = commBody(); break;
       case 'layoverCity': title = 'Layover Cities'; body = cityBody('layoverCity'); postWire = function() { wireSegAll(['fb-mode','fb-match']); }; break;
       case 'layoverDur':  title = 'Layover Duration'; body = rangeBody('layoverDur', 'hrs', 0, 50); postWire = function() { wireSegAll(['fb-mode','fb-op']); }; break;
+      case 'layoverOn':   title = editTarget ? 'Edit Layover On' : 'Layover On'; body = layoverOnBody(); postWire = layoverOnWire; break;
       case 'landings':    title = 'Landing Cities'; body = cityBody('landings'); postWire = function() { wireSegAll(['fb-mode']); }; break;
       case 'preferOff':   title = 'Prefer Off'; body = preferOffBody(); postWire = preferOffWire; break;
       case 'carryOut':    title = 'Carry-Out'; body = carryOutBody(); break;
@@ -17767,7 +17965,7 @@ PB.rotationView = (function() {
       '<div class="pb-port-modal__inner" style="max-width:480px;">' +
         '<div class="pb-port-modal__header">' +
           '<div class="pb-port-modal__title">' + title + '</div>' +
-          '<button class="pb-port-modal__close" onclick="window.pbShowFilterTypes();">‹ Back</button>' +
+          '<button class="pb-port-modal__close" onclick="window.' + (editTarget ? 'pbOpenFiltersPanel' : 'pbShowFilterTypes') + '();">‹ Back</button>' +
         '</div>' +
         '<div class="pb-port-modal__body" id="pb-fb-body">' + body + '</div>' +
       '</div>';
@@ -17789,7 +17987,7 @@ PB.rotationView = (function() {
   }
 
   function modeToggle(id) {
-    if (stackTarget != null) return '';      // an extra If has no mode of its own: the line's mode rules
+    if (isExtraIf()) return '';      // an extra If has no mode of its own: the line's mode rules
     return '<div class="field"><div class="field__label">Mode</div>' +
       '<div class="segmented" id="' + id + '">' +
         '<button class="segmented__item" data-v="avoid" aria-pressed="true">Avoid</button>' +
@@ -17815,6 +18013,14 @@ PB.rotationView = (function() {
   function commit(f) {
     var s = window._appStateRef || {};
     s.occurrenceFilters = s.occurrenceFilters || [];
+    if (editTarget) {
+      var line = s.occurrenceFilters[editTarget.idx];
+      if (editTarget.j != null) line.and[editTarget.j] = { type: f.type, params: f.params };
+      else s.occurrenceFilters[editTarget.idx] = line.and ? Object.assign(f, { and: line.and }) : f;
+      if (window.applyFilters) window.applyFilters();
+      window.pbOpenFiltersPanel();
+      return;
+    }
     var target = stackTarget != null ? s.occurrenceFilters[stackTarget] : null;
     if (target) {
       var c = { type: f.type, params: f.params || {} };
@@ -18205,7 +18411,8 @@ PB.rotationView = (function() {
       '<div id="fb-po-body" style="margin-top:12px;"></div>';
   }
 
-  function getBidPeriodDays() {
+  // The bid period's days, and `extra` days after it
+  function getBidPeriodDays(extra) {
     var s = window._appStateRef || {};
     var parseLocalDate = function(str) {
       if (!str) return null;
@@ -18228,7 +18435,7 @@ PB.rotationView = (function() {
 
     var days = [];
     var cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    var eTime = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+    var eTime = new Date(end.getFullYear(), end.getMonth(), end.getDate() + (extra || 0)).getTime();
     var dowNames = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
     var monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -18375,10 +18582,112 @@ PB.rotationView = (function() {
     window._poSelectedDows  = new Set();
   };
 
+  // Layover On: one layover's night, city and length
+  var lay = null;      // what the form holds: { when: 'dates' | 'range' | 'dow' | 'any', dates, dows, start, end }
+  function layoverOnBody() {
+    var f = editedFilter() || { params: {} }, p = f.params || {}, len = p.length || {};
+    var iso = function(d) { var x = PB.pairings.parseBPDate(d); return x ? PB.pairings.dateToKey(x) : ''; };
+    lay = { dates: (p.dates || []).slice(), dows: (p.dows || []).slice(), start: iso(p.start), end: iso(p.end),
+            when: f.type === 'layover-range' || p.start || p.end ? 'range' : p.dows ? 'dow' : f.type && !p.dates ? 'any' : 'dates' };
+    var seg = function(id, cur, items) {
+      return '<div class="segmented" id="' + id + '" style="flex-wrap:wrap;">' + items.map(function(it) {
+        return '<button class="segmented__item" data-v="' + it[0] + '" aria-pressed="' + (it[0] === cur) + '">' + it[1] + '</button>'; }).join('') + '</div>';
+    };
+    var time = function(id, label, v) {
+      return '<div class="field"><div class="field__label">' + label + '</div><input class="input u-mono" id="' + id + '" placeholder="30:00" style="width:100px;" value="' + (v == null ? '' : PB.bid.duration(v).replace(/^0/, '')) + '"></div>';
+    };
+    return '<div class="u-muted" style="font-size:12px;margin-bottom:8px;">All of this belongs to one and the same layover.</div>' + modeToggle('fb-mode') +
+      '<div class="field"><div class="field__label">Night</div>' + seg('fb-lay-when', lay.when, [['dates', 'Dates'], ['range', 'Range'], ['dow', 'Weekdays'], ['any', 'Any']]) + '</div>' +
+      '<div id="fb-lay-night"></div>' +
+      '<div class="field"><div class="field__label">Cities (empty = any)</div>' +
+        '<input class="input u-mono" id="fb-lay-cities" placeholder="e.g. BOS, DTW" style="text-transform:uppercase;" value="' + PB.escapeHtml((p.cities || []).join(', ')) + '">' +
+      '</div>' +
+      '<div class="field"><div class="field__label">Length</div>' + seg('fb-lay-len', len.op || 'any', [['any', 'Any'], ['gt', 'Longer than'], ['lt', 'Shorter than'], ['range', 'Between']]) + '</div>' +
+      '<div class="field-row" id="fb-lay-times">' + time('fb-lay-t1', 'Hours:minutes', len.op === 'range' ? len.from : len.mins) + time('fb-lay-t2', 'To', len.to) + '</div>' +
+      '<button class="btn btn--primary" onclick="window.pbCommitLayoverOn()">' + (editTarget ? 'Save' : 'Add Filter') + '</button>';
+  }
+
+  function layoverOnWire() {
+    wireSegAll(['fb-mode', 'fb-lay-when', 'fb-lay-len']);
+    var line = editTarget && editTarget.j == null && editedFilter();
+    if (line) document.querySelectorAll('#fb-mode .segmented__item').forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (line.mode === 'award' ? 'award' : 'avoid'))); });
+    document.getElementById('fb-lay-when').addEventListener('click', function(e) {
+      if (e.target.closest('.segmented__item')) { keepLayoverRange(); lay.when = modeVal('fb-lay-when'); layoverNightView(); }
+    });
+    document.getElementById('fb-lay-len').addEventListener('click', layoverLengthView);
+    layoverNightView(); layoverLengthView();
+  }
+  function layoverLengthView() {
+    var op = modeVal('fb-lay-len');
+    document.getElementById('fb-lay-times').style.display = op === 'any' ? 'none' : '';
+    document.getElementById('fb-lay-t2').parentNode.style.display = op === 'range' ? '' : 'none';
+  }
+  function keepLayoverRange() {
+    var a = document.getElementById('fb-lay-start'), b = document.getElementById('fb-lay-end');
+    if (a && b) { lay.start = a.value; lay.end = b.value; }
+  }
+
+  function layoverNightView() {
+    var el = document.getElementById('fb-lay-night'), html = '';
+    var chip = function(call, on, text, more) {
+      return '<button type="button" class="pb-chip" aria-pressed="' + on + '" style="justify-content:center;min-height:44px;padding:4px 2px;border-radius:6px;' + (more || '') +
+        (on ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;' : 'background:var(--bg-app);color:var(--text-primary);') + '" onclick="window.pbLayoverPick(' + call + ')">' + text + '</button>';
+    };
+    if (lay.when === 'dates') {
+      // a trip can still be away after the period's last day
+      var away = Math.max.apply(null, [1].concat(((window._appStateRef || {}).pairings || []).map(function(p) { return p.days || 1; }))) - 1;
+      var days = getBidPeriodDays(away), shown = days.map(function(d) { return d.dateKey; });
+      html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">' +
+        ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function(h) { return '<div style="text-align:center;font-size:10px;font-weight:700;color:var(--text-tertiary);">' + h + '</div>'; }).join('') +
+        new Array((days.length ? days[0].dow : 0) + 1).join('<div></div>') +
+        days.map(function(d) { return chip("'" + d.dateKey + "'", lay.dates.indexOf(d.dateKey) >= 0, d.dayNum + (d.dayNum === 1 || d === days[0] ? '<span style="font-size:8px;margin-left:2px;">' + d.monthName + '</span>' : '')); }).join('') + '</div>' +
+        // dates of another month, from an older bid
+        lay.dates.filter(function(d) { return shown.indexOf(d) < 0; }).map(function(d) { return chip("'" + PB.escapeHtml(d) + "'", true, PB.escapeHtml(PB.bid.pbsDate(d)) + ' ✕', 'margin-top:6px;padding:4px 10px;'); }).join(' ');
+    } else if (lay.when === 'dow') {
+      html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function(d, i) { return chip(i, lay.dows.indexOf(i) >= 0, d); }).join('') + '</div>';
+    } else if (lay.when === 'range') {
+      html = '<div class="field-row">' + [['start', 'First night'], ['end', 'Last night']].map(function(x) {
+        return '<div class="field"><div class="field__label">' + x[1] + '</div><input type="date" class="input u-mono" id="fb-lay-' + x[0] + '" value="' + lay[x[0]] + '"></div>'; }).join('') + '</div>';
+    }
+    el.innerHTML = html ? '<div style="margin-bottom:12px;">' + html + '</div>' : '';
+  }
+  window.pbLayoverPick = function(v) {
+    var set = typeof v === 'number' ? lay.dows : lay.dates, i = set.indexOf(v);
+    if (i >= 0) set.splice(i, 1); else set.push(v);
+    set.sort();
+    layoverNightView();
+  };
+
+  window.pbCommitLayoverOn = function() {
+    keepLayoverRange();
+    var bad = function(text) { toast(text, 'error'); }, params = {};
+    var cities = document.getElementById('fb-lay-cities').value.toUpperCase().split(/[,\s]+/).filter(Boolean), op = modeVal('fb-lay-len');
+    var wrong = cities.filter(function(c) { return !/^[A-Z]{3}$/.test(c); });
+    if (wrong.length) return bad('Not an airport code: ' + wrong.join(', '));
+    if (cities.length) params.cities = cities;
+    if (op !== 'any') {
+      var a = PB.readTime(document.getElementById('fb-lay-t1').value, 'hours'), b = op === 'range' ? PB.readTime(document.getElementById('fb-lay-t2').value, 'hours') : 0;
+      if (a == null || b == null) return bad('Write the length as hours:minutes, like 30:00');
+      if (op === 'range' && b < a) return bad('The longest length is less than the shortest');
+      params.length = op === 'range' ? { op: op, from: a, to: b } : { op: op, mins: a };
+    }
+    if (lay.when === 'dates') {
+      if (!lay.dates.length) return bad('Tap at least one night');
+      params.dates = lay.dates;
+    } else if (lay.when === 'dow') {
+      if (!lay.dows.length) return bad('Tap at least one weekday');
+      params.dows = lay.dows;
+    } else if (lay.when === 'range') {
+      if (!lay.start || !lay.end) return bad('Select the first and last night');
+      if (lay.end < lay.start) return bad('The last night is before the first');
+      params.start = lay.start; params.end = lay.end;
+    } else if (!params.cities || !params.length) return bad('Pick a night, or a city and a length');
+    commit({ type: 'layover-on', mode: isExtraIf() ? 'award' : modeVal('fb-mode'), params: params });
+  };
+
   // Carry-out
   function carryOutBody() {
     return '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Drop pairings whose last day extends past the bid period end.</div>' +
-      '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">⚠ ' + PB.bid.differsFrom({ type: 'carry-out' })[0] + '</div>' +
       '<button class="btn btn--primary" onclick="window.pbCommitCarry()">Add Filter</button>';
   }
   window.pbCommitCarry = function() { commit({ type: 'carry-out', mode: 'avoid', params: {} }); };

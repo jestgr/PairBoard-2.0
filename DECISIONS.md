@@ -387,3 +387,28 @@
 - **Our own choice: a landing just after midnight counts on the date it lands**, not the evening before. **A layover without a midnight counts on its one date.** PBS doesn't say how it treats either.
 - **Not covered**: a first duty with check-in before and departure after midnight: its departure is taken to be on the trip's first day. None in the package here.
 - **The PBS text of these filters is unchanged.** "PBS has no such line" at the date range is doubtful: the handbook has a layover date as a part of a layover station. Reported.
+
+## 2026-12-30 — Layover On: city, length and night of one layover (task/brief-pairboard-layover-on) (opus)
+- **One new filter type, `layover-on`**: a night (`dates`, `start` + `end`, or `dows`), `cities`, `length`. `layoverAsks` turns it into two tests, `layoverOn` asks both of the same layover. At least a night, or a city and a length.
+- **`layover-dow` and `layover-range` stay as they are saved** and go through the same code; editing one saves it as `layover-on`. Alt: convert on reading: a bid file saved again would then no longer open in an older app or the Android app.
+- **Only layover filters have ✎.** The other filters can still only be removed and added again.
+- **Award with a date marks trips, by departure**: `p._awardDays`, a green "✓ Dec 5" on the card and a box in the trip's window. This also holds for the other filters by date in older bids (departure weekday, carry-out), which marked nothing either. Awards without a date still only move the trip to the top.
+- **Longer and shorter don't include the length itself**, Between does: as PBS writes it (`> 030:00`) and as the Layover Duration filter works.
+- **PBS text: `details` on a condition**, printed with "And" in the order length, night. Dates keep the app's style with the year; a range is `On Date Between … And …`, with a city too.
+- **A range of one night is written as that date.**
+- **`cautions`**: said of two layover Ifs on one line, unless the city If is "Every".
+- **The date picker goes on after the period's end** by the longest trip in the package: a trip can still be away then.
+- **The words of the bid text are the ones PBS writes in real bids** (Office Manager, 30 Dec); those properties are `seen: 'bid'`. Not in that list, so unchanged: Departing On, Average Daily Credit / Block, Total Block Time, Work Start / End Station, Check-Out Station and Time.
+- **Older PairBoard words are replaced before a line is read** (`OLD_WORDING`), so there is one grammar. Red-eye and legs in those lines counted deadheads without saying so: they get "(Counting Deadhead Legs)".
+- **Lines and brackets PairBoard has no condition for stay word for word** (`raw`): Starting At, Duty On Time, (Ordered), Pairing Number … Departing On, Deadhead Day, Weekends, days for Time Off Before.
+- **Carry-out is written as `Carry Out > 0 days`**, not as credit: the filter goes by dates. Its warning that PBS goes by credit is gone, and so is `differs`, which only it used.
+- **Deadhead as first / last flight is a line now**: `(PairingStage Beginning)` / `(PairingStage End)`. "First or last" takes two lines; with another If on the line it can't be written.
+- **`deadheads: false` on a red-eye filter** = PBS's line without the bracket: only the ones flown. No screen sets it: the app has no place yet to paste a typed bid.
+- **A release at 00:00 sharp is one more day** on the calendar, for clashes and Prefer Off (not in the bid conditions, see below). Replaces "00:00 exactly is not a new day" of v2.0.34. The trip's small calendar gives that day a sliver, so it can be seen.
+- **Two lengths, from PBS's own counts (Office Manager)**: `p.days` for the calendar, clashes and Prefer Off; `bidDays(p)` for Pairing Length, Average Daily Credit / Block and Carry Out. They differ only for a release at 00:00 sharp, which the bid conditions count as 24:00 of the day before. So a card can say 4-day while "Pairing Length = 3" finds the trip. Sorting by credit per day goes with the filter.
+- **Prefer Off keeps the new date occupied**: there is no proof either way, and this way a pilot doesn't count on a day off that may not be one.
+- **Check-out at 00:00 sharp is 24:00 in the Check-Out Time and Commutable filters and in the dashboard's commutable count**, also with "early-morning release OK from 00:00": PBS removes that trip with `Check-Out Time > 20:00`. The dashboard's check-out chart keeps the clock time.
+- **A layover's nights count from the release**, landing + 30 minutes as everywhere in the app; at 00:00 sharp still the evening before, like the trip's own release. Replaces "from the date of landing". Alt: + 15 minutes, which also fits PBS's counts: a second release time in one app.
+- **Daily averages are cut down to whole minutes** before they are compared, so filter and PBS line agree on the minute.
+- **A ground leg counts in Duty Legs and Total Legs only**; landings, first / last deadhead, red-eye and the card's dots leave it out, as before.
+- **A deadhead with block over 8:00 is no red-eye**: that flight carries three or more pilots. 8:00 sharp still is one.

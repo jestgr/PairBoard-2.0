@@ -26,6 +26,7 @@ function load(filters, withReasons) {
     console,
     appState: { occurrenceFilters: filters || [], bidPeriodStart: '2027-01-01', bidPeriodEnd: '2027-01-31' },
     pairingCheckInMins: (p) => p.ci, pairingCheckOutMins: (p) => p.co,
+    bidDays: (p) => p.days,
     pairingCheckInStation: (p) => p.ciStation, pairingCheckOutStation: (p) => p.coStation,
     pairingWorkStartStation: (p) => p.ciStation, pairingWorkEndStation: (p) => p.coStation,
     pairingLayovers: (p) => p.layovers || [],
@@ -181,4 +182,14 @@ test('occurrenceRemovalReasons puts each greyed departure on the first filter th
   assert.strictEqual(r2.wholeTrip, true);
   assert.deepStrictEqual(Array.from(r2.byFilter, (x) => [x.index, Array.from(x.days)]), [[0, jan(4, 5, 6, 7, 8)]]);
   assert.strictEqual(r2.surviving.size, 0);
+});
+
+test('red-eye: deadheads count, unless the filter asks for flown ones only', () => {
+  const sb = load(), leg = (isDH, isRedeye) => ({ depCity: 'AAA', arrCity: 'BBB', isDH, isRedeye });
+  const p = (...legs) => trip('1', { tripDays: [{ legs }], containsRedeye: legs.some((l) => l.isRedeye) });
+  const m = (t, params) => sb.pairingFilterMatch(t, { type: 'pairing', subtype: 'has-redeye', params });
+  const dead = p(leg(true, true), leg(false, false)), flown = p(leg(false, true));
+  assert.deepStrictEqual([dead, flown].map((t) => m(t, { value: true })), [true, true]);
+  assert.deepStrictEqual([dead, flown].map((t) => m(t, { value: true, deadheads: false })), [false, true]);
+  assert.deepStrictEqual([dead, flown].map((t) => m(t, { value: false, deadheads: false })), [true, false]);
 });
