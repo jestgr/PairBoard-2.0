@@ -107,3 +107,7 @@
 - 2026-12-30 — My Bid: "Simulate my month" with a seniority slider, the month, why each trip is there, denied lines, how often (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulate my month: the page")"
 - 2026-12-30 — Holidays: Christmas Eve and New Year's Eve added; "holiday pay" named for the seven days that pay; 👎 offers "Away on …" when a trip only lays over that day (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Holidays: the two eves")"
 - 2026-12-30 — v2.0.37 → v2.0.38; decisions and report (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^v2.0.38")"
+- 2026-12-31 — Simulator: a duty counts in the bid period by the local date where it leaves (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulator: a duty counts")"
+- 2026-12-31 — Simulator: patterns of 71 categories from December and January, instead of 12 from December (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulator: patterns of 71")"
+- 2026-12-31 — Simulator: how often PBS forces a trip, by month (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Simulator: coverage by month")"
+- 2026-12-31 — 👎 offers "Away on …" for a holiday after the bid period too (task/brief-pairboard-simulator) — roll back: git revert "$(git log -1 --format=%h --grep="^Away on a holiday after")"

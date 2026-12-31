@@ -18,14 +18,17 @@ A pilot sets a rough seniority, taps "Simulate my month", sees a month they coul
 ## Report
 - Help: My Bid has "Simulate my month" (its Layover On line made room); the Pairings line on the strip names the purple holiday.
 - Checked on the one package on this machine (NYC 73N, December): three bids at seniority 5, 55 and 100, 40 runs each. Every month full, credit in the window, rest kept, same seed same month. With the processor slowed 6 times: month after 0.1 s, words after 0.2 s.
-- Not checked: the other five packages, and real awards. Both are with the OM.
+- The OM ran the engine on about 18,000 real bids (December and January): no overlap, rest and credit window kept; "honored" agrees with PBS in 97 % of the lines, "denied" in 94 %.
 - Holiday pay: all 73 trips that print it touch one of the seven days, and no trip touches one without printing it. No mismatches.
 - The trip window names no holidays, so nothing was added there. The big calendar shows the two new eves, without "holiday pay" (no room).
 - Not simulated: PBS shuffling and swapping, coverage awards, reserve, 48 h between ocean crossings.
 - Android has to take over: `PB.sim`, `PB.pairings.simInput`, the page, the two eves and `holidayPays`, "Away on …".
 
+## Section 6, after the OM check (31 Dec)
+- [x] credit by local date · [x] 71 categories · [x] coverage by month · [x] Prefer Off dates after the period
+- Help: nothing to change; no word of the help changed.
+- Android has to take over these four too.
+
 ## Open questions
-1. OM: are the feature definitions in `PB.sim` the same as in the source of the patterns?
-2. OM: Limit counts only for its own line here (handbook); the reference engine does more. Which fits the real awards?
-3. Jeff: does PBS accept a Prefer Off date after the bid period (Jan 1 in December's bid)? Until then "Away on …" stays inside the period.
-4. Still open from v2.0.37: do PBS's Duty On counts agree with PairBoard's?
+1. Should the card's strip ("In Dec: credit …") also go by the local date? It uses base time, as on Android.
+2. Still open from v2.0.37: do PBS's Duty On counts agree with PairBoard's?

@@ -442,3 +442,9 @@
 - **Holiday pay is a word, never an amount**: the amount stays what the package prints.
 - **"Away on …" is a Prefer Off line of its own**, also when picked with other facts (PBS joins nothing to a Prefer Off). Offered only for dates inside the bid period: the handbook doesn't say whether a listed date after it is accepted.
 - **Pairings keeps hiding what an Avoid line catches; the 👍 👎 row has no switch** (Jeff, 2026-12-30).
+
+## 2026-12-31 — simulator after the check against real bids (task/brief-pairboard-simulator, v2.0.38) (opus)
+- **Credit in the bid period goes by the local date where a duty's first flight leaves** (replaces base time, 30 Dec): matches all 385 real trips over the month end. The card's strip still uses base time; its "In Dec: credit" can differ for a late west-coast departure on the last day.
+- **PBS accepts Prefer Off dates after the bid period** (replaces "inside the period only", 30 Dec). The result names such a date when it is denied, if the pilot picked it; for a weekday only the period's own days are named.
+- **Average December coverage of a category that isn't known** = the mean of each category's December numbers, or its general ones where it has none.
+- **Limit for its own line only, and the feature definitions, are confirmed** by the check.
