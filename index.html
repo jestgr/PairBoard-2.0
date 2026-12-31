@@ -2318,6 +2318,11 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .bid-acts button:hover { background:var(--bg-hover); }
 .bid-acts button:disabled { opacity:.3; cursor:default; }
 .bid-say { margin:0 0 8px; padding-left:9px; border-left:3px solid #E6A817; font-size:13px; line-height:1.4; color:var(--text-secondary); }
+.bid-say .btn { display:block; margin-top:6px; }
+.bid-ask { display:flex; gap:8px; }
+.bid-pick { flex:1; min-width:0; min-height:56px; padding:8px 12px; border:1px solid var(--border-strong); border-radius:10px; background:none; color:var(--text-primary); text-align:left; font:inherit; font-size:15px; cursor:pointer; }
+.bid-pick small { display:block; font-size:13px; line-height:1.35; color:var(--text-secondary); }
+.bid-pick[aria-pressed="true"] { border-color:#E6A817; background:var(--warning-bg); }
 .bid-empty { margin:0 0 14px; color:var(--text-secondary); font-size:15px; }
 .bid-foot-note { margin:12px 0 0; font-size:13px; color:var(--text-secondary); }
 .bid-foot-note:empty { display:none; }
@@ -5188,6 +5193,7 @@ PB.help = {
     bid: [
       { b: 'Lines', t: 'what you want, most important first; trips each one catches.' },
       { b: '▲ ▼ ✎ ✕', t: 'move, edit, remove a line; Undo takes it back.', at: [['Undo', 'onclick="window.pbUndoBid()"']] },
+      { b: '✎', t: 'add a condition: trips that have both; or split them again.', at: [['+ Add a condition', 'onclick="window.pbAddIf(']] },
       { b: 'Layover On', t: 'night, city, length of one layover.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] },
       { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] }
     ],
@@ -9901,6 +9907,37 @@ function bidNumbers(filters, pairings) {
   });
   return rows;
 }
+
+// What to say about line i when it catches nothing any more. → null, or { why: 'none' | 'broad' | 'late' | 'same' | 'above', lines: [indexes above], to }:
+// none = no trip of the package fits it; broad = the Award line `to` above it asks for all of these trips and more, so this line
+// should stand above that one; late = an Avoid below the Award line `to` that has its trips; same = that line asks for exactly these; above = the lines above have them all.
+function bidAdvice(rows, filters, i) {
+  var r = rows[i];
+  if (r.got.days) return null;
+  if (!r.own.days) return { why: 'none', lines: [] };
+  for (var j = 0; j < i; j++) {
+    if (!r.free || r.with[j] !== r.free || !r.by[j]) continue;
+    if (filters[i].mode !== 'award') return { why: 'late', lines: [j], to: j };
+    if (rows[j].got.days > r.by[j]) return { why: 'broad', lines: [j], to: j };
+    if (r.with[j] === r.own.days && rows[j].own.days === r.own.days) return { why: 'same', lines: [j] };
+    break;
+  }
+  return { why: 'above', lines: Object.keys(r.by).map(Number) };
+}
+
+// Lines to be, each a list of conditions: how many trips and departures have all of it (one line), or fit at least one of them.
+function bidCount(lines, pairings) {
+  var out = { all: { trips: 0, days: 0 }, any: { trips: 0, days: 0 } };
+  var ask = function(conds) { return { type: conds[0].type, subtype: conds[0].subtype, params: conds[0].params, mode: 'award', and: conds.slice(1) }; };
+  var add = function(o, n) { if (n) { o.trips++; o.days += n; } };
+  pairings.forEach(function(p) {
+    var days = computeOccurrences(p), any = new Set();
+    add(out.all, lineDepartures(p, ask([].concat.apply([], lines)), days).size);
+    lines.forEach(function(conds) { lineDepartures(p, ask(conds), days).forEach(function(d) { any.add(d); }); });
+    add(out.any, any.size);
+  });
+  return out;
+}
 // ── end of MY BID, THE NUMBERS ──
 
 // ============================================================
@@ -12201,6 +12238,8 @@ PB.pairings.lateNightMins      = lateNightMins;
 PB.pairings.commuteEarlyFrom   = commuteEarlyFrom;
 PB.pairings.buildPairingCard   = buildPairingCard;
 PB.pairings.bidNumbers         = bidNumbers;
+PB.pairings.bidAdvice          = bidAdvice;
+PB.pairings.bidCount           = bidCount;
 PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
 window.applyFilters            = applyFilters;
@@ -17295,7 +17334,13 @@ PB.rotationView = (function() {
     var some = [f].concat(f.and || []).filter(function(x) {
       return isLayoverNight(x.type) || ((x.type === 'layovers-in' || x.type === 'layover') && (x.params || {}).match !== 'every');
     });
-    return some.length > 1 ? [TWO_LAYOVERS] : [];
+    // two that name different cities are two layovers for sure: nothing to say
+    var cities = function(x) { var p = x.params || {}; return list(p.cities || p.stations).map(function(s) { return String(s).toUpperCase(); }); };
+    var one = some.some(function(a, i) { return some.slice(i + 1).some(function(b) {
+      var x = cities(a), y = cities(b);
+      return !x.length || !y.length || x.some(function(c) { return y.indexOf(c) >= 0; });
+    }); });
+    return one ? [TWO_LAYOVERS] : [];
   }
 
   // A Commutable If on a stacked line: the trip IS commutable, so every end is a condition that must hold.
@@ -17816,6 +17861,19 @@ PB.bidWords = (function() {
     return '<b class="bid-kind bid-' + w.kind.toLowerCase().replace(' ', '-') + '">' + w.kind + '</b> ' + w.parts.map(function(x) { return PB.escapeHtml(x.text); }).join(' <b>and</b> ');
   }
 
+  function adviceHtml(a, i) {
+    if (!a) return '';
+    var up = a.lines.map(function(j) { return j + 1; }), last = up.pop(), lines = up.length ? 'Lines ' + up.join(', ') + ' and ' + last + ' above already have' : 'Line ' + last + ' above already has';
+    var text = a.why === 'none' ? 'No trip in this package fits.' : a.why === 'broad' ? 'Catches nothing: line ' + last + ' above is broader and gets these trips first.' :
+      a.why === 'late' ? 'Comes too late: line ' + last + ' above awards these trips first.' : a.why === 'same' ? 'Catches nothing: line ' + last + ' above asks for the same trips.' : 'Catches nothing any more: ' + lines.charAt(0).toLowerCase() + lines.slice(1) + ' these trips.';
+    return '<div class="bid-say"><span>' + text + '</span>' + (a.to != null ? '<button type="button" class="btn btn--secondary" onclick="window.pbLineAbove(' + i + ', ' + a.to + ')">' +
+      (a.to === i - 1 ? 'Swap them' : 'Put it above line ' + last) + '</button>' : '') + '</div>';
+  }
+  window.pbLineAbove = function(idx, to) {
+    changeBid(to === idx - 1 ? 'Lines swapped' : 'Line moved', function(list) { list.splice(to, 0, list.splice(idx, 1)[0]); fresh = [list[to]]; });
+    drawBid();
+  };
+
   function drawBid() {
     var el = document.getElementById('pb-bid-lines');
     if (!el) return;
@@ -17824,7 +17882,7 @@ PB.bidWords = (function() {
     var act = function(call, icon, label, off) { return '<button type="button" onclick="window.' + call + '" aria-label="' + label + '" title="' + label + '"' + (off ? ' disabled' : '') + '>' + icon + '</button>'; };
     el.innerHTML = (canUndo() ? '<div class="bid-undo" role="status"><span>' + PB.escapeHtml(undo.text) + '</span><button type="button" class="btn btn--secondary" onclick="window.pbUndoBid()">Undo</button></div>' : '') +
       (list.length ? '<ol class="bid-list">' + list.map(function(f, i) {
-        var n = i + 1, says = lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('');
+        var n = i + 1, says = lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('') + (rows ? adviceHtml(PB.pairings.bidAdvice(rows, list, i), i) : '');
         return '<li class="bid-line' + (fresh.indexOf(f) >= 0 ? ' bid-new' : '') + '"><span class="bid-n">' + n + '</span><div class="bid-body">' +
           '<div class="bid-text">' + lineHtml(f) + '</div>' +
           '<div class="bid-foot"><span class="bid-count">' + (rows ? '<span>' + many(rows[i].got.trips, 'trip') + '</span> <span>' + many(rows[i].got.days, 'departure') + '</span>' : '') + '</span><span class="bid-acts">' +
@@ -17887,9 +17945,44 @@ PB.bidWords = (function() {
         }).join('') +
         '<div class="bid-pbs"><small>In PBS</small>' + pbs.map(function(t) { return '<code>' + PB.escapeHtml(t) + '</code>'; }).join('') + lineNotes(f).map(function(t) { return '<p class="bid-say">' + PB.escapeHtml(t) + '</p>'; }).join('') + '</div>' +
         (off || aloneFlips(conds) ? '' : '<button type="button" class="btn btn--secondary btn--block" onclick="window.pbAddIf(' + idx + ')">+ Add a condition</button>') +
+        (canSplit(f) ? '<button type="button" class="btn btn--secondary btn--block" onclick="window.pbSplitLine(' + idx + ')">Split into ' + conds.length + ' lines</button>' : '') +
       '</div></div>';
     mo.setAttribute('data-open', 'true');
   };
+  // A line each. Not with a Commutable among them: alone that one means the opposite.
+  function canSplit(f) { var conds = PB.bidWords.conditions(f); return conds.length > 1 && !conds.some(function(c) { return c.type === 'commutable'; }); }
+  window.pbSplitLine = function(idx) {
+    if (!bidList()[idx] || !canSplit(bidList()[idx])) return;
+    changeBid('Line split', function(list) {
+      fresh = PB.bidWords.conditions(list[idx]).map(function(c) { return lineOf(list[idx].mode, [c]); });
+      list.splice.apply(list, [idx, 1].concat(fresh));
+    });
+    window.pbOpenFiltersPanel();
+  };
+
+  // The question whenever more than one thing is picked: two buttons with what each would catch. lines = a list of conditions each.
+  function askHtml(lines, all) {
+    var n = PB.pairings.bidCount(lines, (window._appStateRef || {}).pairings || []);
+    var b = function(v, title, what, got) { return '<button type="button" class="bid-pick" data-all="' + v + '" aria-pressed="' + (all === v) + '"><b>' + title + '</b><small>' + what + ' · ' + many(got.trips, 'trip') + '</small></button>'; };
+    return '<div class="bid-ask">' + b(true, 'All in one trip', 'one line', n.all) + b(false, 'Any of them', lines.length + ' lines', n.any) + '</div>';
+  }
+  // After + Add a condition: the condition is on the line already; "Any of them" gives it a line of its own
+  function askTogether(idx) {
+    var f = bidList()[idx], conds = PB.bidWords.conditions(f), lines = [conds.slice(0, -1), conds.slice(-1)], mo = ensureModal();
+    mo.innerHTML = '<div class="pb-port-modal__inner" style="max-width:480px;"><div class="pb-port-modal__header"><div class="pb-port-modal__title">Together?</div></div><div class="pb-port-modal__body bid-sheet">' +
+      '<div class="bid-text">' + conds.map(function(c) { return PB.escapeHtml(PB.bidWords.condition(c)); }).join(' <b>+</b> ') + '</div>' + askHtml(lines, true) + '</div></div>';
+    mo.setAttribute('data-open', 'true');
+    mo.querySelector('.bid-ask').onclick = function(e) {
+      var pick = e.target.closest('[data-all]'), was = undo;
+      if (!pick) return;
+      if (pick.getAttribute('data-all') === 'false') {
+        changeBid('Line added', function(list) { fresh = lines.map(function(l) { return lineOf(f.mode, l); }); list.splice(idx, 1, fresh[0], fresh[1]); });
+        if (was && undo) undo.before = was.before;     // Undo goes back to before the condition
+      }
+      closeBuilder(); drawBid();
+    };
+  }
+
   window.pbLineMode = function(idx, mode) {
     if (bidList()[idx].mode === mode) return;
     changeBid('Line changed', function(list) { list[idx] = lineOf(mode, PB.bidWords.conditions(list[idx])); fresh = [list[idx]]; });
@@ -18302,6 +18395,7 @@ PB.bidWords = (function() {
       } else { list.push(f); fresh = [f]; }
     });
     window.pbOpenFiltersPanel();
+    if (stack != null && canSplit(bidList()[stack]) && ((window._appStateRef || {}).pairings || []).length) askTogether(stack);
   }
 
   // Length body

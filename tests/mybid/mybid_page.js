@@ -34,8 +34,9 @@ function load(filters) {
     localDKey: (y, mo, d) => y + '-' + pad(mo + 1) + '-' + pad(d),
   };
   vm.createContext(c);
-  const run = (code, name) => vm.runInContext('// ' + code, c, { filename: 'index.html#' + name });
+  const run = (code, name) => vm.runInContext((code.startsWith('function') ? '' : '// ') + code, c, { filename: 'index.html#' + name });
   run(between('// PBS BID DOCUMENT — bid lines as data', '// FILTER BUILDER — Avoid/Award mode filters'), 'bid');
+  run(between('function layoverOn(', '\n}\n') + '\n}\n', 'layoverOn');
   run(between('// FILTER MATCHING — does a pairing match', '// ── end of MY BID, THE NUMBERS ──'), 'filters');
   return c;
 }
