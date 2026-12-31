@@ -427,3 +427,24 @@
 - **New condition `duty-on`** (`dates` or `dows`, `not`): PBS's Any Duty On, for weekends and holidays. From the handbook: base time, and a day-long layover is no duty. Report to release (landing + 30), 00:00 sharp still the day before. It is in + Add Filter, as every line must be editable. Holidays are the app's own list.
 - **Places**: a new Avoid above the first Award, a new Award above the first one that asks for all its trips and more, else at the end. Only for More / Less like this; + Add Filter and ⋯ still add at the end, where stopper lines belong.
 - **After adding, the pilot stays where they are**: a bar with Undo and Show, 12 seconds; on My Bid the line is marked and Undo stays until the next change.
+
+## 2026-12-30 — simulate my month (task/brief-pairboard-simulator, v2.0.38) (opus)
+- **Engine apart from the page** (`PB.sim`: input in, month out, no app state), so it can be checked against real awards. Same input and seed, same month.
+- **Limit counts only for its own line**, as the handbook says. The reference engine also takes the line's other matches out for later lines.
+- **Credit inside the period = duties whose first flight leaves in the period**, not a share of the trip's total: that is the handbook's example and what the card's strip shows.
+- **Share of trips gone is held at the last tenth's number**, not extrapolated: extrapolated, junior seniorities had no trips left. When what is left holds no complete line, what is gone is drawn again (up to 20 times): someone with a regular line had one.
+- **A trip's features** (weekend day, back before 12, extra pay …) are defined here from their names; the source's own definitions weren't in the brief.
+- **Training days count as plain days off work**, no rest around them: the report time isn't known. Vacation and CQ credit from `PB.dayRates`, shared with the Pay tab.
+- **★ = the first Award lines, ⊘ and crossed-out dates = an Avoid above them.** They are no lines in PBS, so the page says they need one. Alt: ignore them; then a starred trip would never show up, which looks broken.
+- **On the My Bid page, below the lines**, not a screen of its own: change a line, see the month change. A changed line reruns the same seed, so the difference comes from the line; "Run again" draws a new seed.
+- **The 40 background runs always use the same 40 seeds**, in steps of 12 ms: a trip's word changes only when the bid or the seniority does.
+- **Seniority is kept per category; credit window and credit on the line only for that bid period.**
+- **Holiday pay is a word, never an amount**: the amount stays what the package prints.
+- **"Away on …" is a Prefer Off line of its own**, also when picked with other facts (PBS joins nothing to a Prefer Off). Offered only for dates inside the bid period: the handbook doesn't say whether a listed date after it is accepted.
+- **Pairings keeps hiding what an Avoid line catches; the 👍 👎 row has no switch** (Jeff, 2026-12-30).
+
+## 2026-12-31 — simulator after the check against real bids (task/brief-pairboard-simulator, v2.0.38) (opus)
+- **Credit in the bid period goes by the local date where a duty's first flight leaves** (replaces base time, 30 Dec): matches all 385 real trips over the month end. The card's strip still uses base time; its "In Dec: credit" can differ for a late west-coast departure on the last day.
+- **PBS accepts Prefer Off dates after the bid period** (replaces "inside the period only", 30 Dec). The result names such a date when it is denied, if the pilot picked it; for a weekday only the period's own days are named.
+- **Average December coverage of a category that isn't known** = the mean of each category's December numbers, or its general ones where it has none.
+- **Limit for its own line only, and the feature definitions, are confirmed** by the check.

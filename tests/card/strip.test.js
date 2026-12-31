@@ -62,9 +62,9 @@ test('periods with two 30ths or a start in the month before', () => {
 
 test('holidays: on their trip day, only for dates not left out', () => {
   const f = face();                                                   // 23 Dec (left out) + 2 = Christmas; 30 Dec + 2 = New Year's
-  assert.deepStrictEqual(f.dates.map((d) => d.holidays.map((h) => h.name + h.day)), [['Christmas2'], ["New Year's2"]]);
-  assert.deepStrictEqual(Object.keys(f.holidays), ['2']);
-  assert.match(c.faceHolidayTip(f.holidays[2]), /^Holiday: New Year's \(Jan 1\) — on day 3 when you start Dec 30$/);
+  assert.deepStrictEqual(f.dates.map((d) => d.holidays.map((h) => h.name + h.day)), [['Christmas Eve1', 'Christmas2'], ["New Year's Eve1", "New Year's2"]]);
+  assert.deepStrictEqual(Object.keys(f.holidays), ['1', '2']);
+  assert.match(c.faceHolidayTip(f.holidays[2]), /^Holiday: New Year's \(Jan 1\), holiday pay — on day 3 when you start Dec 30$/);
 });
 
 test('a day without legs or times: no strip, the card stays as it was', () => {
@@ -76,7 +76,7 @@ test('a day without legs or times: no strip, the card stays as it was', () => {
 test('a tap says what is there; the keyboard and a screen reader get everything', () => {
   const f = c.tripFace(trip(), OCC, LEFT, END), at = (h) => c.faceTipAt(f, h, 0.5, 1);
   assert.match(at(18), /^Day A · report 17:00 · 1 leg · block 3:00$/);
-  assert.match(at(25), /^Layover XXA · rest 12:00\nHotel: Hotel Xxa$/);
+  assert.match(at(25), /^Layover XXA · rest 12:00\nHotel: Hotel Xxa\nHoliday: New Year's Eve \(Dec 31\), holiday pay — on day 2 when you start Dec 30$/);
   assert.match(at(35), /1 deadhead.*\n⚠ FAR duty/);
   assert.match(at(45), /^Layover XXC · rest 10:30 \(short: under 12:00\)[^]*⌂ The last flight lands at XXC/);
   assert.match(at(48), /The bid period ends here \(for the Dec 30 start\)[^]*flies in Jan\.\nIn Dec: credit 7:00, time away 31:00/);

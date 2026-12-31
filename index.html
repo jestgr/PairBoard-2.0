@@ -2306,6 +2306,40 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .bid-files { display:flex; flex-wrap:wrap; justify-content:space-between; padding:4px 12px; border-top:1px solid var(--border-subtle); }
 .bid-undo { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; padding:4px 4px 4px 12px; border-radius:8px; background:var(--bg-subtle); font-size:14px; }
 .bid-sheet { display:grid; gap:12px; }
+/* Simulate my month */
+#pb-sim > .card { margin-top:14px; }
+#pb-sim [hidden] { display:none; }
+#sim-rank { display:block; width:100%; height:44px; margin:0; accent-color:#E6A817; }
+.sim-ends { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px; }
+.sim-ends small { font-size:13px; color:var(--text-secondary); }
+.sim-more summary { padding:12px 0; font-size:14px; cursor:pointer; color:var(--text-secondary); }
+.sim-fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); gap:10px; align-items:end; }
+.sim-fields label { font-size:13px; color:var(--text-secondary); }
+.sim-fields .input { height:44px; margin-top:4px; font-size:16px; }
+.sim-fields .input[aria-invalid] { border-color:var(--destructive); }
+.sim-hint { margin:10px 0 0; font-size:13px; line-height:1.4; color:var(--text-secondary); }
+.sim-note { margin:0 0 12px; padding-left:9px; border-left:3px solid #E6A817; font-size:14px; line-height:1.4; }
+.sim-credit { white-space:nowrap; }
+.sim-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px 0; }
+.sim-month > b { font-size:12px; text-align:center; color:var(--text-secondary); }
+.sim-day { min-height:54px; text-align:center; font-size:12px; color:var(--text-secondary); }
+.sim-day > span { display:block; height:18px; white-space:nowrap; }
+.sim-day em { display:block; margin:0 2px; border-radius:6px; background:var(--bg-active); font-size:11px; font-style:normal; line-height:28px; }
+.sim-after > span { opacity:.6; }
+.sim-bar { display:block; width:100%; height:32px; margin:0 0 2px; padding:0; border:0; border-radius:0; color:#fff; font:700 11px/32px var(--font-sans, system-ui); overflow:hidden; cursor:pointer; }
+.sim-first { width:calc(100% - 2px); margin-left:2px; border-radius:7px 0 0 7px; }
+.sim-last { width:calc(100% - 2px); border-radius:0 7px 7px 0; }
+.sim-first.sim-last { width:calc(100% - 4px); border-radius:7px; }
+.sim-bar[aria-pressed="true"] { box-shadow:inset 0 -4px 0 #E6A817; }
+.sim-facts { margin:10px 0 12px; font-size:14px; color:var(--text-secondary); }
+#sim-trip { margin-top:16px; }
+.sim-why { margin-bottom:8px; padding-left:9px; border-left:3px solid #E6A817; font-size:15px; line-height:1.4; }
+.sim-why p { margin:0; overflow-wrap:anywhere; }
+.sim-why small { font-size:13px; color:var(--text-secondary); }
+.sim-said { margin-top:16px; font-size:14px; line-height:1.45; }
+.sim-said h4 { margin:0 0 4px; font-size:14px; }
+.sim-said ul { margin:0; padding-left:18px; }
+.sim-said p { margin:0; }
 .bid-sheet .segmented { justify-self:start; }
 .bid-sheet .segmented__item { height:40px; padding:0 18px; }
 .bid-cond { display:flex; align-items:center; gap:6px; font-size:15px; }
@@ -3383,7 +3417,7 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 37,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 38,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2026.12.30',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
@@ -3406,6 +3440,11 @@ PB.readTime = function(text, kind) {
   else if (/^\d{3,5}$/.test(s)) { h = +s.slice(0, -2); m = +s.slice(-2); }
   else return null;
   return m > 59 || (kind === 'clock' && h > 23) ? null : h * 60 + m;
+};
+// Credit hours a day of vacation and of CQ is worth in the bid period that starts on `start` ('YYYY-MM-DD')
+PB.dayRates = function(start) {
+  var y = +String(start || '').slice(0, 4), ym = y * 100 + +String(start || '').slice(5, 7);
+  return { vacation: ym >= 202504 ? 4 + 35 / 60 : ym >= 202404 ? 4.25 : 4, training: y >= 2024 || !y ? 5 : 4.25 };
 };
 /* PB.readTime: end */
 
@@ -5184,15 +5223,15 @@ PB.help = {
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '👍 👎', t: 'say what you like or not: it becomes a bid line.', at: [['👍 More like this', "row.innerHTML = '"], ['👎 Less like this', "row.innerHTML = '"]] },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
-      { b: 'Strip', t: 'duty dark, dots legs. Ranking dots: green best of its length.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
+      { b: 'Strip', t: 'duty dark, dots legs, purple holiday (tap). Ranking dots: green best.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
       { b: 'Filters', t: 'how many lines My Bid has; opens it.', at: [['No Filters', 'id="pb-filter-label"']] }
     ],
     bid: [
       { b: 'Lines', t: 'what you want, most important first; trips each one catches.' },
       { b: '▲ ▼ ✎ ✕', t: 'move, edit, add a condition, split, remove. Undo helps.', at: [['Undo', 'onclick="window.pbUndoBid()"'], ['+ Add a condition', 'onclick="window.pbAddIf(']] },
-      { b: 'Layover On', t: 'night, city, length of one layover.', at: [['+ Add Filter', 'window.pbShowFilterTypes()">'], ['Layover On (Night, City, Length)', "k: 'layoverOn'"]] },
       { b: 'Red-eye', t: 'eastbound 2–4 am, there or at base; two-pilot flights, deadheads too.' },
-      { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] }
+      { b: 'PBS lines', t: 'the exact text to type in PBS.', at: [['PBS lines', 'onclick="window.pbGeneratePBSReport()">']] },
+      { b: 'Simulate my month', t: 'a possible month at your seniority; an estimate.', at: [['Simulate my month', 'btn--block" data-go>']] }
     ],
     calendar: [
       { b: 'Month', t: 'how many trips start each day, by length.' },
@@ -8654,13 +8693,16 @@ function localDKey(y, mo, d) {
   return y + '-' + String(mo+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
 }
 
+// The eleven federal holidays, and the two eves pilots bid around too
 function getUSHoliday(year, month, day) {
   var fixed = {
     '0-1':  "New Year's",
     '5-19': 'Juneteenth',
     '6-4':  'July 4th',
     '10-11':'Veterans Day',
-    '11-25':'Christmas'
+    '11-24':'Christmas Eve',
+    '11-25':'Christmas',
+    '11-31':"New Year's Eve"
   };
   var key = month + '-' + day;
   if (fixed[key]) return fixed[key];
@@ -8672,6 +8714,11 @@ function getUSHoliday(year, month, day) {
   if (month === 9 && dow === 1 && day >= 8 && day <= 14) return 'Columbus Day';
   if (month === 10 && dow === 4 && day >= 22 && day <= 28) return 'Thanksgiving';
   return null;
+}
+
+// The seven with holiday pay: any calendar day of the trip counts, a layover day too. The amount is what the package prints.
+function holidayPays(name) {
+  return ["New Year's Eve", "New Year's", 'Memorial Day', 'July 4th', 'Thanksgiving', 'Christmas Eve', 'Christmas'].indexOf(name) >= 0;
 }
 
 var DELTA_BID_SCHEDULE = {
@@ -9986,6 +10033,138 @@ function bidPlace(filters, f, pairings) {
 // ── end of MY BID, THE NUMBERS ──
 
 // ============================================================
+// SIMULATE MY MONTH, THE INPUT — the loaded package and My Bid as PB.sim wants them.
+// ============================================================
+function simDay(key) { var a = key.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
+
+// Does a leg cross an ocean (contract, "Ocean crossing": Atlantic, Pacific, Hawaii, deep South America)? An airport that isn't known: by block.
+function simOcean(leg) {
+  if (leg.isGround) return false;
+  var at = PB.airportsAt(), a = at[leg.depCity], b = at[leg.arrCity], block = faceMins(leg.block) || 0;
+  if (!a || !b) return block > 480;
+  var side = function(x) { return x[1] < 30 && x[1] > 15 && x[0] < -150 ? 'hawaii' : x[0] < -30 && x[0] > -170 ? 'america' : x[0] >= -30 && x[0] < 60 ? 'europe' : 'asia'; };
+  if (side(a) !== side(b)) return true;
+  return side(a) === 'america' ? Math.min(a[1], b[1]) < -3.5 && (Math.max(a[1], b[1]) > 17 || block > 480) : block > 480;
+}
+
+// The credit of a departure inside the bid period: its duties whose first flight leaves in it, by the date where it leaves (checked
+// against real awards: a 22:45 departure on the west coast on the last day still counts). What the trip pays on top of its duties goes to the next period (handbook, In-Period and Carry-Out Credit: 10:10 and 10:50 of 21:00).
+function simCredit(p, key, end) {
+  var all = Math.round((p.creditHours || 0) * 60), last = simDay(end) - simDay(key);
+  if (p.days - 1 <= last) return all;
+  if (p.tripDays.every(function(d) { return d.offset <= last; })) return all;
+  return Math.min(all, p.tripDays.reduce(function(sum, d) { return sum + (d.offset <= last ? faceMins(d.tl) || 0 : 0); }, 0));
+}
+
+// Every departure of the package as a trip for the engine
+function simTrips(pairings, range) {
+  var out = [], end = dateToKey(range.end);
+  pairings.forEach(function(p) {
+    var ci = pairingCheckInMins(p), co = pairingCheckOutMins(p), long = Math.round((p.tafbHours || 0) * 60), days = bidDays(p), ocean = p.tripDays.some(function(d) { return d.legs.some(simOcean); });
+    var rests = pairingLayovers(p).map(function(l) { return l.durationMins; }).filter(function(m) { return m != null; });
+    var legs = p.tripDays.reduce(function(sum, d) { return sum + d.legs.length; }, 0), extra = p.payTL > 0 ? p.payTL - p.creditHours : 0;
+    var late = co === 0 ? 1440 : co;
+    var same = {
+      'length (day)': days, 'credit/day +1h': (p.creditHours || 0) / days, 'extra pay/day +1h': extra / days, 'legs/day +1': legs / Math.max(1, p.tripDays.length),
+      'report before 07': ci != null && ci < 420, 'report after 16': ci != null && ci > 960, 'back before 12': co != null && late < 720, 'back after 20': co != null && late > 1200,
+      'red-eye': !!p.containsRedeye, 'deadhead': !!p.containsDH, 'short layover <12h': rests.some(function(m) { return m < 720; }), 'long layover >24h': rests.some(function(m) { return m > 1440; })
+    };
+    computeOccurrences(p).forEach(function(key) {
+      var day = simDay(key), start = day * 1440 + (ci || 0), md = occurrenceDateKeys(key, p.days).map(function(k) { return k.slice(5); }), has = function(k) { return md.indexOf(k) >= 0; };
+      out.push({ id: p.number + '|' + key, number: p.number, date: key, day: day, days: p.days, start: start, end: long ? start + long : (day + p.days) * 1440,
+        credit: simCredit(p, key, end), rest: ocean ? 1080 : 720, features: Object.assign({
+          'weekend day': occurrenceDateKeys(key, days).filter(function(k) { return occurrenceDate(k).getDay() % 6 === 0; }).length,
+          'Christmas Eve': has('12-24'), 'Christmas Day': has('12-25'), 'New Year Eve/Day': has('12-31') || has('01-01'), 'into January': day + days - 1 > simDay(end)
+        }, same) });
+    });
+  });
+  return out;
+}
+
+// The bid as the engine's Pairing Bid Group: the lines of My Bid, in the order PB.bid.fromFilters writes them. n = the line's number in My Bid.
+// ⊘ trips and crossed-out dates stand above the first Award line, ★ trips are the first Award lines ('avoided', 'star').
+// notes: filters PBS has no line for: left out, as PBS never sees them.
+function simGroups(filters, options, pairings, range) {
+  var o = Object.assign(PB.bid.defaultOptions(), options || {}), made = [], notes = [], starts = pairings.map(function(p) { return computeOccurrences(p); });
+  var ids = function(f) {
+    var set = new Set();
+    pairings.forEach(function(p, i) { lineDepartures(p, f, starts[i]).forEach(function(d) { set.add(p.number + '|' + d); }); });
+    return set;
+  };
+  var longest = pairings.reduce(function(m, p) { return Math.max(m, p.days || 1); }, 1), last = simDay(dateToKey(range.end)), periodStart = dateToKey(range.start);
+  var date = function(key, rank) { var d = simDay(key); return { label: key, rank: rank, fits: function(t) { return t.day <= d && d < t.day + t.days; } }; };
+  var off = function(f) {
+    var pr = f.params || {}, out = [], d, iso = function(k) { return PB.bid.isoFromKey(k, periodStart); };
+    if (f.subtype === 'dow') (pr.dows || []).forEach(function(w, i) {      // its dates in this bid period come before those a trip runs into
+      for (d = simDay(periodStart); d < last + longest; d++) if ((d + 4) % 7 === w) out.push(date(new Date(d * 864e5).toISOString().slice(0, 10), i * 2 + (d > last ? 1 : 0)));
+    });
+    else if (f.subtype === 'range') {
+      for (d = simDay(iso(pr.start)); d <= simDay(iso(pr.end)); d++) out.push(date(new Date(d * 864e5).toISOString().slice(0, 10)));
+      if (pr.reverse) out.reverse();
+    } else (pr.dates || []).forEach(function(k) { out.push(date(iso(k))); });
+    return out;
+  };
+  filters.forEach(function(f, i) {
+    var n = i + 1, pr = f.params || {}, alone = !(f.and && f.and.length);
+    var line = function(g) { made.push({ n: n, kind: f.mode === 'award' ? 'award' : 'avoid', fits: ids(g) }); };
+    if (f.type === 'prefer-off') { made.push({ n: n, kind: 'off', options: off(f) }); return; }
+    if (!PB.bid.linesFromFilter(f, { periodStart: periodStart }).lines.length) { notes.push(n); return; }
+    if (f.type === 'commutable' && alone) {        // a line for each end of the trip, as in PBS
+      var time = function(subtype, op, mins) { line({ type: 'pairing', subtype: subtype, mode: 'avoid', params: { op: op, mins: mins } }); }, early = commuteEarlyFrom(pr);
+      if (pr.checkInAfter != null) time('checkin-time', 'before', pr.checkInAfter);
+      if (pr.checkOutBefore != null) { time('checkout-time', 'after', pr.checkOutBefore); if (early > 0) time('checkout-time', 'before', early); }
+    } else if (f.subtype === 'has-dh-position' && pr.pos === 'front-back' && pr.logic !== 'and' && alone) {
+      ['front', 'back'].forEach(function(pos) { line(Object.assign({}, f, { params: Object.assign({}, pr, { pos: pos }) })); });
+    } else line(f);
+  });
+
+  var sets = [], lead = 0, lines = [];
+  if (o.creditWindow !== 'none') sets.push({ n: 'credit', kind: 'set', cond: o.creditWindow + '-credit-window' });
+  if (o.minBaseLayover != null && o.minBaseLayover !== '') sets.push({ n: 'layover', kind: 'set', cond: 'min-base-layover', value: PB.bid.mins(o.minBaseLayover) });
+  while (lead < made.length && made[lead].kind === 'off') lead++;
+  made.splice.apply(made, [lead, 0].concat(sets));
+  var out = appState.excludedOccurrences, first = made.findIndex(function(l) { return l.kind === 'award'; }), mine = [];
+  if (ensureAvoidedSet().size || (out && out.size)) mine.push({ n: 'avoided', kind: 'avoid', fits: function(t) { return isAvoided(t.number) || !!(out && out.has(t.number) && out.get(t.number).has(t.date)); } });
+  [1, 2].forEach(function(tier) {
+    if (pairings.some(function(p) { return getFavoriteTier(p.number) === tier; })) mine.push({ n: 'star', kind: 'award', fits: function(t) { return getFavoriteTier(t.number) === tier; } });
+  });
+  made.splice.apply(made, [first < 0 ? made.length : first, 0].concat(mine));
+  made.forEach(function(l) {
+    lines.push(l);
+    if (o.stoppers && l.kind === 'award' && l.n !== 'star') lines.push({ n: 'stop', kind: 'avoid', fits: function(t) { return t.credit >= 0; } });
+  });
+  var groups = [{ type: 'pairing', cssn: o.groups === 'pairing-reserve' && !!o.cssn, lines: lines }];
+  if (o.groups === 'pairing-reserve') groups.push({ type: 'reserve', lines: [] });
+  return { groups: groups, notes: notes };
+}
+
+// The days already taken (Pre-Awards), as whole days without work: { taken, days, credit: what vacation and training days bring }
+function simTaken(range) {
+  var out = { taken: [], days: 0, credit: 0 }, rate = PB.dayRates(dateToKey(range.start)), from = simDay(dateToKey(range.start)), to = simDay(dateToKey(range.end));
+  (appState.preAwards || new Map()).forEach(function(type, key) {
+    var d = simDay(key);
+    out.taken.push({ start: d * 1440, end: (d + 1) * 1440 });
+    if (d < from || d > to) return;
+    out.days++;
+    out.credit += Math.round(60 * (type === 'VACATION' ? rate.vacation : type === 'TRAINING' ? rate.training : 0));
+  });
+  return out;
+}
+
+// The category as PB.sim names it: 'NYC-73N-CA'
+function simCategory() { return [String(appState.baseCityCode || '').toUpperCase(), String(window.pbChartAircraft(appState.aircraftCode) || '').toUpperCase(), appState.seat || ''].join('-'); }
+
+// → the input for PB.sim.setup, and notes = the lines of My Bid PBS has no words for. own: { rank, window, credit } the pilot set. null: no package.
+function simInput(own) {
+  var range = bidPeriodRange(), pairings = appState.pairings || [];
+  if (!range || !pairings.length) return null;
+  var bid = simGroups(appState.occurrenceFilters || [], appState.bidOptions, pairings, range), taken = simTaken(range), mid = new Date((range.start.getTime() + range.end.getTime()) / 2);
+  return { trips: simTrips(pairings, range), groups: bid.groups, notes: bid.notes, category: PB.sim.category(simCategory()), rank: own.rank, december: mid.getMonth() === 11,
+    window: own.window || null, alv: PB.bid.mins(appState.categoryALV), credit: own.credit != null ? own.credit : taken.credit, taken: taken.taken };
+}
+// ── end of SIMULATE MY MONTH, THE INPUT ──
+
+// ============================================================
 // applyFilters — full port
 // ============================================================
 function applyFilters() {
@@ -10253,20 +10432,20 @@ function faceHolidayTip(hits) {
   var by = {};
   hits.forEach(function(h) { (by[h.name] = by[h.name] || []).push(h); });
   return Object.keys(by).map(function(n) {
-    return 'Holiday: ' + n + ' (' + faceDate(by[n][0].date) + ') — on day ' + (by[n][0].day + 1) + ' when you start ' +
+    return 'Holiday: ' + n + ' (' + faceDate(by[n][0].date) + ')' + (holidayPays(n) ? ', holiday pay' : '') + ' — on day ' + (by[n][0].day + 1) + ' when you start ' +
       by[n].map(function(h) { return faceDate(h.start); }).join(', ');
   }).join('\n');
 }
 function faceDateTip(d) {
   return faceDate(d.date) + ' start' + (d.excluded ? ' — left out by you (open the trip to bring it back)' :
       d.after ? ' — the last ' + (d.after === 1 ? 'day falls' : d.after + ' days fall') + ' after the bid period ends' : '') +
-    d.holidays.map(function(h) { return '\nHoliday: ' + h.name + ' (' + faceDate(h.date) + '), day ' + (h.day + 1) + ' of the trip'; }).join('');
+    d.holidays.map(function(h) { return '\nHoliday: ' + h.name + ' (' + faceDate(h.date) + '), day ' + (h.day + 1) + ' of the trip' + (holidayPays(h.name) ? ', holiday pay' : ''); }).join('');
 }
 function faceDatesTip(f, rule) {
   if (f.dates.length <= 3) return f.dates.map(faceDateTip).join('\n');
   return (/EXCPT/.test(rule) ? rule + '\n' : '') + 'Starts: ' + f.dates.map(function(d) {
     return faceDate(d.date) + (d.after ? ' (into next period)' : '') + (d.excluded ? ' (left out)' : '') +
-      d.holidays.map(function(h) { return ' (' + h.name + ', day ' + (h.day + 1) + ')'; }).join('');
+      d.holidays.map(function(h) { return ' (' + h.name + ', day ' + (h.day + 1) + (holidayPays(h.name) ? ', holiday pay' : '') + ')'; }).join('');
   }).join(' · ');
 }
 function faceNextMonth(f) { return faceMonth(f.carry.date, f.days - 1); }
@@ -10813,6 +10992,9 @@ function addMenu(card, p) {
 // ============================================================
 // → [{ say, c }]: say = the fact as the pilot sees it, c = the condition. like: what someone may like about the trip; else what may
 // bother. Times, a layover's length and the credit go to a round number near them, so similar trips fit too.
+function awayOn(p, date) {
+  return computeOccurrences(p).some(function(start) { for (var k = 0; k < p.days; k++) if (dateToKey(occurrenceDate(start, k)) === date) return true; return false; });
+}
 function tripFacts(p, like) {
   var out = [], add = function(say, type, subtype, params) { out.push({ say: say, c: subtype ? { type: type, subtype: subtype, params: params } : { type: type, params: params } }); };
   var city = PB.bidWords.city, stays = pairingLayovers(p).filter(function(l) { return l.durationMins != null; });
@@ -10844,8 +11026,11 @@ function tripFacts(p, like) {
     if (name) holidays.push({ name: name, date: dateToKey(d) });
   }
   var worked = holidays.filter(function(h) { return some({ dates: [h.date] }); });
-  worked.forEach(function(h) { add('It works ' + h.name + ' (' + faceDate(h.date) + ')', 'duty-on', null, { dates: [h.date] }); });
-  if (like && holidays.length && !worked.length) add('No duty on ' + holidays.map(function(h) { return h.name; }).join(' and '), 'duty-on', null, { dates: holidays.map(function(h) { return h.date; }), not: true });
+  var pay = function(h) { return holidayPays(h.name) ? ', holiday pay' : ''; };
+  worked.forEach(function(h) { add('It works ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'duty-on', null, { dates: [h.date] }); });
+  // only laying over that day: no duty to avoid, so the day off itself. PBS takes a date after the period too.
+  if (!like) holidays.forEach(function(h) { if (worked.indexOf(h) < 0 && awayOn(p, h.date)) add('Away on ' + h.name + ' (' + faceDate(h.date) + pay(h) + ')', 'prefer-off', 'dates', { dates: [h.date] }); });
+  if (like && holidays.length && !worked.length) add('No duty on ' + holidays.map(function(h, i) { return (i ? i === holidays.length - 1 ? ' and ' : ', ' : '') + h.name + (holidayPays(h.name) ? ' (holiday pay)' : ''); }).join(''), 'duty-on', null, { dates: holidays.map(function(h) { return h.date; }), not: true });
   var legs = pairingMaxDutyLegs(p);
   if (like && legs <= 2) add('Few legs a day (' + legs + ' at most)', 'legs', 'duty-legs', { op: 'max', value: legs });
   if (!like && legs > 1) add('A day with ' + legs + ' legs', 'legs', 'duty-legs', { op: 'gt', value: legs - 1 });
@@ -10877,17 +11062,18 @@ function factConditions(facts) {
 function openLike(p, like) {
   closePairingDetail();
   var facts = tripFacts(p, like), picked = facts.map(function() { return false; }), all = true;
-  var n = facts.map(function(x) { return PB.pairings.bidCount([[x.c]], appState.pairings).all.trips; });
+  var off = function(x) { return x.c.type === 'prefer-off'; };       // a line of its own: PBS joins nothing to a Prefer Off
+  var n = facts.map(function(x) { return off(x) ? appState.pairings.filter(function(t) { return awayOn(t, x.c.params.dates[0]); }).length : PB.pairings.bidCount([[x.c]], appState.pairings).all.trips; });
   var modal = PB.ui.modal({ title: like ? 'What do you like about it?' : 'What bothers you?', width: 480, body: '<div class="like"></div>' }), box = modal.el.querySelector('.like');
   var tier = getFavoriteTier(p.number), done = like ? tier > 0 : isAvoided(p.number);
   function chosen() { return facts.filter(function(x, i) { return picked[i]; }); }
   function draw() {
-    var q = chosen();
+    var any = chosen(), q = any.filter(function(x) { return !off(x); });
     box.innerHTML = '<p class="like-of">#' + escapeHtml(p.number) + ' · pick one or more</p>' + facts.map(function(x, i) {
-      return '<button type="button" class="like-fact" data-i="' + i + '" aria-pressed="' + picked[i] + '"><b>' + (picked[i] ? '✓ ' : '') + escapeHtml(x.say) + '</b><small>' + escapeHtml(PB.bidWords.condition(x.c)) + ' · ' +
+      return '<button type="button" class="like-fact" data-i="' + i + '" aria-pressed="' + picked[i] + '"><b>' + (picked[i] ? '✓ ' : '') + escapeHtml(x.say) + '</b><small>' + escapeHtml(off(x) ? 'Prefer Off ' + faceDate(x.c.params.dates[0]) : PB.bidWords.condition(x.c)) + ' · ' +
         n[i] + ' of ' + appState.pairings.length + ' trips</small></button>'; }).join('') +
       '<div class="like-end">' + (q.length > 1 ? PB.myBid.askHtml(q.map(function(x) { return [x.c]; }), all, factConditions(q)) : '') +
-      (q.length ? '<button type="button" class="btn btn--primary btn--block" data-add>Add to My Bid</button>'
+      (any.length ? '<button type="button" class="btn btn--primary btn--block" data-add>Add to My Bid</button>'
         : '<button type="button" class="like-fact" data-one' + (done ? ' disabled' : '') + '><b>Just this one trip</b><small>' + (done ? (like ? 'It has a star' : 'It is avoided') + ' already' : (like ? '☆ Star' : '⊘ Avoid') + ' #' + escapeHtml(p.number)) + '</small></button>') + '</div>';
   }
   box.onclick = function(e) {
@@ -10895,11 +11081,11 @@ function openLike(p, like) {
     if (!b) return;
     if (b.hasAttribute('data-i')) { var i = +b.getAttribute('data-i'); picked[i] = !picked[i]; draw(); box.querySelector('[data-i="' + i + '"]').focus({ preventScroll: true }); }
     else if (b.hasAttribute('data-all')) { all = b.getAttribute('data-all') === 'true'; draw(); box.querySelector('[data-all="' + all + '"]').focus({ preventScroll: true }); }
-    else if (b.hasAttribute('data-one')) { if (like) starAs(p.number, 1); else toggleAvoid(p.number); modal.close(); }
+    else if (b.hasAttribute('data-one')) { if (like) starAs(p.number, 1); else toggleAvoid(p.number); modal.close(); PB.simPage.sync(); }
     else {
-      var q = chosen();
+      var own = chosen().filter(off).map(function(x) { return [x.c]; }), q = chosen().filter(function(x) { return !off(x); });
       modal.close();
-      PB.myBid.add(like ? 'award' : 'avoid', all ? [factConditions(q)] : q.map(function(x) { return [x.c]; }));
+      PB.myBid.add(like ? 'award' : 'avoid', own.concat(!q.length ? [] : all ? [factConditions(q)] : q.map(function(x) { return [x.c]; })));
     }
   };
   draw();
@@ -12393,6 +12579,10 @@ PB.pairings.bidNumbers         = bidNumbers;
 PB.pairings.bidAdvice          = bidAdvice;
 PB.pairings.bidCount           = bidCount;
 PB.pairings.bidPlace           = bidPlace;
+PB.pairings.simInput           = simInput;
+PB.pairings.simTrips           = simTrips;
+PB.pairings.simTaken           = simTaken;
+PB.pairings.simCategory        = simCategory;
 PB.pairings.checkPairingPreAwardConflict = checkPairingPreAwardConflict;
 PB.pairings.computeEfficiencyMetrics     = computeEfficiencyMetrics;
 window.applyFilters            = applyFilters;
@@ -16203,19 +16393,7 @@ PB.rotationView = (function() {
     var bidDays = bidPeriodDays(s);
     var bpStart = s.bidPeriodStart;
 
-    // Vacation and CQ rates based on bid period start
-    var vacRate = 4.0;
-    var cqRate = 5.0;
-    if (bpStart) {
-      var yr = parseInt(bpStart.slice(0,4));
-      var mo = parseInt(bpStart.slice(5,7));
-      var ymo = yr * 100 + mo;
-      if (ymo >= 202504)      vacRate = 4 + 35/60;
-      else if (ymo >= 202404) vacRate = 4.25;
-      else                    vacRate = 4.0;
-      if (yr >= 2024) cqRate = 5.0;
-      else            cqRate = 4.25;
-    }
+    var rates = PB.dayRates(bpStart), vacRate = rates.vacation, cqRate = rates.training;
 
     var resultsEl = body.querySelector('#pay-results');
     if (!resultsEl) return;
@@ -17807,6 +17985,573 @@ PB.bidWords = (function() {
 })();
 
 // ============================================================
+// SIMULATE MY MONTH, THE ENGINE (PB.sim) — builds one month as PBS does (PBS Reference Handbook, "Pairing Bid Group Logic"):
+// first the trips more senior pilots took, then the bid line by line from the top. Regular lines only.
+// No screen and no app state: plain functions over plain objects. PB.pairings.simInput makes the input from the loaded package and My Bid.
+//
+//   input = { trips: [ trip ], groups: [ group ], category: PB.sim.category('NYC-73N-CA'), rank, december: bool,
+//             window: { lo, th, hi } | null (the category's own), alv, credit: already on the line, taken: [ { start, end, work } ] }
+//   trip  = { id, start, end (report, release), day, days (calendar), credit (inside the bid period), rest (after it, at base), features: { name: value } }
+//   group = { type: 'pairing' | 'reserve', cssn, lines: [ line ] }
+//   line  = { n, kind: 'avoid' | 'award', fits, esn, limit, ordered: [ids] } | { n, kind: 'off', options: [ { label, rank, fits } ], esn, allOrNothing }
+//         | { n, kind: 'set', cond, value, esn, name }        fits = function(trip) or a Set of trip ids
+// Times and credit are whole minutes; start, end and day count from one and the same midnight, base time.
+// ============================================================
+PB.sim = (function() {
+  // <patterns> What pilots took in December 2026 and January 2027: weights = log odds of a trip being picked over an equal one, per feature below;
+  // goneByDecile / coverageByDecile = by seniority among the regular lines, most senior tenth first; december = where that month was different.
+  var FEATURES = ['weekend day', 'length (day)', 'credit/day +1h', 'extra pay/day +1h', 'Christmas Eve', 'Christmas Day', 'New Year Eve/Day', 'report before 07', 'report after 16', 'back before 12', 'back after 20', 'legs/day +1', 'red-eye', 'deadhead', 'short layover <12h', 'long layover >24h', 'into January', 'EWR/other airport'];
+  var HOLIDAYS = ['Christmas Eve', 'Christmas Day', 'New Year Eve/Day'];        // known for December only
+  var CATEGORIES = {
+    'ATL-320-CA': {pilots:819,regularLines:663,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.12,-0.14,0.69,0,-1.38,-1.6,-1.45,-0.29,0.28,0.21,-0.27,-0.79,0,0.11,0,0.74,0.3,0],goneByDecile:[0,0.133,0.241,0.341,0.434,0.534,0.629,0.722,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.71],december:{coverageByDecile:[0,0,0,0,0,0,0.53,0.97,0.98,0.98]}},
+    'ATL-330-CA': {pilots:229,regularLines:195,minWindowH:62,thresholdH:65,maxWindowH:82,weights:[0,0.32,0.42,0.39,-0.67,-1.62,-0.48,0,0,0,0,0.69,0,0.92,0,0,0,0],goneByDecile:[0,0.091,0.191,0.292,0.395,0.497,0.607,0.716,0.819,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.11,0.94]}},
+    'ATL-330-FO': {pilots:379,regularLines:325,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.34,0.23,0.46,0.37,-1.2,-1.81,-0.59,0,0,0.21,0,0,0,1.19,0.5,0,0,0],goneByDecile:[0,0.096,0.192,0.292,0.398,0.494,0.596,0.694,0.794,0.895],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.87,0.94,1]}},
+    'ATL-350-CA': {pilots:247,regularLines:179,minWindowH:68.95,thresholdH:68.95,maxWindowH:88.95,weights:[-0.33,0.21,0.51,0,0,-0.48,0,0,0,0,-1.11,1.18,0,1.22,0,0,0.42,0],goneByDecile:[0,0.098,0.201,0.305,0.398,0.511,0.607,0.71,0.803,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0.06,1],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.06,1]}},
+    'ATL-350-FO': {pilots:273,regularLines:211,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.5,0,0.2,-0.37,0,-0.59,0,0,0,0.42,-0.69,1.41,0,1.32,0,0,0.49,0],goneByDecile:[0,0.093,0.183,0.284,0.388,0.493,0.605,0.705,0.8,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.43,1,1]}},
+    'ATL-717-CA': {pilots:345,regularLines:252,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.16,0,0,0,-1.73,-1.45,-1.45,-0.36,0.33,0,0,-0.82,0,0.21,0.74,0.85,0.54,0],goneByDecile:[0,0.095,0.192,0.293,0.385,0.489,0.581,0.679,0.796,0.899],coverageByDecile:[0,0,0,0,0,0,0,0,0.56,0.96],december:{coverageByDecile:[0,0,0,0,0,0,0.13,0.92,1,1]}},
+    'ATL-717-FO': {pilots:351,regularLines:232,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.27,0.2,0,0,-1.88,-1.3,-1.37,0,0.49,0,0,-0.58,0,0,0.77,1.23,0,0],goneByDecile:[0,0.106,0.186,0.282,0.381,0.479,0.59,0.702,0.814,0.916],coverageByDecile:[0,0,0,0,0,0,0.52,1,0.96,1],december:{coverageByDecile:[0,0,0,0,0,0,0.52,1,0.96,1]}},
+    'ATL-73N-CA': {pilots:586,regularLines:485,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-1.06,0,0.21,0,-1.01,-1.37,-0.62,0,-0.28,0,0,-0.79,-0.3,0.18,-0.16,0.77,0,0],goneByDecile:[0,0.128,0.229,0.332,0.421,0.512,0.614,0.711,0.809,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0.71,0.75]},
+    'ATL-73N-FO': {pilots:609,regularLines:487,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.11,0,0.38,-0.11,-1.08,-1.37,-0.62,-0.18,0,0,0,-0.66,-0.25,0.13,0,0.82,0.37,0],goneByDecile:[0,0.121,0.222,0.336,0.437,0.541,0.637,0.728,0.813,0.908],coverageByDecile:[0,0,0,0,0,0,0,0,0.22,0.9],december:{coverageByDecile:[0,0,0,0,0,0,0,0.51,0.98,1]}},
+    'ATL-765-CA': {pilots:86,regularLines:60,minWindowH:61,thresholdH:61,maxWindowH:81,weights:[0,0,0,0.35,-1.49,-2.09,-1.33,0,-0.81,0,0,0,0,0,0,0,0,0],goneByDecile:[0,0.101,0.221,0.313,0.437,0.536,0.625,0.746,0.828,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.29,0.83,1,1]}},
+    'ATL-765-FO': {pilots:194,regularLines:101,minWindowH:61,thresholdH:61,maxWindowH:81,weights:[-0.49,0.43,0,0.52,-2.1,-2.31,-1.79,0,0,-0.72,-1.25,0,0,0,0,-0.58,0,0],goneByDecile:[0,0.094,0.199,0.317,0.421,0.538,0.65,0.74,0.825,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.4],december:{coverageByDecile:[0,0,0,0,0,0,0,0.67,1,0.93]}},
+    'ATL-7ER-CA': {pilots:419,regularLines:338,minWindowH:62.75,thresholdH:72.75,maxWindowH:82.75,weights:[-0.25,0,0.21,0,-0.78,-1.56,-0.55,-0.17,-0.29,0,0.32,0,0,0.16,0.2,0.27,0,0],goneByDecile:[0,0.131,0.236,0.341,0.442,0.542,0.637,0.734,0.828,0.919],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.42,0.82,0.94]}},
+    'ATL-7ER-FO': {pilots:479,regularLines:357,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.43,-0.11,0.25,0,-0.62,-1.49,-0.47,-0.27,0.5,0.14,-0.19,-0.38,-0.42,0.44,0,0.61,0.26,0],goneByDecile:[0,0.101,0.205,0.304,0.41,0.522,0.623,0.722,0.814,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.34],december:{coverageByDecile:[0,0,0,0,0,0,0,0.3,1,0.97]}},
+    'BOS-330-CA': {pilots:94,regularLines:68,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.16,0,0,-0.91,-1.69,-0.52,0,0,0,0,0,0,0,0.61,0,0,0],goneByDecile:[0,0.108,0.206,0.325,0.444,0.549,0.637,0.737,0.829,0.922],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.57,1,0.86,1]}},
+    'BOS-330-FO': {pilots:186,regularLines:102,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.38,0,0.75,0,-1.13,-1.88,0,0,0,0,0,0,-0.8,0.91,0,0,0,0],goneByDecile:[0,0.094,0.194,0.299,0.411,0.526,0.63,0.728,0.821,0.913],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.5,1,1]}},
+    'DTW-320-CA': {pilots:390,regularLines:310,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.24,0,0.49,0,-1.18,-1.8,-1.36,-0.2,0.24,0,0,-0.76,0,0,0,0.8,0.4,0],goneByDecile:[0,0.118,0.236,0.335,0.445,0.544,0.637,0.728,0.821,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.26,1,0.9,0.97]}},
+    'DTW-320-FO': {pilots:399,regularLines:304,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.28,0,0.35,0,-1.37,-1.67,-1.16,-0.22,0,0,0,-0.65,0,0,0,0.71,0.45,0],goneByDecile:[0,0.113,0.225,0.346,0.44,0.547,0.647,0.73,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.6,0.97],december:{coverageByDecile:[0,0,0,0,0,0,0,0.61,1,1]}},
+    'DTW-330-CA': {pilots:76,regularLines:54,minWindowH:62,thresholdH:72,maxWindowH:82,weights:[0,0.19,0,0,-0.86,-1.44,-0.53,0,0,0,0,0,0,0,0,0,0,0],goneByDecile:[0,0.108,0.197,0.322,0.397,0.494,0.601,0.71,0.843,0.925],coverageByDecile:[0,0,0,0,0,0,0.2,0.67,0.2,0.6],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'DTW-330-FO': {pilots:154,regularLines:101,minWindowH:62,thresholdH:72,maxWindowH:82,weights:[-0.47,0.26,0,0,-1.1,-1.85,-0.72,0,-0.43,0.51,0,0,0,0.41,0,-0.44,0,0],goneByDecile:[0,0.105,0.208,0.303,0.413,0.526,0.641,0.718,0.814,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0.4,0.5],december:{coverageByDecile:[0,0,0,0,0,0,0.18,0.91,1,0.91]}},
+    'DTW-350-CA': {pilots:118,regularLines:94,minWindowH:68.4,thresholdH:73,maxWindowH:88.4,weights:[-0.5,0,0,0,0,0,0,0,0,0,-0.89,1.09,0,1.04,0,0,0.57,0],goneByDecile:[0,0.095,0.198,0.31,0.403,0.508,0.613,0.714,0.814,0.901],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'DTW-350-FO': {pilots:125,regularLines:76,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.48,0,0.46,0,0,0,0,0,0,0,-0.89,1.08,0,1.1,0,0,0.41,0],goneByDecile:[0,0.097,0.186,0.281,0.379,0.484,0.591,0.694,0.794,0.896],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'DTW-717-CA': {pilots:144,regularLines:88,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.34,0,0,0.47,-2.48,-1.58,-2.02,0,0,0,-0.26,-0.88,0,0,0,1.06,0,0],goneByDecile:[0,0.091,0.195,0.286,0.404,0.512,0.627,0.721,0.81,0.906],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,1,1]}},
+    'DTW-717-FO': {pilots:145,regularLines:89,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.18,0,0,0,-1.87,-1.63,-1.64,-0.34,0,0,0,-0.85,0,0,0.47,1.1,0,0],goneByDecile:[0,0.084,0.192,0.304,0.418,0.52,0.628,0.724,0.816,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.5],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,1,1]}},
+    'DTW-73N-CA': {pilots:199,regularLines:162,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-1,0,0.22,0,-1.17,-1.44,-0.8,-0.26,0,0,0,-0.4,0,0,0,0.24,0.35,0],goneByDecile:[0,0.097,0.21,0.327,0.425,0.527,0.623,0.708,0.815,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.75,0.63],december:{coverageByDecile:[0,0,0,0,0,0.4,0.94,1,1,1]}},
+    'DTW-73N-FO': {pilots:212,regularLines:160,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.11,0,0.24,-0.19,-1.04,-1.18,-0.43,-0.4,0,-0.26,-0.23,-0.49,0,0,0,0.31,0.61,0],goneByDecile:[0,0.096,0.22,0.335,0.439,0.542,0.635,0.718,0.811,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.27,1,1,1]}},
+    'LAX-320-CA': {pilots:159,regularLines:123,minWindowH:64.7,thresholdH:78,maxWindowH:84.7,weights:[-0.8,0,0,0,-1.55,-1.83,-1.4,0,-0.46,0,0,-0.44,0,0,0,0.42,0,0],goneByDecile:[0,0.116,0.2,0.314,0.427,0.533,0.626,0.735,0.832,0.919],coverageByDecile:[0,0,0,0,0,0,0.69,0.83,0.58,0.75],december:{coverageByDecile:[0,0,0,0,0,0.64,1,1,1,1]}},
+    'LAX-320-FO': {pilots:167,regularLines:122,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.68,0,0,0,-1.42,-1.74,-1.36,0,0,0.36,0,-0.26,0,0,0,0,0.52,0],goneByDecile:[0,0.09,0.185,0.31,0.447,0.549,0.643,0.744,0.834,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.92],december:{coverageByDecile:[0,0,0,0,0,0.09,1,1,1,1]}},
+    'LAX-350-CA': {pilots:169,regularLines:139,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[-0.15,0,0,0,0,-0.53,0,0,0,0.91,-0.89,1.12,0,0.58,0,0,0,0],goneByDecile:[0,0.089,0.192,0.311,0.408,0.506,0.603,0.7,0.802,0.901],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.92],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0.69]}},
+    'LAX-350-FO': {pilots:205,regularLines:153,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.29,0,0,0,0,-0.55,0,0,0,0,-0.89,1.22,0,0.83,0,0,0.41,0],goneByDecile:[0,0.093,0.195,0.288,0.379,0.478,0.578,0.677,0.782,0.886],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.27,1]}},
+    'LAX-73N-CA': {pilots:113,regularLines:95,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-0.71,0,0,0,-1.19,-1.33,-0.89,-0.45,0,0,0,-0.39,0,0,0,0.8,0,0],goneByDecile:[0,0.1,0.209,0.293,0.407,0.509,0.625,0.709,0.817,0.913],coverageByDecile:[0,0,0,0,0,0,0,0.22,0.9,0.89],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,0.88]}},
+    'LAX-73N-FO': {pilots:119,regularLines:92,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.83,-0.21,0,0,-0.97,-1.4,-0.64,-0.43,0,0,0,-0.32,0,0,0,0.62,0,0],goneByDecile:[0,0.105,0.225,0.319,0.431,0.537,0.627,0.723,0.808,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.38,0.88,0.88,1]}},
+    'LAX-7ER-CA': {pilots:171,regularLines:134,minWindowH:62.75,thresholdH:72.75,maxWindowH:82.75,weights:[-0.16,0,0,0.25,-0.52,-1.67,-0.73,0,0,0,0.28,0,0,0.31,0,0.41,0,0],goneByDecile:[0,0.099,0.197,0.3,0.399,0.508,0.597,0.695,0.807,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.62,0.92]}},
+    'LAX-7ER-FO': {pilots:221,regularLines:139,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.22,0,0,0,0,-1.38,-0.52,0,0,0,0,-0.61,-0.35,0.67,0,0.42,0.35,0],goneByDecile:[0,0.089,0.195,0.323,0.42,0.512,0.603,0.696,0.802,0.908],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.4,1]}},
+    'MSP-220-CA': {pilots:228,regularLines:168,minWindowH:64.4,thresholdH:84.4,maxWindowH:84.4,weights:[-1.51,-0.18,0.83,0,-0.64,-1.38,-0.5,-0.21,0,0.25,0,-0.62,0,0,0,0.94,0.62,0],goneByDecile:[0,0.14,0.254,0.385,0.478,0.579,0.671,0.76,0.851,0.925],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,0.94]}},
+    'MSP-220-FO': {pilots:257,regularLines:169,minWindowH:62,thresholdH:81,maxWindowH:82,weights:[-1.06,-0.24,0.62,0,0,-1.47,-0.55,-0.24,0,0,0,-0.57,0,0,0.18,1.22,0.75,0],goneByDecile:[0,0.143,0.265,0.364,0.461,0.562,0.649,0.749,0.845,0.929],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,1]}},
+    'MSP-320-CA': {pilots:290,regularLines:238,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.22,0,0.33,0,-1.52,-1.67,-1.67,0,0,0,-0.2,-0.54,0,0,0,0.57,0.4,0],goneByDecile:[0,0.132,0.261,0.38,0.484,0.579,0.677,0.753,0.837,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.96],december:{coverageByDecile:[0,0,0,0,0,0,0.52,0.77,0.96,1]}},
+    'MSP-320-FO': {pilots:302,regularLines:228,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.28,0,0.37,0,-1.5,-1.52,-1.24,0,0,0,-0.19,-0.39,0,0,0,0.45,0.35,0],goneByDecile:[0,0.141,0.258,0.375,0.478,0.571,0.664,0.753,0.843,0.923],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.05],december:{coverageByDecile:[0,0,0,0,0,0,0.65,1,0.96,1]}},
+    'MSP-330-CA': {pilots:107,regularLines:72,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.34,0,0.32,-0.98,-1.56,-0.53,0,0,0.38,0,0,0,0.61,0,0,0,0],goneByDecile:[0,0.108,0.222,0.339,0.439,0.571,0.661,0.738,0.819,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0.43,1],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.13,0.86]}},
+    'MSP-330-FO': {pilots:173,regularLines:118,minWindowH:62,thresholdH:62.5,maxWindowH:82,weights:[0,0,0,0.37,-1.2,-1.62,-0.52,0,0.23,0.61,0,0,0,0.45,0,0,0,0],goneByDecile:[0,0.105,0.208,0.316,0.417,0.534,0.645,0.753,0.834,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.33,0.73],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'MSP-350-CA': {pilots:43,regularLines:18,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[0,0,0.72,0,0,0,0,0,0,0,-0.89,1.18,0,1.09,0,0,0,0],goneByDecile:[0,0.063,0.146,0.25,0.354,0.479,0.542,0.667,0.792,0.896],coverageByDecile:[0,0,0,0,0,0,0,0,0,0]},
+    'MSP-350-FO': {pilots:54,regularLines:21,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[0,0,0.48,0,0,0,0,0,0,0,-0.89,1.18,0,1.09,0,0,0,0],goneByDecile:[0,0.083,0.167,0.271,0.396,0.5,0.625,0.729,0.792,0.875],coverageByDecile:[0,0,0,0,0,0,0,0,0,0]},
+    'MSP-73N-CA': {pilots:209,regularLines:171,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-0.84,-0.29,0.55,0,-1.14,-1.44,-0.49,0,0,0,0,-0.34,0,0,0,0.53,0.49,0],goneByDecile:[0,0.162,0.28,0.371,0.478,0.575,0.661,0.75,0.836,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.71],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,0.94,1]}},
+    'MSP-73N-FO': {pilots:231,regularLines:170,minWindowH:62,thresholdH:75,maxWindowH:82,weights:[-0.97,-0.4,0.56,0,-0.81,-1.48,-0.56,0,0.25,0,-0.23,-0.43,0,0,0,0.6,0.4,0],goneByDecile:[0,0.156,0.282,0.384,0.491,0.583,0.664,0.742,0.83,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,1,1,1]}},
+    'NYC-220-CA': {pilots:156,regularLines:113,minWindowH:64.4,thresholdH:75,maxWindowH:84.4,weights:[-1.1,0.15,0.59,-0.3,-0.92,-1.21,-1.02,-0.47,0,0,-0.35,-0.54,0,0.31,0,0.42,0,0],goneByDecile:[0,0.077,0.174,0.275,0.381,0.482,0.595,0.692,0.795,0.897],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,1,1,1,1]}},
+    'NYC-220-FO': {pilots:157,regularLines:104,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.94,0,0.44,0,-0.99,-1.23,-0.8,-0.41,0,0,-0.5,-0.33,0,0.31,0,0.55,0,0.32],goneByDecile:[0,0.097,0.191,0.297,0.402,0.512,0.617,0.716,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.3,1],december:{coverageByDecile:[0,0,0,0,0,0,0.82,1,0.91,1]}},
+    'NYC-320-CA': {pilots:215,regularLines:143,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.05,0.16,0,0,-1.63,-1.74,-1.44,0,0,0,0,0,0,0.59,0,0.21,0,0],goneByDecile:[0,0.128,0.229,0.324,0.434,0.547,0.645,0.751,0.843,0.925],coverageByDecile:[0,0,0,0,0,0.43,0.67,0.64,0.86,0.93],december:{coverageByDecile:[0,0,0,0,0,0.31,1,0.92,1,1]}},
+    'NYC-320-FO': {pilots:241,regularLines:138,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.2,0,0,0,-1.41,-1.52,-1.44,0,0,0,0,-0.41,0,0.36,0.27,0,0.35,0],goneByDecile:[0,0.11,0.21,0.352,0.473,0.592,0.69,0.768,0.861,0.94],coverageByDecile:[0,0,0,0,0,0,0.07,1,0.86,0.92],december:{coverageByDecile:[0,0,0,0,0,0.27,0.93,1,1,1]}},
+    'NYC-330-CA': {pilots:194,regularLines:151,minWindowH:61,thresholdH:63,maxWindowH:81,weights:[0,0,0.66,0,-0.87,-1.42,-0.46,0,0,0.82,0,0,0,0.53,0,-0.36,0,0],goneByDecile:[0,0.095,0.188,0.285,0.39,0.485,0.603,0.705,0.81,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.2,0.93],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.2,0.93]}},
+    'NYC-330-FO': {pilots:336,regularLines:240,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.52,0.28,0.64,0,-1.34,-1.28,-0.45,0,0,0.64,0,0,-0.74,1.4,0,0,0,0],goneByDecile:[0,0.091,0.193,0.297,0.405,0.504,0.605,0.706,0.802,0.904],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,1,1]}},
+    'NYC-73N-CA': {pilots:151,regularLines:118,minWindowH:67.35,thresholdH:76.35,maxWindowH:87.35,weights:[-0.99,0.24,0.58,0.43,-1.31,-1.74,-0.97,0,0,0,0,0,0,0,0,0.38,0,0],goneByDecile:[0,0.098,0.169,0.287,0.393,0.512,0.612,0.726,0.822,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0.33,0.82],december:{coverageByDecile:[0,0,0,0,0,0,0.5,0.91,1,1]}},
+    'NYC-73N-FO': {pilots:180,regularLines:119,minWindowH:62,thresholdH:78,maxWindowH:82,weights:[-0.67,0.16,0.46,-0.22,-0.92,-1.03,-0.78,-0.3,0,0,0,-0.34,-0.45,0,0,0,0,0],goneByDecile:[0,0.119,0.213,0.307,0.4,0.486,0.577,0.696,0.799,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'NYC-765-CA': {pilots:91,regularLines:74,minWindowH:61,thresholdH:65,maxWindowH:81,weights:[0,0.51,0,0.55,-1.92,-2.34,-1.61,0,-0.59,0,-0.59,0,0,0,0,0,0,0],goneByDecile:[0,0.09,0.184,0.285,0.374,0.464,0.563,0.649,0.76,0.873],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.86,1]}},
+    'NYC-765-FO': {pilots:159,regularLines:125,minWindowH:61,thresholdH:71,maxWindowH:81,weights:[-0.46,1.78,0,0.86,-2.29,-2.93,-2.07,0,-0.79,0,-1.15,0.9,0,0,0,-0.28,0,0],goneByDecile:[0,0.062,0.151,0.232,0.332,0.439,0.548,0.663,0.768,0.881],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.83,1]}},
+    'NYC-7ER-CA': {pilots:284,regularLines:224,minWindowH:62.75,thresholdH:62.75,maxWindowH:82.75,weights:[0,0,-0.21,0.36,-0.56,-0.94,-0.5,0,0,0,0,0,0,0.39,0,0,0,0.27],goneByDecile:[0,0.093,0.184,0.282,0.382,0.479,0.603,0.696,0.796,0.889],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'NYC-7ER-FO': {pilots:426,regularLines:249,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.19,0.14,0.41,0.23,-0.61,-1.34,-0.52,0,0.73,0.31,0,-0.48,-0.67,0.42,0,0.48,0,0.51],goneByDecile:[0,0.093,0.189,0.281,0.389,0.496,0.603,0.7,0.801,0.895],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.9,1]}},
+    'SEA-220-CA': {pilots:134,regularLines:99,minWindowH:64.4,thresholdH:80,maxWindowH:84.4,weights:[-1.1,-0.27,0.51,0,-0.62,-1.36,-0.82,0,0,0,-0.26,-0.47,0,0,0,0.49,0.7,0],goneByDecile:[0,0.109,0.24,0.366,0.478,0.568,0.659,0.743,0.835,0.919],coverageByDecile:[0,0,0,0,0,0,0,0,0.2,1],december:{coverageByDecile:[0,0,0,0,0,0,0.67,1,1,1]}},
+    'SEA-220-FO': {pilots:135,regularLines:104,minWindowH:62,thresholdH:78,maxWindowH:82,weights:[-1.07,-0.33,0.62,0,0,-1.39,-0.99,0,0,0,0,-0.54,0,0,0,0.46,0.85,0],goneByDecile:[0,0.136,0.26,0.388,0.486,0.579,0.674,0.759,0.833,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.89,1,1]}},
+    'SEA-320-CA': {pilots:177,regularLines:138,minWindowH:64.7,thresholdH:80,maxWindowH:84.7,weights:[-0.71,0,0,0,-0.95,-1.66,-1.04,-0.24,0,0,0,-0.69,0,0.44,0,0.27,0,0],goneByDecile:[0,0.099,0.2,0.311,0.421,0.53,0.629,0.732,0.815,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,1],december:{coverageByDecile:[0,0,0,0,0,0,0.36,0.79,0.93,1]}},
+    'SEA-320-FO': {pilots:185,regularLines:140,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.58,-0.23,0.36,0,-1.12,-1.48,-0.96,-0.24,0,0,0,-0.69,0,0.43,0.27,0,0.39,0],goneByDecile:[0,0.11,0.226,0.334,0.434,0.548,0.639,0.734,0.823,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.07,1,1,1]}},
+    'SEA-330-CA': {pilots:92,regularLines:53,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.17,0,0.37,-0.96,-1.38,-0.53,0,0,0,0,0,0,0.58,0.53,0,0,0],goneByDecile:[0,0.106,0.194,0.304,0.427,0.528,0.621,0.722,0.829,0.913],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'SEA-330-FO': {pilots:173,regularLines:89,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.44,0,0,0,-0.93,-1.64,0,0,0,0,0,0,0,1.01,0,0,0,0],goneByDecile:[0,0.101,0.205,0.295,0.402,0.519,0.627,0.73,0.819,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.2,1,1]}},
+    'SEA-350-CA': {pilots:108,regularLines:80,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[0,0,0.85,0,0,-0.6,0,0,0,0,-0.89,1.17,0,1.47,0,0.81,0,0],goneByDecile:[0,0.103,0.197,0.31,0.401,0.489,0.599,0.708,0.811,0.9],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
+    'SEA-350-FO': {pilots:118,regularLines:95,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.41,0,0,0,0,-0.57,0,0,0,0,-0.89,1.1,0,0.96,0,0,0,0],goneByDecile:[0,0.092,0.193,0.299,0.405,0.498,0.578,0.686,0.793,0.887],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.78,1]}},
+    'SEA-73N-CA': {pilots:176,regularLines:112,minWindowH:67.35,thresholdH:86.35,maxWindowH:87.35,weights:[-0.85,-0.44,0,0,-0.83,-1.27,0,-0.39,0,0,0,-0.6,0,0,0,0.57,0.65,0],goneByDecile:[0,0.121,0.231,0.331,0.442,0.563,0.659,0.746,0.831,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.38,0.86,1,1]}},
+    'SEA-73N-FO': {pilots:182,regularLines:112,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.84,-0.42,0.22,0,-0.86,-1.38,0,-0.49,0,0,0,-0.44,0,0,0,0.63,0.43,0],goneByDecile:[0,0.134,0.279,0.386,0.499,0.586,0.671,0.757,0.84,0.912],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.09],december:{coverageByDecile:[0,0,0,0,0,0,0.14,0.93,0.86,1]}},
+    'SLC-220-CA': {pilots:187,regularLines:137,minWindowH:64.4,thresholdH:84.4,maxWindowH:84.4,weights:[-1.12,-0.37,0.3,-0.2,-0.76,-1.21,-0.69,0,0,0,0,-0.94,0,0.35,0,1.09,0.4,0],goneByDecile:[0,0.141,0.241,0.351,0.45,0.556,0.655,0.746,0.833,0.917],coverageByDecile:[0,0,0,0,0,0,0,0.93,0.93,0.92],december:{coverageByDecile:[0,0,0,0,0,0.08,1,1,1,1]}},
+    'SLC-220-FO': {pilots:201,regularLines:141,minWindowH:62,thresholdH:81,maxWindowH:82,weights:[-0.98,-0.67,0,0,-0.69,-1.27,-0.75,0,0,0,0,-0.88,0,0.21,0,0.99,0.72,0],goneByDecile:[0,0.164,0.291,0.396,0.493,0.583,0.668,0.751,0.829,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.71,1],december:{coverageByDecile:[0,0,0,0,0,0.21,1,1,1,1]}},
+    'SLC-320-CA': {pilots:252,regularLines:197,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-0.74,-0.56,0,0,-0.88,-1.56,-0.97,0,0,0,0,-0.39,-0.34,0,0,0.86,0,0],goneByDecile:[0,0.161,0.276,0.372,0.461,0.554,0.646,0.736,0.832,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,1,1,1,1]}},
+    'SLC-320-FO': {pilots:252,regularLines:189,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.89,-0.45,0,0,-1.13,-1.57,-1.13,0,0,0,0,-0.41,0,0,0.16,0.75,0.54,0],goneByDecile:[0,0.167,0.289,0.383,0.473,0.568,0.658,0.744,0.831,0.912],coverageByDecile:[0,0,0,0,0,0,0,0,0.21,1],december:{coverageByDecile:[0,0,0,0,0,0,0.65,1,1,1]}},
+    'SLC-73N-CA': {pilots:210,regularLines:174,minWindowH:67.35,thresholdH:76.35,maxWindowH:87.35,weights:[-0.99,-0.23,0.49,0,-1.14,-1.52,-0.67,-0.33,0.33,0,-0.37,-0.52,0,0,0,0.8,0,0],goneByDecile:[0,0.141,0.253,0.359,0.452,0.552,0.649,0.726,0.825,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.59],december:{coverageByDecile:[0,0,0,0,0,0,0,0.71,0.88,1]}},
+    'SLC-73N-FO': {pilots:224,regularLines:173,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.73,-0.67,0.64,0,-0.62,-1.2,-0.44,-0.21,0,0,0,-0.29,0,0,0,1.05,0.36,0],goneByDecile:[0,0.148,0.254,0.365,0.472,0.569,0.671,0.752,0.827,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.29,1]}}
+  };
+  // </patterns>
+
+  // A category by name. One that isn't in the list: the average of the same seat, known: false.
+  function category(name) {
+    var c = CATEGORIES[name];
+    if (c) return Object.assign({ name: name, known: true }, c);
+    var seat = String(name).slice(-2), all = Object.keys(CATEGORIES).filter(function(k) { return k.slice(-2) === seat; });
+    if (!all.length) all = Object.keys(CATEGORIES);
+    var mean = function(pick) { return all.reduce(function(sum, k) { return sum + pick(CATEGORIES[k]); }, 0) / all.length; };
+    var each = function(key) { return CATEGORIES[all[0]][key].map(function(x, i) { return mean(function(v) { return v[key][i]; }); }); };
+    var out = { name: name, known: false };
+    ['pilots', 'regularLines'].forEach(function(k) { out[k] = Math.round(mean(function(v) { return v[k]; })); });
+    ['minWindowH', 'thresholdH', 'maxWindowH'].forEach(function(k) { out[k] = mean(function(v) { return v[k]; }); });
+    ['weights', 'goneByDecile', 'coverageByDecile'].forEach(function(k) { out[k] = each(k); });
+    out.december = { coverageByDecile: out.coverageByDecile.map(function(x, i) { return mean(function(v) { return covered(v, true)[i]; }); }) };
+    return out;
+  }
+  function windowOf(cat) { return { lo: Math.round(cat.minWindowH * 60), th: Math.round(cat.thresholdH * 60), hi: Math.round(cat.maxWindowH * 60) }; }
+  // 0 = most senior, 1 = the last regular line, above 1 = probably reserve
+  function position(cat, rank) { return rank / cat.regularLines; }
+  // The share of the trips that is gone before this pilot's turn. What the list doesn't have, past its last tenth, stays at the last number.
+  function gone(cat, pos) {
+    var g = cat.goneByDecile, at = Math.max(0, Math.min(g.length - 1, pos * 10)), i = Math.floor(at);
+    return i + 1 < g.length ? g[i] + (g[i + 1] - g[i]) * (at - i) : g[i];
+  }
+  // How often PBS forced a trip on a line there. In December on nearly every junior one, in January on few.
+  function covered(cat, december) { return (december && cat.december || cat).coverageByDecile; }
+  function coverage(cat, pos, december) { return covered(cat, december)[Math.min(9, Math.max(0, Math.floor(pos * 10)))]; }
+
+  var DRAWS = 20;
+
+  // The same numbers for the same seed, on every device (mulberry32)
+  function random(seed) {
+    var a = seed >>> 0;
+    return function() {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(list, rnd) {
+    for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), x = list[i]; list[i] = list[j]; list[j] = x; }
+    return list;
+  }
+
+  // Everything that is the same in every run, worked out once
+  function setup(input) {
+    var cat = input.category, trips = input.trips.slice().sort(function(a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); }), n = trips.length;
+    var col = function(key) { return Int32Array.from(trips, function(t) { return t[key]; }); };
+    var marks = function(fits) { return Uint8Array.from(trips, function(t) { return (typeof fits === 'function' ? fits(t) : fits.has(t.id)) ? 1 : 0; }); };
+    var w = cat.weights.map(function(x, i) { return !input.december && HOLIDAYS.indexOf(FEATURES[i]) >= 0 ? 0 : x; });
+    var pos = position(cat, input.rank || 1), rest = col('rest');
+    return {
+      trips: trips, n: n, start: col('start'), end: col('end'), credit: col('credit'), rest: rest,
+      score: Float64Array.from(trips, function(t) { return FEATURES.reduce(function(sum, name, i) { return sum + w[i] * (+(t.features || {})[name] || 0); }, 0); }),
+      position: pos, gone: Math.round(gone(cat, pos) * n), window: input.window || windowOf(cat), alv: input.alv || null, had: input.credit || 0,
+      taken: (input.taken || []).map(function(x) { return { start: x.start, end: x.end, work: !!x.work }; }),
+      groups: input.groups.map(function(g) {
+        return { type: g.type || 'pairing', cssn: !!g.cssn, lines: g.lines.map(function(l) {
+          var out = Object.assign({}, l);
+          if (l.fits) out.fits = marks(l.fits);
+          if (l.options) out.options = l.options.map(function(o, i) { return { label: o.label, rank: o.rank == null ? i : o.rank, fits: marks(o.fits) }; });
+          if (l.ordered) out.place = trips.map(function(t) { var i = l.ordered.indexOf(t.id); return i < 0 ? 1e9 : i; });
+          return out;
+        }) };
+      }),
+      free: {}, reach: []
+    };
+  }
+
+  // From when after trip i a new one can report, and the trips in that order. gap = Minimum Base Layover.
+  function freeFrom(s, gap) {
+    if (s.free[gap]) return s.free[gap];
+    var at = Int32Array.from(s.end, function(e, i) { return e + Math.max(s.rest[i], gap); });
+    var order = Array.from(at.keys()).sort(function(a, b) { return at[a] - at[b]; });
+    return (s.free[gap] = { at: at, order: order });
+  }
+
+  // Is a complete line possible: open trips that fit together and bring the credit into lo … hi?
+  function possible(s, open, cr, lo, hi, gap) {
+    if (cr > hi) return false;
+    if (cr >= lo) return true;
+    var f = freeFrom(s, gap), n = s.n, i, j, k;
+    // most often the first trips that fit are such a line already
+    for (i = 0, k = -Infinity, j = cr; i < n; i++) if (open[i] && s.start[i] >= k && j + s.credit[i] <= hi) {
+      j += s.credit[i]; k = f.at[i];
+      if (j >= lo) return true;
+    }
+    // else every credit that can be reached, a bit a minute: `cur` = by trips that are over when the next one reports
+    var need = lo - cr, max = hi - cr, words = (max >> 5) + 1, cur = new Uint32Array(words), e = 0;
+    cur[0] = 1;
+    for (i = 0; i < n; i++) {
+      var c = s.credit[i];
+      if (!open[i] || c > max) continue;
+      for (; e < n && f.at[f.order[e]] <= s.start[i]; e++) {
+        j = f.order[e];
+        if (open[j] && s.credit[j] <= max) for (k = 0; k < words; k++) cur[k] |= s.reach[j][k];
+      }
+      var mine = s.reach[i];
+      if (!mine || mine.length < words) mine = s.reach[i] = new Uint32Array(words);
+      var skip = c >> 5, bits = c & 31;
+      for (k = words - 1; k >= 0; k--) mine[k] = k < skip ? 0 : (cur[k - skip] << bits) | (bits && k > skip ? cur[k - skip - 1] >>> (32 - bits) : 0);
+      for (k = need >> 5; k < words; k++) {
+        var v = mine[k];
+        if (k === need >> 5) v &= -1 << (need & 31);
+        if (k === words - 1 && (max & 31) < 31) v &= (1 << ((max & 31) + 1)) - 1;
+        if (v) return true;
+      }
+    }
+    return false;
+  }
+
+  // One bid group. null: it can't be honored, on to the next one.
+  function runGroup(s, g, taken, rnd) {
+    var open = taken.slice(), n = s.n, lo = s.window.lo, hi = s.window.hi, th = Math.min(s.window.th, hi), gap = 0, cr = s.had, got = [], said = [], i;
+    var can = function() { return possible(s, open, cr, lo, hi, gap); };
+    // what doesn't go with a day already taken: around work the rest counts, before and after a day off only the trip itself
+    var clash = function(k, t) {
+      return t.work ? s.start[k] < t.end + Math.max(720, gap) && t.start < freeFrom(s, gap).at[k] : s.start[k] < t.end && t.start < s.end[k];
+    };
+    var close = function() { for (var k = 0; k < n; k++) if (open[k] && s.taken.some(function(t) { return clash(k, t); })) open[k] = 0; };
+    close();
+    if (g.cssn) for (i = 0; i < n; i++) if (!g.lines.some(function(l) { return l.kind === 'award' && l.fits[i]; })) open[i] = 0;
+    if (!can()) return null;
+
+    // takes the trips away that fit, unless no complete line stays possible
+    var remove = function(fits) {
+      var was = open.slice();
+      for (var k = 0; k < n; k++) if (fits[k]) open[k] = 0;
+      if (can()) return true;
+      open = was;
+      return false;
+    };
+    var add = function(list, line, limit) {
+      var count = 0;
+      for (var a = 0; a < list.length && cr < th && (limit == null || count < limit); a++) {
+        var x = list[a], sum = cr + s.credit[x], was = open, free = freeFrom(s, gap).at;
+        if (!open[x]) continue;
+        if (sum <= hi) {
+          open = open.slice();
+          for (var k = 0; k < n; k++) if (open[k] && s.start[k] < free[x] && s.start[x] < free[k]) open[k] = 0;
+          if (possible(s, open, sum, lo, hi, gap)) { cr = sum; got.push({ trip: s.trips[x], line: line }); count++; continue; }
+          open = was;
+        }
+        open[x] = 0;                                 // no complete line with this one, now or further down
+      }
+      return count;
+    };
+    var openOf = function(fits) { var out = []; for (var k = 0; k < n; k++) if (open[k] && (!fits || fits[k])) out.push(k); return out; };
+
+    for (var li = 0; li < g.lines.length; li++) {
+      var l = g.lines[li], r = { n: l.n, kind: l.kind, state: 'honored' }, denied = false;
+      said.push(r);
+      if (cr >= th) { r.state = 'not reached'; continue; }
+      if (l.kind === 'avoid') denied = !remove(l.fits);
+      else if (l.kind === 'off') {
+        // each date on its own, from left to right; those of one rank (a weekday's dates) in any order
+        r.kept = []; r.denied = [];
+        if (l.allOrNothing || l.esn || g.cssn) {
+          var all = new Uint8Array(n);
+          l.options.forEach(function(o) { for (var k = 0; k < n; k++) all[k] |= o.fits[k]; });
+          var ok = remove(all);
+          l.options.forEach(function(o) { (ok ? r.kept : r.denied).push(o.label); });
+        } else shuffle(l.options.slice(), rnd).sort(function(a, b) { return a.rank - b.rank; }).forEach(function(o) { (remove(o.fits) ? r.kept : r.denied).push(o.label); });
+        denied = r.denied.length > 0;
+      } else if (l.kind === 'award') {
+        var list = shuffle(openOf(l.fits), rnd);
+        if (l.place) list.sort(function(a, b) { return l.place[a] - l.place[b]; });
+        r.got = add(list, l.n, l.limit);
+        r.state = r.got ? 'awarded' : list.length ? 'no fit' : 'gone';
+      } else {
+        var to = l.cond === 'min-base-layover' ? { lo: lo, th: th, hi: hi, gap: l.value } : creditWindow(s, l.cond);
+        if (!to) { r.state = 'skipped'; r.name = l.name || l.cond; continue; }
+        var before = [lo, th, hi, gap, open];
+        lo = to.lo; th = to.th; hi = to.hi;
+        if (to.gap != null) { gap = to.gap; open = open.slice(); close(); }
+        denied = !can();
+        if (denied) { lo = before[0]; th = before[1]; hi = before[2]; gap = before[3]; open = before[4]; }
+      }
+      if (denied) {
+        if (l.esn || g.cssn) return null;
+        r.state = l.kind === 'off' && r.kept.length ? 'partly' : 'denied';
+      }
+    }
+    if (cr < th && !g.cssn) add(shuffle(openOf(null), rnd), 'pbs', null);
+    if (cr < lo) return null;
+    return { trips: got.sort(function(a, b) { return a.trip.start - b.trip.start; }), credit: cr, lines: said };
+  }
+
+  // Set Condition Minimum / Maximum / Mid Credit Window: the lower half, the upper half, 5 hours around the average line value
+  function creditWindow(s, cond) {
+    var w = s.window, alv = s.alv && s.alv > w.lo && s.alv < w.hi ? s.alv : Math.round((w.lo + w.hi) / 2);
+    if (cond === 'min-credit-window') return { lo: w.lo, th: w.lo, hi: alv };
+    if (cond === 'max-credit-window') return { lo: alv, th: w.hi, hi: w.hi };
+    if (cond !== 'mid-credit-window') return null;
+    var lo = alv - 300, hi = alv + 300;
+    return { lo: lo, th: Math.max(lo, Math.min(hi, w.th)), hi: hi };
+  }
+
+  // One month: { full, trips: [ { trip, line: the line's n | 'pbs' } ], credit, lines: [ { n, kind, state, … } ], group (0 = the first; -1 = PBS's own) }
+  // state: 'honored' | 'partly' | 'denied' | 'awarded' | 'gone' (nothing left that fits it) | 'no fit' | 'not reached' (full before it) | 'skipped'
+  // full false: no complete line; reserve true: the bid itself goes on to a Reserve Bid Group
+  function run(s, seed) {
+    var rnd = random(seed), open, i, r, plain = { type: 'pairing', lines: [] };
+    // what is gone is drawn again when the rest holds no complete line at all: a pilot who gets a regular line had one
+    for (var draw = 0; draw < DRAWS && !r; draw++) {
+      var luck = Float64Array.from(s.score, function(x) { return x - Math.log(-Math.log(rnd() || 1e-12)); });
+      var order = Array.from(luck.keys()).sort(function(a, b) { return luck[b] - luck[a]; });
+      open = new Uint8Array(s.n).fill(1);
+      for (i = 0; i < s.gone; i++) open[order[i]] = 0;
+      r = runGroup(s, plain, open, rnd);
+    }
+    for (i = 0; i < s.groups.length; i++) {
+      if (s.groups[i].type === 'reserve') return { seed: seed, full: false, reserve: true, group: i, trips: [], credit: s.had, lines: [] };
+      r = runGroup(s, s.groups[i], open, rnd);
+      if (r) return Object.assign({ seed: seed, full: true, group: i }, r);
+    }
+    r = runGroup(s, plain, open, rnd);               // the group PBS adds itself
+    return r ? Object.assign({ seed: seed, full: true, group: -1 }, r) : { seed: seed, full: false, group: -1, trips: [], credit: s.had, lines: [] };
+  }
+
+  // How often a trip came up in many runs, as a word: the shares themselves come out too high
+  function often(share) { return share >= 0.75 ? 'often' : share >= 0.25 ? 'sometimes' : 'rarely'; }
+  function tally(months) {
+    var out = {};
+    months.forEach(function(m) { m.trips.forEach(function(x) { out[x.trip.id] = (out[x.trip.id] || 0) + 1 / months.length; }); });
+    return out;
+  }
+
+  return { FEATURES: FEATURES, CATEGORIES: CATEGORIES, category: category, windowOf: windowOf, position: position, gone: gone, coverage: coverage,
+    random: random, setup: setup, run: run, tally: tally, often: often };
+})();
+
+// ============================================================
+// SIMULATE MY MONTH, THE PAGE (PB.simPage) — the lower part of My Bid: seniority, a month from PB.sim, the trip cards with the reason.
+// The bid itself is untouched: a line added or changed runs the same month (seed) again, "Run again" draws a new one.
+// ============================================================
+PB.simPage = (function() {
+  var RUNS = 40, STEP = 12;                        // how often in the background; milliseconds at a time
+  var COLORS = ['#2563A8', '#A3541A', '#2B7A53', '#7A4AA5', '#A83258', '#4F6470'];
+  var box = null, seed = 0, month = null, input = null, engine = null, known = '', words = null, sel = null, timer = null;
+
+  function state() { return window._appStateRef || {}; }
+  function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
+  function time(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+  function and(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
+  function esc(t) { return PB.escapeHtml(t); }
+
+  // What the pilot set, by category: the seniority stays, credit window and credit are for one bid period
+  function saved() { return PB.settings.get('simulator', {}) || {}; }
+  function own() {
+    var name = PB.pairings.simCategory(), o = saved()[name] || {}, cat = PB.sim.category(name), same = o.period === state().bidPeriodStart;
+    return { cat: cat, rank: Math.max(1, Math.min(cat.pilots, o.rank || Math.round(cat.pilots * 0.4))), window: same && o.window || null, credit: same && o.credit != null ? o.credit : null };
+  }
+  function keep(change) {
+    var all = Object.assign({}, saved()), name = PB.pairings.simCategory(), o = all[name] || {};
+    if (o.period !== state().bidPeriodStart) o = { rank: o.rank };
+    all[name] = Object.assign({}, o, change, { period: state().bidPeriodStart });
+    PB.settings.set('simulator', all);
+  }
+
+  // Everything a month depends on, to see a change
+  function print() {
+    var s = state(), list = function(m) { return m ? Array.from(m).map(function(x) { return x && x[1] instanceof Set ? [x[0], Array.from(x[1])] : x; }) : []; }, o = own();
+    return JSON.stringify([PB.pairings.simCategory(), s.bidPeriodStart, (s.pairings || []).length, s.occurrenceFilters, s.bidOptions, list(s.favorites), list(s.avoided), list(s.excludedOccurrences), list(s.preAwards), o.rank, o.window, o.credit]);
+  }
+
+  function go(again) {
+    var now = print();
+    if (now !== known) {
+      var o = own();
+      input = PB.pairings.simInput({ rank: o.rank, window: o.window, credit: o.credit });
+      if (!input) return;
+      engine = PB.sim.setup(input); known = now; words = null;
+      count();
+    }
+    if (again || !seed) seed = 1 + Math.floor(Math.random() * 1e9);
+    month = PB.sim.run(engine, seed);
+    if (!month.trips.some(function(x) { return x.trip.id === sel; })) sel = month.trips.length ? month.trips[0].trip.id : null;
+    draw();
+  }
+
+  // The 40 runs, a few milliseconds at a time. Always the same 40, so a trip keeps its word until something changes.
+  function count() {
+    var s = engine, months = [];
+    clearTimeout(timer);
+    (function step() {
+      var until = performance.now() + STEP;
+      do months.push(PB.sim.run(s, months.length + 1)); while (months.length < RUNS && performance.now() < until);
+      if (months.length < RUNS) { timer = setTimeout(step, 0); return; }
+      words = PB.sim.tally(months);
+      drawWhy();
+    })();
+  }
+
+  // ---- words ----
+  function lineText(n) { var f = state().occurrenceFilters[n - 1]; return f ? PB.bidWords.line(f).parts.map(function(x) { return x.text; }).join(' and ') : ''; }
+  function why(x) {
+    if (x.line === 'star') return '<b>From your star.</b>';
+    if (x.line !== 'pbs') return '<b>From line ' + x.line + ':</b> ' + esc(lineText(x.line));
+    var asked = month.lines.some(function(l) { return l.kind === 'award' && l.n !== 'star'; });
+    return '<b>PBS filled this in.</b> ' + (asked ? 'Your Award lines had no more trips that fit.' : 'No Award line of yours asks for trips.');
+  }
+
+  // Which lines were denied, brought nothing or weren't needed. A line of My Bid can be several in PBS (Commutable).
+  function report() {
+    var out = [], late = [], by = [], range = [state().bidPeriodStart, state().bidPeriodEnd];
+    var name = function(n) { return typeof n === 'number' ? 'Line ' + n : n === 'credit' ? 'The credit window you asked for' : n === 'layover' ? 'Minimum Base Layover' : n === 'star' ? 'Your ★ trips' : n === 'avoided' ? 'Your ⊘ trips' : null; };
+    month.lines.forEach(function(l) {
+      if (!name(l.n)) return;
+      var g = by.filter(function(x) { return x.n === l.n; })[0];
+      if (!g) by.push(g = { n: l.n, all: [] });
+      g.all.push(l);
+    });
+    by.forEach(function(g) {
+      var states = g.all.map(function(l) { return l.state; }), has = function(s) { return states.indexOf(s) >= 0; }, all = function(s) { return states.every(function(x) { return x === s; }); }, who = name(g.n), verb = g.n === 'star' || g.n === 'avoided' ? 'were' : 'was';
+      var skipped = g.all.filter(function(l) { return l.state === 'skipped'; })[0];
+      if (skipped) out.push('Not simulated: ' + skipped.name + '.');
+      else if (all('not reached')) { if (typeof g.n === 'number') late.push(g.n); }
+      else if (g.all[0].kind === 'off') {
+        // a date after the period only when the pilot named it; a weekday means the days of the period
+        var named = (state().occurrenceFilters[g.n - 1] || {}).subtype !== 'dow';
+        var lost = [].concat.apply([], g.all.map(function(l) { return l.denied || []; })).filter(function(d) { return named || d >= range[0] && d <= range[1]; }).sort();
+        if (lost.length) out.push('<b>' + who + ' ' + (has('partly') ? 'partly denied' : 'denied') + ':</b> no full line with ' + esc(and(lost.length > 8 ? lost.slice(0, 7).map(PB.bidWords.date).concat((lost.length - 7) + ' more') : lost.map(PB.bidWords.date))) + ' off.');
+      } else if (has('denied')) out.push('<b>' + who + ' ' + verb + (all('denied') ? '' : ' partly') + ' denied:</b> no full line without breaking it.');
+      else if (g.all[0].kind === 'award' && !has('awarded')) out.push('<b>' + who + ' brought nothing:</b> ' + (all('gone') ? 'no such trip was left.' : 'the trips left didn’t fit.'));
+    });
+    if (late.length) out.push((late.length === 1 ? 'Line ' : 'Lines ') + and(late) + (late.length === 1 ? ' wasn’t' : ' weren’t') + ' needed: the month was full.');
+    if (input.notes.length) out.push((input.notes.length === 1 ? 'Line ' : 'Lines ') + and(input.notes) + ' not simulated: PBS has no words for it.');
+    return out;
+  }
+
+  // ---- drawing ----
+  function drawMonth() {
+    var s = state(), key = function(d) { return new Date(d * 864e5).toISOString().slice(0, 10); }, day = function(k) { return Date.parse(k + 'T00:00Z') / 864e5; };
+    var from = day(s.bidPeriodStart), end = day(s.bidPeriodEnd), last = month.trips.reduce(function(m, x) { return Math.max(m, x.trip.day + x.trip.days - 1); }, end), taken = s.preAwards || new Map();
+    var html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function(x) { return '<b>' + x + '</b>'; }).join(''), i;
+    for (i = 0; i < (from + 4) % 7; i++) html += '<i></i>';
+    for (var d = from; d <= last; d++) {
+      var k = key(d), n = +k.slice(8), pre = taken.has(k) ? window.getPreAwardStyle(taken.get(k)) : null, bars = '';
+      month.trips.forEach(function(x, t) {
+        var at = d - x.trip.day;
+        if (at < 0 || at >= x.trip.days) return;
+        var p = s.pairings.filter(function(y) { return y.number === x.trip.number; })[0], stay = p.tripDays.filter(function(y) { return y.nights && y.nights[0] <= at && at <= y.nights[1] + 1; })[0];
+        var what = !at ? PB.bid.clock(x.trip.start % 1440) : stay ? stay.layoverCity : at === x.trip.days - 1 ? PB.bid.clock(x.trip.end % 1440) : '';      // report, where you wake up, release
+        bars += '<button type="button" class="sim-bar' + (at ? '' : ' sim-first') + (at === x.trip.days - 1 ? ' sim-last' : '') + '" data-trip="' + esc(x.trip.id) + '" aria-pressed="' + (x.trip.id === sel) + '" style="background:' + COLORS[t % 6] + '"' +
+          (at ? ' tabindex="-1" aria-hidden="true"' : ' aria-label="Trip ' + esc(x.trip.number) + ', ' + many(x.trip.days, 'day') + ' from ' + PB.bidWords.date(x.trip.date) + '"') + '>' + esc(what) + '</button>';
+      });
+      html += '<div class="sim-day' + (d > end ? ' sim-after' : '') + '"><span>' + (d === from || n === 1 ? PB.bidWords.date(k) : n) + '</span>' + bars + (pre ? '<em title="' + esc(pre.label) + '">' + esc(pre.abbr) + '</em>' : '') + '</div>';
+    }
+    return '<div class="sim-month">' + html + '</div>';
+  }
+
+  function facts() {
+    var s = state(), first = Date.parse(s.bidPeriodStart + 'T00:00Z') / 864e5, last = Date.parse(s.bidPeriodEnd + 'T00:00Z') / 864e5, off = 0, took = 0;
+    for (var d = first; d <= last; d++) {
+      if (s.preAwards && s.preAwards.has(new Date(d * 864e5).toISOString().slice(0, 10))) took++;
+      else if (!month.trips.some(function(x) { return x.trip.day <= d && d < x.trip.day + x.trip.days; })) off++;
+    }
+    return many(month.trips.length, 'trip') + ' · ' + many(off, 'day') + ' off' + (took ? ' · ' + many(took, 'day') + ' taken' : '') + ' · full line';
+  }
+
+  function draw() {
+    var el = box && box.querySelector('#sim-result');
+    if (!el || !month) return;
+    var cat = input.category, pos = PB.sim.position(cat, input.rank), notes = [];
+    if (pos > 1) notes.push('At this seniority probably reserve. If you do get a regular line, it could be this.');
+    else if (PB.sim.coverage(cat, pos, input.december) > 0.2) notes.push('PBS may also put a trip on your line that nobody chose.');
+    if (month.lines.some(function(l) { return l.n === 'star' || l.n === 'avoided'; })) notes.push('Your ★ and ⊘ count here. In PBS they need a line: ⋯ on the trip.');
+    el.hidden = false;
+    if (!month.full) {
+      el.innerHTML = '<div class="card__header"><h3 class="card__title">No month</h3></div><div class="card__body"><p class="sim-note">' + (month.reserve ? 'Your bid goes on to its Reserve Bid Group. Only regular lines are simulated.'
+        : 'No full line is possible with what is left at this seniority. Check the credit window and your days taken.') + '</p><button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button></div>';
+      return;
+    }
+    var said = report();
+    el.innerHTML = '<div class="card__header"><h3 class="card__title">A month you could get</h3><b class="sim-credit">' + time(month.credit) + ' credit</b></div><div class="card__body">' + drawMonth() +
+      '<p class="sim-facts">' + facts() + '<br>An estimate, not a prediction.</p>' + notes.map(function(t) { return '<p class="sim-note">' + t + '</p>'; }).join('') +
+      '<button type="button" class="btn btn--secondary btn--block" data-again>↻ Run again</button>' +
+      '<div id="sim-trip"></div>' + (month.lines.length || input.notes.length ? '<div class="sim-said"><h4>What PBS did with your lines</h4>' + (said.length ? '<ul>' + said.map(function(t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>All honored.</p>') + '</div>' : '') + '</div>';
+    drawTrip();
+  }
+  function drawTrip() {
+    var el = box.querySelector('#sim-trip'), x = month.trips.filter(function(y) { return y.trip.id === sel; })[0];
+    if (!el) return;
+    el.innerHTML = '';
+    if (!x) return;
+    el.innerHTML = '<div class="sim-why" role="status"></div>';
+    el.appendChild(PB.pairings.buildPairingCard(state().pairings.filter(function(p) { return p.number === x.trip.number; })[0]));
+    drawWhy();
+  }
+  function drawWhy() {
+    var el = box && box.querySelector('.sim-why'), x = month && month.trips.filter(function(y) { return y.trip.id === sel; })[0];
+    if (el && x) el.innerHTML = '<p>' + why(x) + '</p><small>Starts ' + PB.bidWords.date(x.trip.date) + (words ? ' · comes up <b>' + PB.sim.often(words[x.trip.id] || 0) + '</b> in ' + RUNS + ' runs' : '') + '</small>';
+  }
+
+  function place(cat, rank) { return cat.known ? 'about ' + rank + ' of ' + cat.pilots : 'about ' + Math.round(100 * rank / cat.pilots) + ' % from the top'; }
+  // The card with the slider, and room for the month
+  function mount(el) {
+    box = el;
+    wire();
+    if (!(state().pairings || []).length) { box = null; el.innerHTML = ''; return; }
+    var o = own(), w = o.window || PB.sim.windowOf(o.cat), range = { start: new Date(state().bidPeriodStart + 'T00:00'), end: new Date(state().bidPeriodEnd + 'T00:00') }, taken = PB.pairings.simTaken(range);
+    var field = function(id, label, v) { return '<label>' + label + '<input class="input u-mono" id="' + id + '" inputmode="text" autocomplete="off" value="' + time(v) + '"></label>'; };
+    el.innerHTML = '<section class="card"><div class="card__header"><h3 class="card__title">My seniority in the category</h3></div><div class="card__body">' +
+        '<input type="range" id="sim-rank" min="1" max="' + o.cat.pilots + '" value="' + o.rank + '" aria-label="My seniority in the category" aria-valuetext="' + place(o.cat, o.rank) + '">' +
+        '<div class="sim-ends"><small>Most senior</small><b id="sim-place">' + place(o.cat, o.rank) + '</b><small>Most junior</small></div>' +
+        (o.cat.known ? '' : '<p class="sim-note">No numbers for ' + esc(o.cat.name.replace(/-/g, ' ')) + ' yet: this is the average of other categories.</p>') +
+        '<details class="sim-more"><summary>Credit window' + (taken.days ? ' and ' + many(taken.days, 'day') + ' taken' : '') + '</summary><div class="sim-fields">' +
+          field('sim-lo', 'At least', w.lo) + field('sim-th', 'Full from', w.th) + field('sim-hi', 'At most', w.hi) + field('sim-had', 'Credit already on my line', o.credit != null ? o.credit : taken.credit) + '</div>' +
+          '<p class="sim-hint" id="sim-hint">PBS stops adding trips at “Full from”.' + (taken.days ? ' Days taken are your Pre-Awards on the Calendar.' : '') + '</p>' +
+          '<button type="button" class="btn btn--ghost" data-usual' + (o.window || o.credit != null ? '' : ' hidden') + '>Back to the usual</button>' + '</details>' +
+        '<button type="button" class="btn btn--primary btn--block" data-go>Simulate my month</button><p class="sim-hint">An estimate, not a prediction.</p></div></section>' +
+      '<section class="card" id="sim-result" hidden></section>';
+    if (month) sync(true);
+  }
+  function readFields() {
+    var v = {}, bad = false;
+    ['lo', 'th', 'hi', 'had'].forEach(function(k) {
+      var el = box.querySelector('#sim-' + k);
+      v[k] = PB.readTime(el.value, 'hours');
+      if (v[k] == null) { el.setAttribute('aria-invalid', 'true'); bad = true; } else el.removeAttribute('aria-invalid');
+    });
+    var hint = box.querySelector('#sim-hint');
+    if (bad) hint.textContent = 'Type hours like 77:51.';
+    else if (!(v.lo <= v.th && v.th <= v.hi && v.lo < v.hi)) { hint.textContent = 'At least, Full from, At most: each one higher than the one before.'; bad = true; }
+    if (bad) return false;
+    var usual = PB.sim.windowOf(own().cat), as = v.lo === usual.lo && v.th === usual.th && v.hi === usual.hi;
+    var range = { start: new Date(state().bidPeriodStart + 'T00:00'), end: new Date(state().bidPeriodEnd + 'T00:00') };
+    keep({ window: as ? null : { lo: v.lo, th: v.th, hi: v.hi }, credit: v.had === PB.pairings.simTaken(range).credit ? null : v.had });
+    hint.textContent = 'PBS stops adding trips at “Full from”.';
+    box.querySelector('[data-usual]').hidden = !own().window && own().credit == null;
+    return true;
+  }
+
+  var wired = false;
+  function wire() {
+    if (wired) return;
+    wired = true;
+    document.addEventListener('input', function(e) {
+      if (e.target.id !== 'sim-rank' || !box) return;
+      var cat = own().cat, text = place(cat, +e.target.value);
+      box.querySelector('#sim-place').textContent = text; e.target.setAttribute('aria-valuetext', text);
+    });
+    document.addEventListener('change', function(e) {
+      if (!box || !box.contains(e.target)) return;
+      if (e.target.id === 'sim-rank') keep({ rank: +e.target.value });
+      else if (!/^sim-(lo|th|hi|had)$/.test(e.target.id) || !readFields()) return;
+      sync();
+    });
+    document.addEventListener('click', function(e) {
+      var b = box && box.contains(e.target) && e.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-go') || b.hasAttribute('data-again')) {
+        if (b.hasAttribute('data-go') && !readFields()) { box.querySelector('.sim-more').open = true; return; }
+        go(true);
+        box.querySelector('#sim-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (b.hasAttribute('data-usual')) { keep({ window: null, credit: null }); mount(box); }
+      else if (b.hasAttribute('data-trip')) {
+        sel = b.getAttribute('data-trip');
+        box.querySelectorAll('.sim-bar').forEach(function(x) { x.setAttribute('aria-pressed', x.getAttribute('data-trip') === sel); });
+        drawTrip();
+        box.querySelector('#sim-trip').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  }
+
+  // The bid or a setting may have changed: a month on the page is run again
+  function sync(redraw) {
+    if (!box || !box.isConnected || !month) return;
+    if (print() !== known) go(false); else if (redraw) draw();
+  }
+  return { mount: mount, sync: sync };
+})();
+
+// ============================================================
 // FILTER BUILDER — Avoid/Award mode filters for pairings
 // ============================================================
 (function() {
@@ -18054,6 +18799,7 @@ PB.bidWords = (function() {
     if (foot) foot.textContent = !trips ? 'Import a bid package to see how many trips each line catches.' : list.length ? 'PBS reads from the top. A trip counts at the first line that catches it.' : '';
     var clear = document.getElementById('pb-bid-clear');
     if (clear) clear.disabled = !list.length;
+    PB.simPage.sync();
   }
 
   var bidLoaded = false;
@@ -18078,8 +18824,9 @@ PB.bidWords = (function() {
           '<button type="button" class="btn btn--ghost" onclick="document.getElementById(\'pb-fb-file\').click()">⬆ Import</button>' +
           '<input type="file" id="pb-fb-file" accept=".json" style="display:none;" onchange="window.pbImportFilters(this)">' +
           '<button type="button" class="btn btn--ghost" id="pb-bid-clear" onclick="window.pbClearFilters()">Clear all</button></div>' +
-        '</section></div>';
+        '</section><div id="pb-sim"></div></div>';
       drawBid();
+      PB.simPage.mount(document.getElementById('pb-sim'));
     }
   });
 
@@ -18153,9 +18900,10 @@ PB.bidWords = (function() {
         fresh.push(old || f);
         said = (old ? 'In My Bid already: ' : 'Added to My Bid: ') + PB.bidWords.text(f);
       });
-      if (lines.length > 1) said = 'Added to My Bid: ' + lines.length + ' ' + (mode === 'award' ? 'Award' : 'Avoid') + ' lines';
+      if (lines.length > 1) said = 'Added to My Bid: ' + lines.length + (mode === 'award' ? ' Award' : lines.some(function(l) { return l[0].type === 'prefer-off'; }) ? '' : ' Avoid') + ' lines';
     });
     if (undo) undo.text = said;
+    if ((PB.modules.active() || {}).id === 'bid') drawBid();      // from a trip of the simulated month
     bidBar(said);
   }
   var barTimer = null;
@@ -21145,6 +21893,7 @@ function resolveChartAircraftCode(code) {
 
   return code.toUpperCase(); // give up, return as-is
 }
+window.pbChartAircraft = resolveChartAircraftCode;
 
 // ─────────────────────────────────────────────────────────────
 // METADATA PARSING (filename + PDF header)

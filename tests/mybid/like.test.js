@@ -14,9 +14,9 @@ function facts(p, like) {
   const c = load();
   Object.assign(c, {
     faceTime: (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), faceHM: (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'),
-    faceDate: (k) => k, getUSHoliday: (y, m, d) => (m === 0 && d === 1 ? "New Year's" : null),
+    faceDate: (k) => k, getUSHoliday: (y, m, d) => (m === 0 && d === 1 ? "New Year's" : m === 0 && d === 18 ? 'MLK Day' : m === 1 && d === 1 ? 'Test Day' : null), holidayPays: (n) => n === "New Year's",
   });
-  vm.runInContext(between('function tripFacts(', '// "What do you like about it?"') + '\nthis.tripFacts = tripFacts; this.factConditions = factConditions;', c);
+  vm.runInContext(between('function awayOn(', '// "What do you like about it?"') + '\nthis.tripFacts = tripFacts; this.factConditions = factConditions;', c);
   return { list: plain(c.tripFacts(p, like)), conds: (x) => plain(c.factConditions(x)), say: (x) => c.PB.bidWords.condition(x) };
 }
 // Mon 4 and Fri 8 January: only the second works a weekend
@@ -45,8 +45,27 @@ test('every fact fits the trip it comes from, and PBS has a line for it', () => 
 
 test('a holiday worked, and holidays free, by the trip\'s own dates', () => {
   const say = (p, like) => facts(p, like).list.map((x) => x.say).filter((t) => /New Year/.test(t));
-  assert.deepStrictEqual(say(trip('2', 1, [1]), false), ["It works New Year's (2027-01-01)"]);
-  assert.deepStrictEqual([say(T, false), say(T, true)], [[], ["No duty on New Year's"]]);
+  assert.deepStrictEqual(say(trip('2', 1, [1]), false), ["It works New Year's (2027-01-01, holiday pay)"]);
+  assert.deepStrictEqual([say(T, false), say(T, true)], [[], ["No duty on New Year's (holiday pay), MLK Day and Test Day"]]);
+});
+
+test('only laying over on a holiday: the day off itself; with duty that day it stays Duty On', () => {
+  const p = trip('5', 4, [16], ['BOS', 'BOS', 'BOS']);
+  p.tripDays.forEach((d, i) => { if (i === 2) d.on = null; });                    // 16 Jan + 2 = MLK Day
+  const say = (t) => facts(t, false).list.filter((x) => /MLK/.test(x.say));
+  assert.deepStrictEqual(say(p), [{ say: 'Away on MLK Day (2027-01-18)', c: { type: 'prefer-off', subtype: 'dates', params: { dates: ['2027-01-18'] } } }]);
+  assert.deepStrictEqual(say(trip('6', 3, [16], ['BOS', 'BOS'])).map((x) => x.say), ['It works MLK Day (2027-01-18)']);
+  assert.ok(!facts(p, true).list.some((x) => /Away/.test(x.say)));
+});
+
+test('away on a holiday after the bid period: PBS takes the date, and the line keeps it', () => {
+  const p = trip('7', 4, [30], ['BOS', 'BOS', 'BOS']);
+  p.tripDays.forEach((d, i) => { if (i === 2) d.on = null; });                    // 30 Jan + 2 = 1 February
+  const x = facts(p, false).list.filter((y) => /Test Day/.test(y.say));
+  assert.deepStrictEqual(x.map((y) => y.say), ['Away on Test Day (2027-02-01)']);
+  const bid = load().PB.bid, line = bid.lineText(bid.linesFromFilter({ ...x[0].c, mode: 'avoid' }).lines[0]);
+  assert.strictEqual(line, 'Prefer Off Feb 1, 2027');
+  assert.deepStrictEqual(plain(bid.parseLine(line)).dates, ['2027-02-01']);
 });
 
 test('city and length of the same layover become one Layover On; of another layover they stay two', () => {
