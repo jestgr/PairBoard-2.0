@@ -278,3 +278,35 @@ test('the typical month comes first, the odd one last, one that is not full neve
   assert.strictEqual(o.months[0].credit, 4540);
   assert.strictEqual(o.months[3].credit, 6000);
 });
+
+// A made-up crew whose draws are known: trip 1 always goes at 0.2, trip 2 never, trip 3 at 0.6 in half of the draws
+const known = (first) => { const c = sim.crew([1, 2, 3].map((d) => trip(d, (first || 0) + d, 1, 5)), cat({ regularLines: 10 }), { first: first || 0, days: 5 }); for (let k = 0; k < sim.DRAWS; k++) c.draws[k] = Float64Array.of(0.2, 1, k % 2 ? 0.6 : 1); return c; };
+
+test('a trip\'s chance: the part of the draws in which it is still open at that place', () => {
+  const c = known(), at = (place) => [0, 1, 2].map((j) => sim.tripChance(c, j, place));
+  assert.deepStrictEqual([at(0.1), at(0.3), at(0.7)], [[1, 1, 1], [0, 1, 1], [0, 1, 0.5]]);
+});
+
+test('a day\'s chance: the formula of the numbers, Christmas on its own curve', () => {
+  const b = PB.simNumbers.dayChance.b, by = (v) => 1 / (1 + Math.exp(-v.reduce((a, x, i) => a + x * b[i], 0)));
+  const near = (a, x) => assert.ok(Math.abs(a - x) < 1e-9, a + ' ' + x);
+  // place 0.5 of 10 pilots: 5 left; day 2 has one open trip: pressure 0.2, day 0 none
+  const plain = sim.dayChance(known(), 0.5); near(plain[0], by([1, 0.5])); near(plain[2], by([1, 0.5, 0.2]));
+  // place 0.95: half a pilot left counts as one: pressure 1
+  near(sim.dayChance(known(), 0.95)[2], by([1, 0.95, 1, 0.5, 0.3, 0.15]));
+  const xmas = Date.UTC(2026, 11, 23) / 864e5, c = sim.dayChance(known(xmas), 0.95);
+  near(c[2], by([1, 0.95, 1, 0.5, 0.3, 0.15, 1, 1, 0.4]));
+});
+
+test('an Award\'s share is shown corrected, the others as they are', () => {
+  const o = outcome([{ n: 1, kind: 'award', fits: () => true }, off(2, [9])], [{ ids: [1], lines: [{ n: 1, state: 'awarded' }, { n: 2, state: 'honored' }] }]);
+  assert.deepStrictEqual(o.lines.map((l) => [l.share, l.shown]), [[1, 0.93], [1, 1]]);
+});
+
+test('the dot: one scale from red to green, the percentage to 5', () => {
+  const c = PB.chance;
+  assert.deepStrictEqual([0, 0.5, 1].map(c.color), ['rgb(196,32,38)', 'rgb(240,190,50)', 'rgb(22,130,72)']);
+  assert.notStrictEqual(c.color(0.6), c.color(0.65));
+  assert.deepStrictEqual([0.01, 0.31, 0.68, 0.99].map(c.percent), ['less than 5 %', 'about 30 %', 'about 70 %', 'more than 95 %']);
+  assert.deepStrictEqual([0.01, 0.3, 0.99].map(c.months), ['hardly any month', 'about 3 of 10 months', 'nearly every month']);
+});

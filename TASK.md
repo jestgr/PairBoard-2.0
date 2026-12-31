@@ -10,7 +10,7 @@ Only legal months; the category builds its month first; My Bid is a loop: what I
 - [x] 2 Engine: 40 draws of the whole category per package, read at a place; a forced trip; never blocks
 - [x] 3 Numbers in one block apart from the engine; an unknown factor is skipped and reported by the tests
 - [x] 4 My Bid: the loop, undo of 10 named steps that survives a reload, typical month, full trip card
-- [ ] 5 Dots: bid line, day, trip; one scale red to green, with words
+- [x] 5 Dots: bid line, day, trip; one scale red to green, with words
 - [ ] 6 Card: "In Dec: credit" by the local date
 - [ ] 7 Help in Settings, in the same commit as each change (brief changed 31 Dec): how to use the loop and undo; the dots; typical, "PBS filled this in", "PBS forced this trip"; the three legal limits, no legality check for real flying; limits of the estimate. Old simulator lines out. The help test fails when an entry is missing
 - [ ] 9 Checks: invented package, the packages here, Prefer Off Dec 24, 25 at places 10, 60, 90, 115, times, 360 / 390 / iPad, light / dark, help read once against the page, version, report

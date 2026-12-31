@@ -129,6 +129,7 @@ test('every ⋯ action is decided', () => {
 // ── what a pilot who never saw My Bid's month must find ──
 const MUST = {
   loop: ['What I want', 'My seniority', 'A typical month', 'Change one thing'],
+  dots: ['Red to green', 'Bid line', 'Day', 'Trip', 'Not the ranking'],
   month: ['Typical', 'PBS filled this in', 'PBS forced this trip', 'An estimate', 'Regular lines only'],
   legal: ['Rest', 'Duty', 'Flying', 'Last month', 'Not a legality check'],
 };

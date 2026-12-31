@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { sim, between, trip, cat } = require('./sim_page.js');
+const { PB: { chance }, sim, between, trip, cat } = require('./sim_page.js');
 const { load } = require('../mybid/mybid_page.js');
 
 const text = (h) => h.replace(/<li>/g, '\n').replace(/<[^>]*>/g, '').trim();
@@ -20,19 +20,21 @@ function show(month, more) {
     occurrenceFilters: (more && more.filters) || [{ type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 3 } }, { type: 'pairing-length', subtype: 'exact', mode: 'award', params: { value: 2 } }],
     pairings: [{ number: '7', tripDays: [{ nights: [0, 0], layoverCity: 'BOS' }, { nights: null }] }] } };
   const words = load();
-  const PB = { bidWords: words.PB.bidWords, bid: words.PB.bid, escapeHtml: String, settings: { get: (k, d) => d, set() {} }, readTime: (t) => { const m = /(\d+):(\d\d)/.exec(t); return m[1] * 60 + +m[2]; },
-    sim: Object.assign({}, sim, { category: () => o.category, setup: () => ({}), run: (s, seed) => Object.assign({ full: true, credit: 4000, trips: [], lines: [], seed }, month), outcome: (s, all) => Object.assign({ lines: [], credit: 4680, weekend: { off: 5.2, of: 8 }, months: all.filter((m) => m.full) }, more && more.told) }),
+  const PB = { bidWords: words.PB.bidWords, bid: words.PB.bid, escapeHtml: String, settings: { get: (k, d) => (more && more.set ? { 'BAS-1-CA': { rank: 5, period: '2027-01-01' } } : d), set() {} }, readTime: (t) => { const m = /(\d+):(\d\d)/.exec(t); return m[1] * 60 + +m[2]; },
+    sim: Object.assign({}, sim, { category: () => o.category, setup: () => ({ crew: more && more.set, place: 0.3 }), dayChance: () => Array.from({ length: 31 }, (_, d) => (d === 4 ? 0.32 : 0.98)), run: (s, seed) => Object.assign({ full: true, credit: 4000, trips: [], lines: [], seed }, month), outcome: (s, all) => Object.assign({ lines: [], credit: 4680, weekend: { off: 5.2, of: 8 }, months: all.filter((m) => m.full) }, more && more.told) }),
     bidLineName: (f) => f.mode + ' ' + f.type,
-    pairings: { simCategory: () => 'BAS-1-CA', simTaken: () => ({ days: 0, credit: 0 }), simInput: () => o, buildPairingCard: () => ({}) } };
-  PB.simDraws = { count: () => 40, start: (f) => f(40) };
-  const document = { addEventListener: (t, fn) => { on[t] = fn; } };
+    pairings: { simCategory: () => 'BAS-1-CA', simChance: () => (more && more.set ? { share: 0.6 } : null), simTaken: () => ({ days: 0, credit: 0 }), simInput: () => o, buildPairingCard: () => ({}) } };
+  PB.simDraws = { count: () => 40, ready: () => true, start: (f) => f(40) };
+  const slots = {}, document = { addEventListener: (t, fn) => { on[t] = fn; }, querySelectorAll: () => [1, 2, 3].map((n) => slots[n] = { innerHTML: '', getAttribute: () => String(n) }) };
+  PB.chance = Object.assign({}, chance, { rough: () => '' });
   new Function('PB', 'window', 'document', 'setTimeout', 'clearTimeout', '// ' + between('// SIMULATE MY MONTH, THE PAGE (PB.simPage)', '// FILTER BUILDER — Avoid/Award mode filters'))(PB, window, document, () => {}, () => {});
   PB.simPage.mount(box);
   const card = box.innerHTML, tap = (name, value) => on.click({ target: { closest: () => ({ hasAttribute: (a) => a === name, getAttribute: () => value }) } });
   if (month.trips && month.trips.length) tap('data-trip', month.trips[0].trip.id);
   if (more && more.again) for (let i = 0; i < more.again; i++) tap('data-again');
   const result = part('#sim-result').innerHTML;
-  return { card: text(card), result, all: text(result), why: text(part('.sim-why').innerHTML), said: (text(result).split('What PBS did with your lines here')[1] || '').replace('An estimate, not a prediction.', '').trim().split('\n') };
+  const lines = [1, 2, 3].map((n) => slots[n] && text(slots[n].innerHTML));
+  return { slots: lines, card: text(card), result, all: text(result), why: text(part('.sim-why').innerHTML), said: (text(result).split('What PBS did with your lines here')[1] || '').replace('An estimate, not a prediction.', '').trim().split('\n') };
 }
 const got = (line, more) => ({ trip: Object.assign(trip('7|2027-01-05', Date.UTC(2027, 0, 5) / 864e5, 2, 12), { number: '7', date: '2027-01-05' }, more), line });
 
@@ -91,9 +93,9 @@ test('the legal line: the tightest rest, and never "Legal" when something isn\'t
 });
 
 test('what usually happens, and the line that is hardest to get', () => {
-  const lines = [{ n: 1, kind: 'award', share: 0.4 }, { n: 2, kind: 'award', share: 0.2 }, { n: 'star', kind: 'award', share: null }];
+  const lines = [{ n: 1, kind: 'award', shown: 0.4 }, { n: 2, kind: 'award', shown: 0.2 }, { n: 'star', kind: 'award', shown: null }];
   assert.match(show({}, { told: { lines } }).all, /Usually 5 of 8 weekend days off and about 78 hours\. Hard to get: award pairing-length\./);
-  assert.doesNotMatch(show({}, { told: { lines: [{ n: 1, kind: 'award', share: 0.5 }] } }).all, /Hard to get/);
+  assert.doesNotMatch(show({}, { told: { lines: [{ n: 1, kind: 'award', shown: 0.5 }] } }).all, /Hard to get/);
 });
 
 test('no button to run it; Another shows the next month, and after the last the typical one again', () => {
@@ -102,4 +104,16 @@ test('no button to run it; Another shows the next month, and after the last the 
   assert.match(show(month).all, /^A typical month/);
   assert.match(show(month, { again: 1 }).all, /^Another month you could get/);
   assert.match(show(month, { again: 40 }).all, /^A typical month/);
+});
+
+test('dots on lines and days: words with each colour; none without a seniority', () => {
+  const told = { lines: [{ n: 1, kind: 'off', of: 8, shown: 0.62 }, { n: 2, kind: 'award', shown: 0.71 }, { n: 3, kind: 'award', shown: null }] }, month = { trips: [got(1)] };
+  const p = show(month, { set: true, told });
+  assert.deepStrictEqual(p.slots, ['usually 5 of 8 days off', 'you get one in about 7 of 10 months', 'usually not needed: your month is full before this line']);
+  assert.match(p.result, /aria-label="Jan 5, when you ask for it: off in about 3 of 10 months"/);
+  assert.match(p.why, /Sometimes still there at your turn\.$/);
+  const none = show(month, { told });
+  assert.deepStrictEqual(none.slots, ['', '', '']);
+  assert.doesNotMatch(none.result, /sim-date/);
+  assert.match(none.card, /Move the slider to your place/);
 });

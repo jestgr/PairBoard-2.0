@@ -465,3 +465,8 @@
 - **The typical month** = of the 40 the one with the smallest distance to the means: each line's share, weekend days off, credit (20 hours counts as one whole line). Only full months. "Another" goes on in that order and round again.
 - **"Hard to get" names one line**, the lowest share under a half.
 - **A line's share**: Days off = mean part of the asked days that are off (a date after the period counts only when the pilot named it); Avoid = honored, of the months that get to it; Award = months with such a trip, whichever line brought it. Reached in fewer than half of the months: no share.
+- **No seniority set, no dots at all** (the brief says it for trips; lines and days follow the same rule). The month is shown with the slider at 40 %, with "Move the slider to your place: then the dots come."
+- **A trip card in Pairings stands for all its departures** that pass your filters: the dot is the chance that at least one is still open; a tap lists them by date. In My Bid the card is one departure.
+- **A day's chance uses the mean pressure of the 40 draws**, put into the formula once. Alt: the formula for each draw and the mean of that.
+- **Four or more asked days read "usually 5 of 8 days off", fewer "off in about 7 of 10 months".** The percentage of a line is on its sheet (tap the line).
+- **The ring sits inside the trip number** on the card: the card's styles count the parts of that row.
