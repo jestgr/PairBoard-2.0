@@ -10047,14 +10047,13 @@ function simOcean(leg) {
   return side(a) === 'america' ? Math.min(a[1], b[1]) < -3.5 && (Math.max(a[1], b[1]) > 17 || block > 480) : block > 480;
 }
 
-// The credit of a departure inside the bid period: its duties whose first flight leaves in it, as on the card's strip. What the trip
-// pays on top of its duties goes to the next period (handbook, In-Period and Carry-Out Credit: 10:10 and 10:50 of 21:00).
+// The credit of a departure inside the bid period: its duties whose first flight leaves in it, by the date where it leaves (checked
+// against real awards: a 22:45 departure on the west coast on the last day still counts). What the trip pays on top of its duties goes to the next period (handbook, In-Period and Carry-Out Credit: 10:10 and 10:50 of 21:00).
 function simCredit(p, key, end) {
   var all = Math.round((p.creditHours || 0) * 60), last = simDay(end) - simDay(key);
   if (p.days - 1 <= last) return all;
-  var duties = faceDuties(p), leaves = p.tripDays.map(function(d, i) { return duties ? Math.floor((duties[i].start + 1) / 24) : d.offset; });
-  if (leaves.every(function(day) { return day <= last; })) return all;
-  return Math.min(all, p.tripDays.reduce(function(sum, d, i) { return sum + (leaves[i] <= last ? faceMins(d.tl) || 0 : 0); }, 0));
+  if (p.tripDays.every(function(d) { return d.offset <= last; })) return all;
+  return Math.min(all, p.tripDays.reduce(function(sum, d) { return sum + (d.offset <= last ? faceMins(d.tl) || 0 : 0); }, 0));
 }
 
 // Every departure of the package as a trip for the engine

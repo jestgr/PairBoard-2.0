@@ -59,6 +59,9 @@ test('stop at minimum credit, and Clear Schedule before a Reserve Bid Group', ()
 test('credit inside the bid period: the duties whose first flight leaves in it', () => {
   const c = page(), p = trip('9', 4, [30], [], { creditHours: 21, tripDays: [{ tl: '10.10', offset: 0, legs: [] }, { tl: '9.30', offset: 2, legs: [] }], duties: [{ start: 20 }, { start: 67.4 }] });
   assert.deepStrictEqual(['2027-01-30', '2027-01-29', '2027-01-28'].map((d) => c.simCredit(p, d, '2027-01-31')), [610, 1260, 1260]);
+  // 22:45 on the west coast on the last day is 01:45 of the next one at base: it counts
+  const west = trip('8', 3, [30], [], { creditHours: 15, tripDays: [{ tl: '5.00', offset: 0, legs: [] }, { tl: '4.30', offset: 1, legs: [] }, { tl: '5.30', offset: 2, legs: [] }], duties: [{ start: 8 }, { start: 48.75 }, { start: 60 }] });
+  assert.strictEqual(c.simCredit(west, '2027-01-30', '2027-01-31'), 570);
 });
 
 test('ocean trips', () => {
