@@ -455,3 +455,8 @@
 - **A line that gets stuck on the legal rules is built again, up to 4 times**, with other chance: "a complete line stays possible" doesn't look at the rules (it would cost too much).
 - **The numbers go in with a script**, not by hand: `node scripts/sim_numbers.js <file>` replaces the block and nothing else; a test fails when the file names a factor the app has no function for. Regular lines and credit windows stay a list in `PB.sim`.
 - **The trip's factors are worked out where the package is read** (`simFactors`), so the engine only multiplies names with weights.
+- **A draw is kept as one number per trip** (the place at which it went), so open trips and the pressure of a day are read from it for any seniority. The draws sit in the package's `crew` object, made in steps of 12 ms (`PB.simDraws`).
+- **A run whose draw leaves no complete line is read a little earlier** (at most a fifth of the category, in 8 steps): whoever holds a regular line had a complete one. Only matters for the last few pilots. Replaces "drawn again up to 20 times".
+- **On a day where nothing fits the next pilot, the next-fullest day is tried**; the reference stops there.
+- **Forced trip: only the one day with the highest pressure**, as briefed; when no open trip of that day fits the days taken or the legal rules, none is forced.
+- **Help got subjects of their own below the screens** (`PB.help.about`): five lines a screen weren't enough for what a new pilot must find. Same limits: 12 words a line, 5 lines a subject.

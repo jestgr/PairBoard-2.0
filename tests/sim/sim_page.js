@@ -16,10 +16,11 @@ function trip(id, day, days, hours, more) {
   return Object.assign({ id: String(id), day, days, start, end: (day + days - 1) * D + 18 * H, credit: Math.round(hours * H), rest: 12 * H,
     features: { 'length (day)': days, 'credit/day +1h': hours / days, 'weekend day': len.filter(weekend).length } }, more);
 }
-// A category where nothing is gone before anyone's turn, unless the test says so. 20 regular lines.
-const cat = (more) => Object.assign({ pilots: 25, regularLines: 20, minWindowH: 60, thresholdH: 60, maxWindowH: 80, weights: sim.FEATURES.map(() => 0), goneByDecile: Array(10).fill(0), coverageByDecile: Array(10).fill(0) }, more);
-const weights = (w) => sim.FEATURES.map((f) => w[f] || 0);
-const setup = (trips, lines, more) => sim.setup(Object.assign({ trips, groups: [{ lines: lines || [] }], category: cat(), rank: 1 }, more));
+// 20 regular lines, no taste unless the test gives one: taste({ 'weekend day': -2 })
+const taste = (f) => ({ f: f || {}, city: {} });
+const cat = (more) => Object.assign({ name: 'BAS-1-CA', pilots: 25, regularLines: 20, minWindowH: 60, thresholdH: 60, maxWindowH: 80, taste: taste() }, more);
+// crew: false = nobody before this pilot, every trip open
+const setup = (trips, lines, more) => sim.setup(Object.assign({ trips, groups: [{ lines: lines || [] }], category: cat(), rank: 1, crew: false }, more));
 const run = (trips, lines, more, seed) => sim.run(setup(trips, lines, more), seed || 1);
 const months = (s, n) => Array.from({ length: n }, (_, i) => sim.run(s, i + 1));
 const ids = (m) => m.trips.map((x) => x.trip.id);
@@ -28,4 +29,4 @@ const said = (m) => m.lines.map((l) => l.state);
 const only = (...list) => new Set(list.map(String));
 const off = (n, days, more) => Object.assign({ n, kind: 'off', options: days.map((d) => ({ label: d, fits: (t) => t.day <= d && d < t.day + t.days })) }, more);
 
-module.exports = { PB, html, between, load, plain, sim, H, D, weekend, trip, cat, weights, setup, run, months, ids, from, said, only, off };
+module.exports = { PB, html, between, load, plain, sim, H, D, weekend, trip, cat, taste, setup, run, months, ids, from, said, only, off };

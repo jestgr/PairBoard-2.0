@@ -23,6 +23,7 @@ function show(month, more) {
   const PB = { bidWords: words.PB.bidWords, bid: words.PB.bid, escapeHtml: String, settings: { get: (k, d) => d, set() {} }, readTime: (t) => { const m = /(\d+):(\d\d)/.exec(t); return m[1] * 60 + +m[2]; },
     sim: Object.assign({}, sim, { category: () => o.category, setup: () => ({}), run: () => Object.assign({ full: true, credit: 4000, trips: [], lines: [] }, month) }),
     pairings: { simCategory: () => 'BAS-1-CA', simTaken: () => ({ days: 0, credit: 0 }), simInput: () => o, buildPairingCard: () => ({}) } };
+  PB.simDraws = { count: () => 40, start: (f) => f(40) };
   const document = { addEventListener: (t, fn) => { on[t] = fn; } };
   new Function('PB', 'window', 'document', 'setTimeout', 'clearTimeout', '// ' + between('// SIMULATE MY MONTH, THE PAGE (PB.simPage)', '// FILTER BUILDER — Avoid/Award mode filters'))(PB, window, document, () => {}, () => {});
   PB.simPage.mount(box);
@@ -54,13 +55,17 @@ test('which lines were denied and which brought nothing', () => {
   assert.deepStrictEqual(show({ lines: [{ n: 9, kind: 'set', state: 'skipped', name: 'Pattern' }] }, { notes: [6] }).said, ['Not simulated: Pattern.', 'Line 6 not simulated: PBS has no words for it.']);
 });
 
-test('coverage, probably reserve, no full line', () => {
-  const c = cat({ name: 'BAS-1-CA', known: true, coverageByDecile: [0, 0, 0, 0, 0.2, 0.21, 1, 1, 1, 1] }), says = (rank) => show({}, { category: c, rank }).all;
-  assert.doesNotMatch(says(9), /nobody chose/);
-  assert.match(says(10), /PBS may also put a trip on your line that nobody chose\./);
-  assert.match(says(21), /probably reserve/);
-  const own = cat({ name: 'BAS-1-CA', known: true, december: { coverageByDecile: Array(10).fill(1) } });
-  assert.deepStrictEqual([true, false].map((december) => /nobody chose/.test(show({}, { category: own, rank: 9, december }).all)), [true, false]);
+test('a forced trip says so, and a day off lost to it has the same reason', () => {
+  const x = Object.assign(got('forced'), { day: Date.UTC(2027, 0, 6) / 864e5 }), lines = [{ n: 1, kind: 'off', state: 'partly', kept: ['2027-01-04'], denied: ['2027-01-06', '2027-01-09'], forced: ['2027-01-06'] }];
+  const p = show({ trips: [x], lines });
+  assert.match(p.why, /^PBS forced this trip: too few pilots left for Jan 6\./);
+  assert.deepStrictEqual(p.said, ['Line 1 partly denied: Jan 6 isn’t off. PBS forced this trip: too few pilots left for Jan 6.', 'Line 1 partly denied: no full line with Jan 9 off.']);
+});
+
+test('about as likely reserve, no full line', () => {
+  const says = (rank) => show({}, { rank }).all;
+  assert.doesNotMatch(says(20), /reserve/);
+  assert.match(says(21), /At this seniority reserve is about as likely\. If you do get a regular line, it could be this\./);
   assert.match(show({ full: false }).all, /No full line is possible/);
   assert.match(show({ full: false, reserve: true }).all, /Reserve Bid Group/);
 });

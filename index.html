@@ -5270,6 +5270,22 @@ PB.help = {
       { b: 'Months', t: 'follow bid periods; finished ones go 3 days later.' }
     ]
   },
+  // Subjects of their own, below the screens
+  about: [
+    { id: 'month', title: 'The month in My Bid', lines: [
+      { b: 'PBS filled this in', t: 'no Award line brought a trip here.', at: [['PBS filled this in.', "return '<b>PBS filled this in."]] },
+      { b: 'PBS forced this trip', t: 'too few pilots were left for that day.', at: [['PBS forced this trip:', "return '<b>PBS forced this trip:"]] },
+      { b: 'An estimate', t: 'from general patterns. Rough on 330, 350 and 765.' },
+      { b: 'Regular lines only', t: 'no reserve, no swaps or trades.' }
+    ] },
+    { id: 'legal', title: 'Legal months', lines: [
+      { b: 'Rest', t: '30 hours free in a row in 168. PairBoard keeps 31.' },
+      { b: 'Duty', t: 'at most 60 duty hours in 168.' },
+      { b: 'Flying', t: 'at most 100 flight hours in 672.' },
+      { b: 'Last month', t: 'trips from then are not counted.' },
+      { b: 'Not a legality check', t: 'for real flying you stay responsible.' }
+    ] }
+  ],
   good: [
     { b: 'Private', t: 'your data stays on this device.' },
     { b: 'Offline', t: 'works without internet; first get screenshot reading (15 MB).', at: [['Offline Assets &amp; Storage', 'card__title">Offline Assets']] },
@@ -5304,6 +5320,7 @@ PB.helpCard = (function() {
       PB.menu().filter(function(m) { return PB.help.screens[m.id]; }).map(function(m) {
         return block(m.id, m.title, lines(PB.help.screens[m.id], 'ul'), false, m);
       }).join('') +
+      PB.help.about.map(function(a) { return block(a.id, a.title, lines(a.lines, 'ul'), false); }).join('') +
       block('good', 'Good to know', lines(PB.help.good, 'ul'), false) +
       '</div></details>';
   }
@@ -10117,24 +10134,14 @@ function simFactors(p, key, end, base) {
 
 // Every departure of the package as a trip for the engine
 function simTrips(pairings, range) {
-  var out = [], end = dateToKey(range.end);
+  var out = [], end = dateToKey(range.end), base = simBase();
   pairings.forEach(function(p) {
-    var ci = pairingCheckInMins(p), co = pairingCheckOutMins(p), long = Math.round((p.tafbHours || 0) * 60), days = bidDays(p), ocean = p.tripDays.some(function(d) { return d.legs.some(simOcean); });
-    var rests = pairingLayovers(p).map(function(l) { return l.durationMins; }).filter(function(m) { return m != null; });
-    var legs = p.tripDays.reduce(function(sum, d) { return sum + d.legs.length; }, 0), extra = p.payTL > 0 ? p.payTL - p.creditHours : 0;
-    var late = co === 0 ? 1440 : co, duties = ci == null ? null : simDuties(p);
-    var same = {
-      'length (day)': days, 'credit/day +1h': (p.creditHours || 0) / days, 'extra pay/day +1h': extra / days, 'legs/day +1': legs / Math.max(1, p.tripDays.length),
-      'report before 07': ci != null && ci < 420, 'report after 16': ci != null && ci > 960, 'back before 12': co != null && late < 720, 'back after 20': co != null && late > 1200,
-      'red-eye': !!p.containsRedeye, 'deadhead': !!p.containsDH, 'short layover <12h': rests.some(function(m) { return m < 720; }), 'long layover >24h': rests.some(function(m) { return m > 1440; })
-    };
+    var ci = pairingCheckInMins(p), long = Math.round((p.tafbHours || 0) * 60);
+    var duties = ci == null ? null : simDuties(p), cities = pairingLayovers(p).map(function(l) { return l.city; }), rest = p.tripDays.some(function(d) { return d.legs.some(simOcean); }) ? 1080 : 720;
     computeOccurrences(p).forEach(function(key) {
-      var day = simDay(key), start = day * 1440 + (ci || 0), md = occurrenceDateKeys(key, p.days).map(function(k) { return k.slice(5); }), has = function(k) { return md.indexOf(k) >= 0; };
+      var day = simDay(key), start = day * 1440 + (ci || 0);
       out.push({ id: p.number + '|' + key, number: p.number, date: key, day: day, days: p.days, start: start, end: long ? start + long : (day + p.days) * 1440,
-        credit: simCredit(p, key, end), rest: ocean ? 1080 : 720, duties: duties, features: Object.assign({
-          'weekend day': occurrenceDateKeys(key, days).filter(function(k) { return occurrenceDate(k).getDay() % 6 === 0; }).length,
-          'Christmas Eve': has('12-24'), 'Christmas Day': has('12-25'), 'New Year Eve/Day': has('12-31') || has('01-01'), 'into January': day + days - 1 > simDay(end)
-        }, same) });
+        credit: simCredit(p, key, end), rest: rest, duties: duties, cities: cities, features: simFactors(p, key, end, base) });
     });
   });
   return out;
@@ -10211,6 +10218,8 @@ function simTaken(range) {
   return out;
 }
 
+// The base's main airport: a trip from another one is 'other airport'
+function simBase() { var b = String(appState.baseCityCode || '').toUpperCase(); return b === 'NYC' ? 'JFK' : b; }
 // The category as PB.sim names it: 'NYC-73N-CA'
 function simCategory() { return [String(appState.baseCityCode || '').toUpperCase(), String(window.pbChartAircraft(appState.aircraftCode) || '').toUpperCase(), appState.seat || ''].join('-'); }
 
@@ -10218,9 +10227,22 @@ function simCategory() { return [String(appState.baseCityCode || '').toUpperCase
 function simInput(own) {
   var range = bidPeriodRange(), pairings = appState.pairings || [];
   if (!range || !pairings.length) return null;
-  var bid = simGroups(appState.occurrenceFilters || [], appState.bidOptions, pairings, range), taken = simTaken(range), mid = new Date((range.start.getTime() + range.end.getTime()) / 2);
-  return { trips: simTrips(pairings, range), groups: bid.groups, notes: bid.notes, category: PB.sim.category(simCategory()), rank: own.rank, december: mid.getMonth() === 11,
+  var bid = simGroups(appState.occurrenceFilters || [], appState.bidOptions, pairings, range), taken = simTaken(range), cat = PB.sim.category(simCategory());
+  var crew = own.crew || simCrew();
+  return { trips: crew.trips, crew: crew, groups: bid.groups, notes: bid.notes, category: cat, rank: own.rank,
     window: own.window || null, alv: PB.bid.mins(appState.categoryALV), credit: own.credit != null ? own.credit : taken.credit, taken: taken.taken };
+}
+// The category with the loaded package, once: its 40 draws are kept in it and serve every bid and every seniority
+var _crew = null, _crewOf = null;
+function simCrew() {
+  var range = bidPeriodRange(), pairings = appState.pairings || [], of = [simCategory(), range && dateToKey(range.start), range && dateToKey(range.end), pairings.length].join();
+  if (!range || !pairings.length) return null;
+  if (!_crew || _crewOf[0] !== of || _crewOf[1] !== pairings) {
+    var first = simDay(dateToKey(range.start));
+    _crew = PB.sim.crew(simTrips(pairings, range), PB.sim.category(simCategory()), { first: first, days: simDay(dateToKey(range.end)) - first + 1 });
+    _crewOf = [of, pairings];
+  }
+  return _crew;
 }
 // ── end of SIMULATE MY MONTH, THE INPUT ──
 
@@ -12642,6 +12664,7 @@ PB.pairings.bidPlace           = bidPlace;
 PB.pairings.simInput           = simInput;
 PB.pairings.simTrips           = simTrips;
 PB.pairings.simTaken           = simTaken;
+PB.pairings.simCrew            = simCrew;
 PB.pairings.simFactors         = simFactors;
 PB.pairings.SIM_FACTORS        = SIM_FACTORS;
 PB.pairings.simCategory        = simCategory;
@@ -18147,12 +18170,14 @@ PB.simNumbers = {
 
 // ============================================================
 // SIMULATE MY MONTH, THE ENGINE (PB.sim) — builds one month as PBS does (PBS Reference Handbook, "Pairing Bid Group Logic"):
-// first the trips more senior pilots took, then the bid line by line from the top. Regular lines only.
+// first everyone more senior builds a month out of the package (crew, draw), then the bid line by line from the top. Regular lines only.
 // No screen and no app state: plain functions over plain objects. PB.pairings.simInput makes the input from the loaded package and My Bid.
 //
-//   input = { trips: [ trip ], groups: [ group ], category: PB.sim.category('NYC-73N-CA'), rank, december: bool,
+//   input = { trips: [ trip ], groups: [ group ], category: PB.sim.category('NYC-73N-CA'), rank, period: { first: day, days },
+//             crew: PB.sim.crew(trips, category, period): made once for a package and given to every setup, so its draws are made once;
+//                   left out: made here; false: nobody before this pilot, every trip open,
 //             window: { lo, th, hi } | null (the category's own), alv, credit: already on the line, taken: [ { start, end, work } ] }
-//   trip  = { id, start, end (report, release), day, days (calendar), credit (inside the bid period), rest (after it, at base), features: { name: value },
+//   trip  = { id, start, end (report, release), day, days (calendar), credit (inside the bid period), rest (after it, at base), features: { name: value }, cities: [layover cities],
 //             duties: [ { a, b (report, release, minutes after start), fdp, blk } ] | null: not known, so not checked }
 //   taken may have duties too (minutes after its start), or duty: true: on duty all the time, its hours not known
 //   group = { type: 'pairing' | 'reserve', cssn, lines: [ line ] }
@@ -18161,113 +18186,78 @@ PB.simNumbers = {
 // Times and credit are whole minutes; start, end and day count from one and the same midnight, base time.
 // ============================================================
 PB.sim = (function() {
-  // <patterns> What pilots took in December 2026 and January 2027: weights = log odds of a trip being picked over an equal one, per feature below;
-  // goneByDecile / coverageByDecile = by seniority among the regular lines, most senior tenth first; december = where that month was different.
-  var FEATURES = ['weekend day', 'length (day)', 'credit/day +1h', 'extra pay/day +1h', 'Christmas Eve', 'Christmas Day', 'New Year Eve/Day', 'report before 07', 'report after 16', 'back before 12', 'back after 20', 'legs/day +1', 'red-eye', 'deadhead', 'short layover <12h', 'long layover >24h', 'into January', 'EWR/other airport'];
-  var HOLIDAYS = ['Christmas Eve', 'Christmas Day', 'New Year Eve/Day'];        // known for December only
+  var NUM = PB.simNumbers;
+  // <patterns> Regular lines and credit windows by category: pilots, regular lines, credit window (at least, full from, at most, in hours).
+  // What pilots like to fly, and all other numbers, are in PB.simNumbers.
   var CATEGORIES = {
-    'ATL-320-CA': {pilots:819,regularLines:663,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.12,-0.14,0.69,0,-1.38,-1.6,-1.45,-0.29,0.28,0.21,-0.27,-0.79,0,0.11,0,0.74,0.3,0],goneByDecile:[0,0.133,0.241,0.341,0.434,0.534,0.629,0.722,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.71],december:{coverageByDecile:[0,0,0,0,0,0,0.53,0.97,0.98,0.98]}},
-    'ATL-330-CA': {pilots:229,regularLines:195,minWindowH:62,thresholdH:65,maxWindowH:82,weights:[0,0.32,0.42,0.39,-0.67,-1.62,-0.48,0,0,0,0,0.69,0,0.92,0,0,0,0],goneByDecile:[0,0.091,0.191,0.292,0.395,0.497,0.607,0.716,0.819,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.11,0.94]}},
-    'ATL-330-FO': {pilots:379,regularLines:325,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.34,0.23,0.46,0.37,-1.2,-1.81,-0.59,0,0,0.21,0,0,0,1.19,0.5,0,0,0],goneByDecile:[0,0.096,0.192,0.292,0.398,0.494,0.596,0.694,0.794,0.895],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.87,0.94,1]}},
-    'ATL-350-CA': {pilots:247,regularLines:179,minWindowH:68.95,thresholdH:68.95,maxWindowH:88.95,weights:[-0.33,0.21,0.51,0,0,-0.48,0,0,0,0,-1.11,1.18,0,1.22,0,0,0.42,0],goneByDecile:[0,0.098,0.201,0.305,0.398,0.511,0.607,0.71,0.803,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0.06,1],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.06,1]}},
-    'ATL-350-FO': {pilots:273,regularLines:211,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.5,0,0.2,-0.37,0,-0.59,0,0,0,0.42,-0.69,1.41,0,1.32,0,0,0.49,0],goneByDecile:[0,0.093,0.183,0.284,0.388,0.493,0.605,0.705,0.8,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.43,1,1]}},
-    'ATL-717-CA': {pilots:345,regularLines:252,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.16,0,0,0,-1.73,-1.45,-1.45,-0.36,0.33,0,0,-0.82,0,0.21,0.74,0.85,0.54,0],goneByDecile:[0,0.095,0.192,0.293,0.385,0.489,0.581,0.679,0.796,0.899],coverageByDecile:[0,0,0,0,0,0,0,0,0.56,0.96],december:{coverageByDecile:[0,0,0,0,0,0,0.13,0.92,1,1]}},
-    'ATL-717-FO': {pilots:351,regularLines:232,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.27,0.2,0,0,-1.88,-1.3,-1.37,0,0.49,0,0,-0.58,0,0,0.77,1.23,0,0],goneByDecile:[0,0.106,0.186,0.282,0.381,0.479,0.59,0.702,0.814,0.916],coverageByDecile:[0,0,0,0,0,0,0.52,1,0.96,1],december:{coverageByDecile:[0,0,0,0,0,0,0.52,1,0.96,1]}},
-    'ATL-73N-CA': {pilots:586,regularLines:485,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-1.06,0,0.21,0,-1.01,-1.37,-0.62,0,-0.28,0,0,-0.79,-0.3,0.18,-0.16,0.77,0,0],goneByDecile:[0,0.128,0.229,0.332,0.421,0.512,0.614,0.711,0.809,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0.71,0.75]},
-    'ATL-73N-FO': {pilots:609,regularLines:487,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.11,0,0.38,-0.11,-1.08,-1.37,-0.62,-0.18,0,0,0,-0.66,-0.25,0.13,0,0.82,0.37,0],goneByDecile:[0,0.121,0.222,0.336,0.437,0.541,0.637,0.728,0.813,0.908],coverageByDecile:[0,0,0,0,0,0,0,0,0.22,0.9],december:{coverageByDecile:[0,0,0,0,0,0,0,0.51,0.98,1]}},
-    'ATL-765-CA': {pilots:86,regularLines:60,minWindowH:61,thresholdH:61,maxWindowH:81,weights:[0,0,0,0.35,-1.49,-2.09,-1.33,0,-0.81,0,0,0,0,0,0,0,0,0],goneByDecile:[0,0.101,0.221,0.313,0.437,0.536,0.625,0.746,0.828,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.29,0.83,1,1]}},
-    'ATL-765-FO': {pilots:194,regularLines:101,minWindowH:61,thresholdH:61,maxWindowH:81,weights:[-0.49,0.43,0,0.52,-2.1,-2.31,-1.79,0,0,-0.72,-1.25,0,0,0,0,-0.58,0,0],goneByDecile:[0,0.094,0.199,0.317,0.421,0.538,0.65,0.74,0.825,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.4],december:{coverageByDecile:[0,0,0,0,0,0,0,0.67,1,0.93]}},
-    'ATL-7ER-CA': {pilots:419,regularLines:338,minWindowH:62.75,thresholdH:72.75,maxWindowH:82.75,weights:[-0.25,0,0.21,0,-0.78,-1.56,-0.55,-0.17,-0.29,0,0.32,0,0,0.16,0.2,0.27,0,0],goneByDecile:[0,0.131,0.236,0.341,0.442,0.542,0.637,0.734,0.828,0.919],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.42,0.82,0.94]}},
-    'ATL-7ER-FO': {pilots:479,regularLines:357,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.43,-0.11,0.25,0,-0.62,-1.49,-0.47,-0.27,0.5,0.14,-0.19,-0.38,-0.42,0.44,0,0.61,0.26,0],goneByDecile:[0,0.101,0.205,0.304,0.41,0.522,0.623,0.722,0.814,0.903],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.34],december:{coverageByDecile:[0,0,0,0,0,0,0,0.3,1,0.97]}},
-    'BOS-330-CA': {pilots:94,regularLines:68,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.16,0,0,-0.91,-1.69,-0.52,0,0,0,0,0,0,0,0.61,0,0,0],goneByDecile:[0,0.108,0.206,0.325,0.444,0.549,0.637,0.737,0.829,0.922],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.57,1,0.86,1]}},
-    'BOS-330-FO': {pilots:186,regularLines:102,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.38,0,0.75,0,-1.13,-1.88,0,0,0,0,0,0,-0.8,0.91,0,0,0,0],goneByDecile:[0,0.094,0.194,0.299,0.411,0.526,0.63,0.728,0.821,0.913],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.5,1,1]}},
-    'DTW-320-CA': {pilots:390,regularLines:310,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.24,0,0.49,0,-1.18,-1.8,-1.36,-0.2,0.24,0,0,-0.76,0,0,0,0.8,0.4,0],goneByDecile:[0,0.118,0.236,0.335,0.445,0.544,0.637,0.728,0.821,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.26,1,0.9,0.97]}},
-    'DTW-320-FO': {pilots:399,regularLines:304,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.28,0,0.35,0,-1.37,-1.67,-1.16,-0.22,0,0,0,-0.65,0,0,0,0.71,0.45,0],goneByDecile:[0,0.113,0.225,0.346,0.44,0.547,0.647,0.73,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.6,0.97],december:{coverageByDecile:[0,0,0,0,0,0,0,0.61,1,1]}},
-    'DTW-330-CA': {pilots:76,regularLines:54,minWindowH:62,thresholdH:72,maxWindowH:82,weights:[0,0.19,0,0,-0.86,-1.44,-0.53,0,0,0,0,0,0,0,0,0,0,0],goneByDecile:[0,0.108,0.197,0.322,0.397,0.494,0.601,0.71,0.843,0.925],coverageByDecile:[0,0,0,0,0,0,0.2,0.67,0.2,0.6],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'DTW-330-FO': {pilots:154,regularLines:101,minWindowH:62,thresholdH:72,maxWindowH:82,weights:[-0.47,0.26,0,0,-1.1,-1.85,-0.72,0,-0.43,0.51,0,0,0,0.41,0,-0.44,0,0],goneByDecile:[0,0.105,0.208,0.303,0.413,0.526,0.641,0.718,0.814,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0.4,0.5],december:{coverageByDecile:[0,0,0,0,0,0,0.18,0.91,1,0.91]}},
-    'DTW-350-CA': {pilots:118,regularLines:94,minWindowH:68.4,thresholdH:73,maxWindowH:88.4,weights:[-0.5,0,0,0,0,0,0,0,0,0,-0.89,1.09,0,1.04,0,0,0.57,0],goneByDecile:[0,0.095,0.198,0.31,0.403,0.508,0.613,0.714,0.814,0.901],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'DTW-350-FO': {pilots:125,regularLines:76,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.48,0,0.46,0,0,0,0,0,0,0,-0.89,1.08,0,1.1,0,0,0.41,0],goneByDecile:[0,0.097,0.186,0.281,0.379,0.484,0.591,0.694,0.794,0.896],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'DTW-717-CA': {pilots:144,regularLines:88,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.34,0,0,0.47,-2.48,-1.58,-2.02,0,0,0,-0.26,-0.88,0,0,0,1.06,0,0],goneByDecile:[0,0.091,0.195,0.286,0.404,0.512,0.627,0.721,0.81,0.906],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,1,1]}},
-    'DTW-717-FO': {pilots:145,regularLines:89,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.18,0,0,0,-1.87,-1.63,-1.64,-0.34,0,0,0,-0.85,0,0,0.47,1.1,0,0],goneByDecile:[0,0.084,0.192,0.304,0.418,0.52,0.628,0.724,0.816,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.5],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,1,1]}},
-    'DTW-73N-CA': {pilots:199,regularLines:162,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-1,0,0.22,0,-1.17,-1.44,-0.8,-0.26,0,0,0,-0.4,0,0,0,0.24,0.35,0],goneByDecile:[0,0.097,0.21,0.327,0.425,0.527,0.623,0.708,0.815,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.75,0.63],december:{coverageByDecile:[0,0,0,0,0,0.4,0.94,1,1,1]}},
-    'DTW-73N-FO': {pilots:212,regularLines:160,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.11,0,0.24,-0.19,-1.04,-1.18,-0.43,-0.4,0,-0.26,-0.23,-0.49,0,0,0,0.31,0.61,0],goneByDecile:[0,0.096,0.22,0.335,0.439,0.542,0.635,0.718,0.811,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.27,1,1,1]}},
-    'LAX-320-CA': {pilots:159,regularLines:123,minWindowH:64.7,thresholdH:78,maxWindowH:84.7,weights:[-0.8,0,0,0,-1.55,-1.83,-1.4,0,-0.46,0,0,-0.44,0,0,0,0.42,0,0],goneByDecile:[0,0.116,0.2,0.314,0.427,0.533,0.626,0.735,0.832,0.919],coverageByDecile:[0,0,0,0,0,0,0.69,0.83,0.58,0.75],december:{coverageByDecile:[0,0,0,0,0,0.64,1,1,1,1]}},
-    'LAX-320-FO': {pilots:167,regularLines:122,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.68,0,0,0,-1.42,-1.74,-1.36,0,0,0.36,0,-0.26,0,0,0,0,0.52,0],goneByDecile:[0,0.09,0.185,0.31,0.447,0.549,0.643,0.744,0.834,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.92],december:{coverageByDecile:[0,0,0,0,0,0.09,1,1,1,1]}},
-    'LAX-350-CA': {pilots:169,regularLines:139,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[-0.15,0,0,0,0,-0.53,0,0,0,0.91,-0.89,1.12,0,0.58,0,0,0,0],goneByDecile:[0,0.089,0.192,0.311,0.408,0.506,0.603,0.7,0.802,0.901],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.92],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0.69]}},
-    'LAX-350-FO': {pilots:205,regularLines:153,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.29,0,0,0,0,-0.55,0,0,0,0,-0.89,1.22,0,0.83,0,0,0.41,0],goneByDecile:[0,0.093,0.195,0.288,0.379,0.478,0.578,0.677,0.782,0.886],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.27,1]}},
-    'LAX-73N-CA': {pilots:113,regularLines:95,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-0.71,0,0,0,-1.19,-1.33,-0.89,-0.45,0,0,0,-0.39,0,0,0,0.8,0,0],goneByDecile:[0,0.1,0.209,0.293,0.407,0.509,0.625,0.709,0.817,0.913],coverageByDecile:[0,0,0,0,0,0,0,0.22,0.9,0.89],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,0.88]}},
-    'LAX-73N-FO': {pilots:119,regularLines:92,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.83,-0.21,0,0,-0.97,-1.4,-0.64,-0.43,0,0,0,-0.32,0,0,0,0.62,0,0],goneByDecile:[0,0.105,0.225,0.319,0.431,0.537,0.627,0.723,0.808,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.38,0.88,0.88,1]}},
-    'LAX-7ER-CA': {pilots:171,regularLines:134,minWindowH:62.75,thresholdH:72.75,maxWindowH:82.75,weights:[-0.16,0,0,0.25,-0.52,-1.67,-0.73,0,0,0,0.28,0,0,0.31,0,0.41,0,0],goneByDecile:[0,0.099,0.197,0.3,0.399,0.508,0.597,0.695,0.807,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.62,0.92]}},
-    'LAX-7ER-FO': {pilots:221,regularLines:139,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.22,0,0,0,0,-1.38,-0.52,0,0,0,0,-0.61,-0.35,0.67,0,0.42,0.35,0],goneByDecile:[0,0.089,0.195,0.323,0.42,0.512,0.603,0.696,0.802,0.908],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.4,1]}},
-    'MSP-220-CA': {pilots:228,regularLines:168,minWindowH:64.4,thresholdH:84.4,maxWindowH:84.4,weights:[-1.51,-0.18,0.83,0,-0.64,-1.38,-0.5,-0.21,0,0.25,0,-0.62,0,0,0,0.94,0.62,0],goneByDecile:[0,0.14,0.254,0.385,0.478,0.579,0.671,0.76,0.851,0.925],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,0.94]}},
-    'MSP-220-FO': {pilots:257,regularLines:169,minWindowH:62,thresholdH:81,maxWindowH:82,weights:[-1.06,-0.24,0.62,0,0,-1.47,-0.55,-0.24,0,0,0,-0.57,0,0,0.18,1.22,0.75,0],goneByDecile:[0,0.143,0.265,0.364,0.461,0.562,0.649,0.749,0.845,0.929],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.63,1]}},
-    'MSP-320-CA': {pilots:290,regularLines:238,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.22,0,0.33,0,-1.52,-1.67,-1.67,0,0,0,-0.2,-0.54,0,0,0,0.57,0.4,0],goneByDecile:[0,0.132,0.261,0.38,0.484,0.579,0.677,0.753,0.837,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0.5,0.96],december:{coverageByDecile:[0,0,0,0,0,0,0.52,0.77,0.96,1]}},
-    'MSP-320-FO': {pilots:302,regularLines:228,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.28,0,0.37,0,-1.5,-1.52,-1.24,0,0,0,-0.19,-0.39,0,0,0,0.45,0.35,0],goneByDecile:[0,0.141,0.258,0.375,0.478,0.571,0.664,0.753,0.843,0.923],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.05],december:{coverageByDecile:[0,0,0,0,0,0,0.65,1,0.96,1]}},
-    'MSP-330-CA': {pilots:107,regularLines:72,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.34,0,0.32,-0.98,-1.56,-0.53,0,0,0.38,0,0,0,0.61,0,0,0,0],goneByDecile:[0,0.108,0.222,0.339,0.439,0.571,0.661,0.738,0.819,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0.43,1],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.13,0.86]}},
-    'MSP-330-FO': {pilots:173,regularLines:118,minWindowH:62,thresholdH:62.5,maxWindowH:82,weights:[0,0,0,0.37,-1.2,-1.62,-0.52,0,0.23,0.61,0,0,0,0.45,0,0,0,0],goneByDecile:[0,0.105,0.208,0.316,0.417,0.534,0.645,0.753,0.834,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.33,0.73],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'MSP-350-CA': {pilots:43,regularLines:18,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[0,0,0.72,0,0,0,0,0,0,0,-0.89,1.18,0,1.09,0,0,0,0],goneByDecile:[0,0.063,0.146,0.25,0.354,0.479,0.542,0.667,0.792,0.896],coverageByDecile:[0,0,0,0,0,0,0,0,0,0]},
-    'MSP-350-FO': {pilots:54,regularLines:21,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[0,0,0.48,0,0,0,0,0,0,0,-0.89,1.18,0,1.09,0,0,0,0],goneByDecile:[0,0.083,0.167,0.271,0.396,0.5,0.625,0.729,0.792,0.875],coverageByDecile:[0,0,0,0,0,0,0,0,0,0]},
-    'MSP-73N-CA': {pilots:209,regularLines:171,minWindowH:67.35,thresholdH:87.35,maxWindowH:87.35,weights:[-0.84,-0.29,0.55,0,-1.14,-1.44,-0.49,0,0,0,0,-0.34,0,0,0,0.53,0.49,0],goneByDecile:[0,0.162,0.28,0.371,0.478,0.575,0.661,0.75,0.836,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.71],december:{coverageByDecile:[0,0,0,0,0,0,0.83,1,0.94,1]}},
-    'MSP-73N-FO': {pilots:231,regularLines:170,minWindowH:62,thresholdH:75,maxWindowH:82,weights:[-0.97,-0.4,0.56,0,-0.81,-1.48,-0.56,0,0.25,0,-0.23,-0.43,0,0,0,0.6,0.4,0],goneByDecile:[0,0.156,0.282,0.384,0.491,0.583,0.664,0.742,0.83,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,1,1,1]}},
-    'NYC-220-CA': {pilots:156,regularLines:113,minWindowH:64.4,thresholdH:75,maxWindowH:84.4,weights:[-1.1,0.15,0.59,-0.3,-0.92,-1.21,-1.02,-0.47,0,0,-0.35,-0.54,0,0.31,0,0.42,0,0],goneByDecile:[0,0.077,0.174,0.275,0.381,0.482,0.595,0.692,0.795,0.897],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,1,1,1,1]}},
-    'NYC-220-FO': {pilots:157,regularLines:104,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.94,0,0.44,0,-0.99,-1.23,-0.8,-0.41,0,0,-0.5,-0.33,0,0.31,0,0.55,0,0.32],goneByDecile:[0,0.097,0.191,0.297,0.402,0.512,0.617,0.716,0.813,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.3,1],december:{coverageByDecile:[0,0,0,0,0,0,0.82,1,0.91,1]}},
-    'NYC-320-CA': {pilots:215,regularLines:143,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-1.05,0.16,0,0,-1.63,-1.74,-1.44,0,0,0,0,0,0,0.59,0,0.21,0,0],goneByDecile:[0,0.128,0.229,0.324,0.434,0.547,0.645,0.751,0.843,0.925],coverageByDecile:[0,0,0,0,0,0.43,0.67,0.64,0.86,0.93],december:{coverageByDecile:[0,0,0,0,0,0.31,1,0.92,1,1]}},
-    'NYC-320-FO': {pilots:241,regularLines:138,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-1.2,0,0,0,-1.41,-1.52,-1.44,0,0,0,0,-0.41,0,0.36,0.27,0,0.35,0],goneByDecile:[0,0.11,0.21,0.352,0.473,0.592,0.69,0.768,0.861,0.94],coverageByDecile:[0,0,0,0,0,0,0.07,1,0.86,0.92],december:{coverageByDecile:[0,0,0,0,0,0.27,0.93,1,1,1]}},
-    'NYC-330-CA': {pilots:194,regularLines:151,minWindowH:61,thresholdH:63,maxWindowH:81,weights:[0,0,0.66,0,-0.87,-1.42,-0.46,0,0,0.82,0,0,0,0.53,0,-0.36,0,0],goneByDecile:[0,0.095,0.188,0.285,0.39,0.485,0.603,0.705,0.81,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0.2,0.93],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.2,0.93]}},
-    'NYC-330-FO': {pilots:336,regularLines:240,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.52,0.28,0.64,0,-1.34,-1.28,-0.45,0,0,0.64,0,0,-0.74,1.4,0,0,0,0],goneByDecile:[0,0.091,0.193,0.297,0.405,0.504,0.605,0.706,0.802,0.904],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,1,1]}},
-    'NYC-73N-CA': {pilots:151,regularLines:118,minWindowH:67.35,thresholdH:76.35,maxWindowH:87.35,weights:[-0.99,0.24,0.58,0.43,-1.31,-1.74,-0.97,0,0,0,0,0,0,0,0,0.38,0,0],goneByDecile:[0,0.098,0.169,0.287,0.393,0.512,0.612,0.726,0.822,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0.33,0.82],december:{coverageByDecile:[0,0,0,0,0,0,0.5,0.91,1,1]}},
-    'NYC-73N-FO': {pilots:180,regularLines:119,minWindowH:62,thresholdH:78,maxWindowH:82,weights:[-0.67,0.16,0.46,-0.22,-0.92,-1.03,-0.78,-0.3,0,0,0,-0.34,-0.45,0,0,0,0,0],goneByDecile:[0,0.119,0.213,0.307,0.4,0.486,0.577,0.696,0.799,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'NYC-765-CA': {pilots:91,regularLines:74,minWindowH:61,thresholdH:65,maxWindowH:81,weights:[0,0.51,0,0.55,-1.92,-2.34,-1.61,0,-0.59,0,-0.59,0,0,0,0,0,0,0],goneByDecile:[0,0.09,0.184,0.285,0.374,0.464,0.563,0.649,0.76,0.873],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.86,1]}},
-    'NYC-765-FO': {pilots:159,regularLines:125,minWindowH:61,thresholdH:71,maxWindowH:81,weights:[-0.46,1.78,0,0.86,-2.29,-2.93,-2.07,0,-0.79,0,-1.15,0.9,0,0,0,-0.28,0,0],goneByDecile:[0,0.062,0.151,0.232,0.332,0.439,0.548,0.663,0.768,0.881],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.83,1]}},
-    'NYC-7ER-CA': {pilots:284,regularLines:224,minWindowH:62.75,thresholdH:62.75,maxWindowH:82.75,weights:[0,0,-0.21,0.36,-0.56,-0.94,-0.5,0,0,0,0,0,0,0.39,0,0,0,0.27],goneByDecile:[0,0.093,0.184,0.282,0.382,0.479,0.603,0.696,0.796,0.889],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'NYC-7ER-FO': {pilots:426,regularLines:249,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.19,0.14,0.41,0.23,-0.61,-1.34,-0.52,0,0.73,0.31,0,-0.48,-0.67,0.42,0,0.48,0,0.51],goneByDecile:[0,0.093,0.189,0.281,0.389,0.496,0.603,0.7,0.801,0.895],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.9,1]}},
-    'SEA-220-CA': {pilots:134,regularLines:99,minWindowH:64.4,thresholdH:80,maxWindowH:84.4,weights:[-1.1,-0.27,0.51,0,-0.62,-1.36,-0.82,0,0,0,-0.26,-0.47,0,0,0,0.49,0.7,0],goneByDecile:[0,0.109,0.24,0.366,0.478,0.568,0.659,0.743,0.835,0.919],coverageByDecile:[0,0,0,0,0,0,0,0,0.2,1],december:{coverageByDecile:[0,0,0,0,0,0,0.67,1,1,1]}},
-    'SEA-220-FO': {pilots:135,regularLines:104,minWindowH:62,thresholdH:78,maxWindowH:82,weights:[-1.07,-0.33,0.62,0,0,-1.39,-0.99,0,0,0,0,-0.54,0,0,0,0.46,0.85,0],goneByDecile:[0,0.136,0.26,0.388,0.486,0.579,0.674,0.759,0.833,0.911],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.89,1,1]}},
-    'SEA-320-CA': {pilots:177,regularLines:138,minWindowH:64.7,thresholdH:80,maxWindowH:84.7,weights:[-0.71,0,0,0,-0.95,-1.66,-1.04,-0.24,0,0,0,-0.69,0,0.44,0,0.27,0,0],goneByDecile:[0,0.099,0.2,0.311,0.421,0.53,0.629,0.732,0.815,0.905],coverageByDecile:[0,0,0,0,0,0,0,0,0,1],december:{coverageByDecile:[0,0,0,0,0,0,0.36,0.79,0.93,1]}},
-    'SEA-320-FO': {pilots:185,regularLines:140,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.58,-0.23,0.36,0,-1.12,-1.48,-0.96,-0.24,0,0,0,-0.69,0,0.43,0.27,0,0.39,0],goneByDecile:[0,0.11,0.226,0.334,0.434,0.548,0.639,0.734,0.823,0.909],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.07,1,1,1]}},
-    'SEA-330-CA': {pilots:92,regularLines:53,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[0,0.17,0,0.37,-0.96,-1.38,-0.53,0,0,0,0,0,0,0.58,0.53,0,0,0],goneByDecile:[0,0.106,0.194,0.304,0.427,0.528,0.621,0.722,0.829,0.913],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'SEA-330-FO': {pilots:173,regularLines:89,minWindowH:62,thresholdH:62,maxWindowH:82,weights:[-0.44,0,0,0,-0.93,-1.64,0,0,0,0,0,0,0,1.01,0,0,0,0],goneByDecile:[0,0.101,0.205,0.295,0.402,0.519,0.627,0.73,0.819,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0.2,1,1]}},
-    'SEA-350-CA': {pilots:108,regularLines:80,minWindowH:68.4,thresholdH:68.4,maxWindowH:88.4,weights:[0,0,0.85,0,0,-0.6,0,0,0,0,-0.89,1.17,0,1.47,0,0.81,0,0],goneByDecile:[0,0.103,0.197,0.31,0.401,0.489,0.599,0.708,0.811,0.9],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0,0]}},
-    'SEA-350-FO': {pilots:118,regularLines:95,minWindowH:61.75,thresholdH:61.75,maxWindowH:81.75,weights:[-0.41,0,0,0,0,-0.57,0,0,0,0,-0.89,1.1,0,0.96,0,0,0,0],goneByDecile:[0,0.092,0.193,0.299,0.405,0.498,0.578,0.686,0.793,0.887],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.78,1]}},
-    'SEA-73N-CA': {pilots:176,regularLines:112,minWindowH:67.35,thresholdH:86.35,maxWindowH:87.35,weights:[-0.85,-0.44,0,0,-0.83,-1.27,0,-0.39,0,0,0,-0.6,0,0,0,0.57,0.65,0],goneByDecile:[0,0.121,0.231,0.331,0.442,0.563,0.659,0.746,0.831,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0.38,0.86,1,1]}},
-    'SEA-73N-FO': {pilots:182,regularLines:112,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.84,-0.42,0.22,0,-0.86,-1.38,0,-0.49,0,0,0,-0.44,0,0,0,0.63,0.43,0],goneByDecile:[0,0.134,0.279,0.386,0.499,0.586,0.671,0.757,0.84,0.912],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.09],december:{coverageByDecile:[0,0,0,0,0,0,0.14,0.93,0.86,1]}},
-    'SLC-220-CA': {pilots:187,regularLines:137,minWindowH:64.4,thresholdH:84.4,maxWindowH:84.4,weights:[-1.12,-0.37,0.3,-0.2,-0.76,-1.21,-0.69,0,0,0,0,-0.94,0,0.35,0,1.09,0.4,0],goneByDecile:[0,0.141,0.241,0.351,0.45,0.556,0.655,0.746,0.833,0.917],coverageByDecile:[0,0,0,0,0,0,0,0.93,0.93,0.92],december:{coverageByDecile:[0,0,0,0,0,0.08,1,1,1,1]}},
-    'SLC-220-FO': {pilots:201,regularLines:141,minWindowH:62,thresholdH:81,maxWindowH:82,weights:[-0.98,-0.67,0,0,-0.69,-1.27,-0.75,0,0,0,0,-0.88,0,0.21,0,0.99,0.72,0],goneByDecile:[0,0.164,0.291,0.396,0.493,0.583,0.668,0.751,0.829,0.916],coverageByDecile:[0,0,0,0,0,0,0,0,0.71,1],december:{coverageByDecile:[0,0,0,0,0,0.21,1,1,1,1]}},
-    'SLC-320-CA': {pilots:252,regularLines:197,minWindowH:64.7,thresholdH:84.7,maxWindowH:84.7,weights:[-0.74,-0.56,0,0,-0.88,-1.56,-0.97,0,0,0,0,-0.39,-0.34,0,0,0.86,0,0],goneByDecile:[0,0.161,0.276,0.372,0.461,0.554,0.646,0.736,0.832,0.917],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,1,1,1,1]}},
-    'SLC-320-FO': {pilots:252,regularLines:189,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.89,-0.45,0,0,-1.13,-1.57,-1.13,0,0,0,0,-0.41,0,0,0.16,0.75,0.54,0],goneByDecile:[0,0.167,0.289,0.383,0.473,0.568,0.658,0.744,0.831,0.912],coverageByDecile:[0,0,0,0,0,0,0,0,0.21,1],december:{coverageByDecile:[0,0,0,0,0,0,0.65,1,1,1]}},
-    'SLC-73N-CA': {pilots:210,regularLines:174,minWindowH:67.35,thresholdH:76.35,maxWindowH:87.35,weights:[-0.99,-0.23,0.49,0,-1.14,-1.52,-0.67,-0.33,0.33,0,-0.37,-0.52,0,0,0,0.8,0,0],goneByDecile:[0,0.141,0.253,0.359,0.452,0.552,0.649,0.726,0.825,0.907],coverageByDecile:[0,0,0,0,0,0,0,0,0,0.59],december:{coverageByDecile:[0,0,0,0,0,0,0,0.71,0.88,1]}},
-    'SLC-73N-FO': {pilots:224,regularLines:173,minWindowH:62,thresholdH:82,maxWindowH:82,weights:[-0.73,-0.67,0.64,0,-0.62,-1.2,-0.44,-0.21,0,0,0,-0.29,0,0,0,1.05,0.36,0],goneByDecile:[0,0.148,0.254,0.365,0.472,0.569,0.671,0.752,0.827,0.915],coverageByDecile:[0,0,0,0,0,0,0,0,0,0],december:{coverageByDecile:[0,0,0,0,0,0,0,0,0.29,1]}}
+    'ATL-320-CA':[819,663,64.7,84.7,84.7], 'ATL-330-CA':[229,195,62,65,82], 'ATL-330-FO':[379,325,62,82,82], 'ATL-350-CA':[247,179,68.95,68.95,88.95],
+    'ATL-350-FO':[273,211,61.75,61.75,81.75], 'ATL-717-CA':[345,252,62,82,82], 'ATL-717-FO':[351,232,62,82,82],
+    'ATL-73N-CA':[586,485,67.35,87.35,87.35], 'ATL-73N-FO':[609,487,62,82,82], 'ATL-765-CA':[86,60,61,61,81], 'ATL-765-FO':[194,101,61,61,81],
+    'ATL-7ER-CA':[419,338,62.75,72.75,82.75], 'ATL-7ER-FO':[479,357,62,82,82], 'BOS-330-CA':[94,68,62,62,82], 'BOS-330-FO':[186,102,62,62,82],
+    'DTW-320-CA':[390,310,64.7,84.7,84.7], 'DTW-320-FO':[399,304,62,82,82], 'DTW-330-CA':[76,54,62,72,82], 'DTW-330-FO':[154,101,62,72,82],
+    'DTW-350-CA':[118,94,68.4,73,88.4], 'DTW-350-FO':[125,76,61.75,61.75,81.75], 'DTW-717-CA':[144,88,62,82,82], 'DTW-717-FO':[145,89,62,82,82],
+    'DTW-73N-CA':[199,162,67.35,87.35,87.35], 'DTW-73N-FO':[212,160,62,82,82], 'LAX-320-CA':[159,123,64.7,78,84.7], 'LAX-320-FO':[167,122,62,82,82],
+    'LAX-350-CA':[169,139,68.4,68.4,88.4], 'LAX-350-FO':[205,153,61.75,61.75,81.75], 'LAX-73N-CA':[113,95,67.35,87.35,87.35],
+    'LAX-73N-FO':[119,92,62,82,82], 'LAX-7ER-CA':[171,134,62.75,72.75,82.75], 'LAX-7ER-FO':[221,139,62,82,82], 'MSP-220-CA':[228,168,64.4,84.4,84.4],
+    'MSP-220-FO':[257,169,62,81,82], 'MSP-320-CA':[290,238,64.7,84.7,84.7], 'MSP-320-FO':[302,228,62,82,82], 'MSP-330-CA':[107,72,62,62,82],
+    'MSP-330-FO':[173,118,62,62.5,82], 'MSP-350-CA':[43,18,68.4,68.4,88.4], 'MSP-350-FO':[54,21,61.75,61.75,81.75],
+    'MSP-73N-CA':[209,171,67.35,87.35,87.35], 'MSP-73N-FO':[231,170,62,75,82], 'NYC-220-CA':[156,113,64.4,75,84.4], 'NYC-220-FO':[157,104,62,82,82],
+    'NYC-320-CA':[215,143,64.7,84.7,84.7], 'NYC-320-FO':[241,138,62,82,82], 'NYC-330-CA':[194,151,61,63,81], 'NYC-330-FO':[336,240,62,62,82],
+    'NYC-73N-CA':[151,118,67.35,76.35,87.35], 'NYC-73N-FO':[180,119,62,78,82], 'NYC-765-CA':[91,74,61,65,81], 'NYC-765-FO':[159,125,61,71,81],
+    'NYC-7ER-CA':[284,224,62.75,62.75,82.75], 'NYC-7ER-FO':[426,249,62,62,82], 'SEA-220-CA':[134,99,64.4,80,84.4], 'SEA-220-FO':[135,104,62,78,82],
+    'SEA-320-CA':[177,138,64.7,80,84.7], 'SEA-320-FO':[185,140,62,82,82], 'SEA-330-CA':[92,53,62,62,82], 'SEA-330-FO':[173,89,62,62,82],
+    'SEA-350-CA':[108,80,68.4,68.4,88.4], 'SEA-350-FO':[118,95,61.75,61.75,81.75], 'SEA-73N-CA':[176,112,67.35,86.35,87.35],
+    'SEA-73N-FO':[182,112,62,82,82], 'SLC-220-CA':[187,137,64.4,84.4,84.4], 'SLC-220-FO':[201,141,62,81,82], 'SLC-320-CA':[252,197,64.7,84.7,84.7],
+    'SLC-320-FO':[252,189,62,82,82], 'SLC-73N-CA':[210,174,67.35,76.35,87.35], 'SLC-73N-FO':[224,173,62,82,82]
   };
   // </patterns>
 
   // A category by name. One that isn't in the list: the average of the same seat, known: false.
   function category(name) {
-    var c = CATEGORIES[name];
-    if (c) return Object.assign({ name: name, known: true }, c);
-    var seat = String(name).slice(-2), all = Object.keys(CATEGORIES).filter(function(k) { return k.slice(-2) === seat; });
+    var c = CATEGORIES[name], seat = String(name).slice(-2);
+    var all = c ? [name] : Object.keys(CATEGORIES).filter(function(k) { return k.slice(-2) === seat; });
     if (!all.length) all = Object.keys(CATEGORIES);
-    var mean = function(pick) { return all.reduce(function(sum, k) { return sum + pick(CATEGORIES[k]); }, 0) / all.length; };
-    var each = function(key) { return CATEGORIES[all[0]][key].map(function(x, i) { return mean(function(v) { return v[key][i]; }); }); };
-    var out = { name: name, known: false };
-    ['pilots', 'regularLines'].forEach(function(k) { out[k] = Math.round(mean(function(v) { return v[k]; })); });
-    ['minWindowH', 'thresholdH', 'maxWindowH'].forEach(function(k) { out[k] = mean(function(v) { return v[k]; }); });
-    ['weights', 'goneByDecile', 'coverageByDecile'].forEach(function(k) { out[k] = each(k); });
-    out.december = { coverageByDecile: out.coverageByDecile.map(function(x, i) { return mean(function(v) { return covered(v, true)[i]; }); }) };
-    return out;
+    var mean = function(i) { return all.reduce(function(sum, k) { return sum + CATEGORIES[k][i]; }, 0) / all.length; };
+    return { name: name, known: !!c, pilots: Math.round(mean(0)), regularLines: Math.round(mean(1)), minWindowH: mean(2), thresholdH: mean(3), maxWindowH: mean(4) };
   }
   function windowOf(cat) { return { lo: Math.round(cat.minWindowH * 60), th: Math.round(cat.thresholdH * 60), hi: Math.round(cat.maxWindowH * 60) }; }
-  // 0 = most senior, 1 = the last regular line, above 1 = probably reserve
+  // 0 = most senior, 1 = as many pilots as regular lines, above 1 = reserve is about as likely
   function position(cat, rank) { return rank / cat.regularLines; }
-  // The share of the trips that is gone before this pilot's turn. What the list doesn't have, past its last tenth, stays at the last number.
-  function gone(cat, pos) {
-    var g = cat.goneByDecile, at = Math.max(0, Math.min(g.length - 1, pos * 10)), i = Math.floor(at);
-    return i + 1 < g.length ? g[i] + (g[i + 1] - g[i]) * (at - i) : g[i];
+  // The place among the regular lines, 0 to 0.99: better than the position, as some pilots ahead bid reserve or are away
+  function placeOf(cat, rank) {
+    var at = position(cat, rank), end = NUM.place[NUM.place.length - 1], last = cat.pilots / cat.regularLines;
+    return at <= end[0] ? curve(NUM.place, at) : last <= end[0] ? end[1] : Math.min(0.99, end[1] + (0.99 - end[1]) * (at - end[0]) / (last - end[0]));
   }
-  // How often PBS forced a trip on a line there. In December on nearly every junior one, in January on few.
-  function covered(cat, december) { return (december && cat.december || cat).coverageByDecile; }
-  function coverage(cat, pos, december) { return covered(cat, december)[Math.min(9, Math.max(0, Math.floor(pos * 10)))]; }
+  // Straight lines between the points [x, y]; outside them the first or the last y
+  function curve(points, x) {
+    for (var i = 1; i < points.length; i++) if (x < points[i][0]) {
+      var a = points[i - 1], b = points[i];
+      return x <= a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    }
+    return points[points.length - 1][1];
+  }
 
-  var DRAWS = 20, TRIES = 4;
+  // What pilots of a category like: { f: { factor: weight }, city: { city: weight } }. Its own, else the other seat's, else the aircraft's,
+  // else the average of the aircraft of its kind (an unknown one that crosses oceans is a wide-body).
+  var KINDS = { wide: ['330', '350', '765', '7ER'], narrow: ['220', '320', '717', '73N'] };
+  function taste(name, wide) {
+    var p = String(name).split('-'), W = NUM.weights, one = W[name] || W[[p[0], p[1], p[2] === 'CA' ? 'FO' : 'CA'].join('-')] || W[p[1]];
+    var sets = one ? [one] : KINDS[wide ? 'wide' : 'narrow'].map(function(k) { return W[k]; }).filter(Boolean), out = { f: {}, city: {} }, n = {};
+    sets.forEach(function(w) {
+      NUM.factors.forEach(function(name, i) { out.f[name] = (out.f[name] || 0) + w.f[i] / sets.length; });
+      Object.keys(w.city).forEach(function(c) { n[c] = (n[c] || 0) + 1; out.city[c] = (out.city[c] || 0) + (w.city[c] - (out.city[c] || 0)) / n[c]; });
+    });
+    return out;
+  }
+  // How much the category wants a trip, as log odds. A factor the trip has no value for adds nothing.
+  function scoreOf(t, like) {
+    var sum = 0, f = t.features || {};
+    Object.keys(like.f).forEach(function(name) { sum += like.f[name] * (+f[name] || 0); });
+    (t.cities || []).forEach(function(c, i, all) { if (all.indexOf(c) === i) sum += like.city[c] || 0; });
+    return sum;
+  }
+
+  var DRAWS = 40, TRIES = 4, LIMIT = 0.9, BACK = 0.2;
 
   // <legal> FAR 117: before every flight duty period 30 hours in a row free from all duty within 168 (117.25; PBS keeps 31), at most 60 hours of
   // flight duty in 168 and 100 hours of flight time in 672 (117.23). Layovers and time between trips both count as free. A duty with only
@@ -18342,17 +18332,83 @@ PB.sim = (function() {
     return list;
   }
 
+  // ---- the category builds its month first ----
+  // Every regular line, most senior first, takes trips that fit together and are legal, the liked ones sooner, until it has its share of the credit
+  // left. What nobody wants still has to be flown: on a day with as many open trips as pilots left, the next one takes one of those.
+  // A draw keeps for each trip at which place it went (0 = first, 1 = never), so one draw answers every seniority.
+  function crew(list, cat, period) {
+    var trips = list.slice().sort(byStart), n = trips.length, first = period ? period.first : trips.reduce(function(m, t) { return Math.min(m, t.day); }, Infinity);
+    var days = period ? period.days : n ? trips[n - 1].day - first + 1 : 0, like = cat.taste || taste(cat.name, trips.some(function(t) { return t.rest > 720; }));
+    var touch = trips.map(function(t) { var o = []; for (var d = Math.max(0, t.day - first); d < Math.min(days, t.day - first + t.days); d++) o.push(d); return o; });
+    var byDay = Array.from({ length: days }, function() { return []; });
+    touch.forEach(function(o, i) { o.forEach(function(d) { byDay[d].push(i); }); });
+    var score = Float64Array.from(trips, function(t) { return scoreOf(t, like); });
+    return { trips: trips, n: n, first: first, days: days, pilots: Math.max(1, cat.regularLines), touch: touch, byDay: byDay, score: score, odds: score.map(Math.exp), draws: [],
+      start: Int32Array.from(trips, function(t) { return t.start; }), free: Int32Array.from(trips, function(t) { return t.end + t.rest; }), credit: Int32Array.from(trips, function(t) { return t.credit; }) };
+  }
+  function byStart(a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); }
+  function dutiesOf(t) { return t.duties || [{ a: 0, b: t.end - t.start, fdp: 0, blk: 0 }]; }      // not known: on duty all the time for the trips around it
+
+  // Draw number k, a few pilots at a time: { step(pilots) → true when it is done and stands in c.draws[k] }
+  function drawing(c, k) {
+    var rnd = random(1e6 + k), n = c.n, open = new Uint8Array(n).fill(1), load = c.byDay.map(function(x) { return x.length; }), place = new Float64Array(n).fill(1);
+    var left = c.credit.reduce(function(a, b) { return a + b; }, 0), i = 0, cand = new Int32Array(n), m = 0;
+    var pick = function(list, size) {
+      var sum = 0, q;
+      for (q = 0; q < size; q++) sum += c.odds[list[q]];
+      for (q = 0, sum *= rnd(); q < size - 1; q++) if ((sum -= c.odds[list[q]]) <= 0) break;
+      return list[q];
+    };
+    function pilot() {
+      var rem = c.pilots - i, goal = left / rem * (0.9 + 0.2 * rnd()), cr = 0, duties = [], busy = new Uint8Array(c.days), then, j, q, d;
+      for (j = m = 0; j < n; j++) if (open[j]) cand[m++] = j;
+      var may = function(j) { then = dutiesWith(duties, dutiesOf(c.trips[j]), c.start[j]); return legalAt(then, c.start[j]); };
+      var take = function(j) {
+        open[j] = 0; place[j] = i / c.pilots; cr += c.credit[j]; left -= c.credit[j]; duties = then;
+        c.touch[j].forEach(function(d) { load[d]--; busy[d] = 1; });
+        for (var q = 0, w = 0; q < m; q++) { var x = cand[q]; if (x !== j && (c.start[x] >= c.free[j] || c.start[j] >= c.free[x])) cand[w++] = x; }
+        m = w;
+      };
+      // the fullest day first; one where nothing fits is left to the others
+      for (;;) {
+        var worst = -1, most = LIMIT * rem;
+        for (d = 0; d < c.days; d++) if (!busy[d] && load[d] > most) { most = load[d]; worst = d; }
+        if (worst < 0) break;
+        busy[worst] = 1;
+        var list = [];
+        for (q = 0; q < m; q++) if (c.touch[cand[q]].indexOf(worst) >= 0 && may(cand[q])) list.push(cand[q]);
+        if (list.length) { j = pick(list, list.length); may(j); take(j); }
+      }
+      while (cr < goal && m) {
+        j = pick(cand, m);
+        if (cr + c.credit[j] > goal * 1.18 && cr > goal * 0.8) break;
+        if (may(j)) take(j); else for (q = cand.indexOf(j), m--; q < m; q++) cand[q] = cand[q + 1];
+      }
+      i++;
+    }
+    return { step: function(pilots) {
+      for (var p = 0; p < pilots && i < c.pilots; p++) pilot();
+      if (i < c.pilots) return false;
+      c.draws[k] = place;
+      return true;
+    } };
+  }
+  function draw(c, k) { if (!c.draws[k]) drawing(c, k).step(Infinity); return c.draws[k]; }
+  // The pressure of each day for the pilot at this place: open trips that touch it / pilots left
+  function pressure(c, k, place) {
+    var went = draw(c, k), rem = Math.max(1, c.pilots * (1 - place));
+    return Float64Array.from(c.byDay, function(list) { return list.reduce(function(a, j) { return a + (went[j] >= place ? 1 : 0); }, 0) / rem; });
+  }
+
   // Everything that is the same in every run, worked out once
   function setup(input) {
-    var cat = input.category, trips = input.trips.slice().sort(function(a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); }), n = trips.length;
+    var cat = input.category, all = input.crew === false ? null : input.crew || crew(input.trips, cat, input.period), trips = all ? all.trips : input.trips.slice().sort(byStart), n = trips.length;
     var col = function(key) { return Int32Array.from(trips, function(t) { return t[key]; }); };
     var marks = function(fits) { return Uint8Array.from(trips, function(t) { return (typeof fits === 'function' ? fits(t) : fits.has(t.id)) ? 1 : 0; }); };
-    var w = cat.weights.map(function(x, i) { return !input.december && HOLIDAYS.indexOf(FEATURES[i]) >= 0 ? 0 : x; });
-    var pos = position(cat, input.rank || 1), rest = col('rest');
+    var rest = col('rest');
     return {
       trips: trips, n: n, start: col('start'), end: col('end'), credit: col('credit'), rest: rest,
-      score: Float64Array.from(trips, function(t) { return FEATURES.reduce(function(sum, name, i) { return sum + w[i] * (+(t.features || {})[name] || 0); }, 0); }),
-      position: pos, gone: Math.round(gone(cat, pos) * n), window: input.window || windowOf(cat), alv: input.alv || null, had: input.credit || 0,
+      crew: all, place: placeOf(cat, input.rank || 1), window: input.window || windowOf(cat), alv: input.alv || null, had: input.credit || 0,
       taken: (input.taken || []).map(function(x) { return { start: x.start, end: x.end, work: !!x.work }; }), duties: dutiesTaken(input.taken || []),
       groups: input.groups.map(function(g) {
         return { type: g.type || 'pairing', cssn: !!g.cssn, lines: g.lines.map(function(l) {
@@ -18410,7 +18466,7 @@ PB.sim = (function() {
   }
 
   // One bid group. null: it can't be honored, on to the next one.
-  function runGroup(s, g, taken, rnd) {
+  function runGroup(s, g, taken, rnd, forced) {
     var open = taken.slice(), n = s.n, lo = s.window.lo, hi = s.window.hi, th = Math.min(s.window.th, hi), gap = 0, cr = s.had, got = [], said = [], duties = s.duties, i;
     var can = function() { return possible(s, open, cr, lo, hi, gap); };
     // what doesn't go with a day already taken: around work the rest counts, before and after a day off only the trip itself
@@ -18419,6 +18475,13 @@ PB.sim = (function() {
     };
     var close = function() { for (var k = 0; k < n; k++) if (open[k] && s.taken.some(function(t) { return clash(k, t); })) open[k] = 0; };
     close();
+    var put = function(x, line, then) {
+      var free = freeFrom(s, gap).at;
+      open = open.slice();
+      for (var k = 0; k < n; k++) if (k === x || open[k] && s.start[k] < free[x] && s.start[x] < free[k]) open[k] = 0;
+      cr += s.credit[x]; duties = then; got.push({ trip: s.trips[x], line: line });
+    };
+    if (forced) { put(forced.i, 'forced', dutiesWith(duties, dutiesOf(s.trips[forced.i]), s.start[forced.i])); got[0].day = forced.day; }
     if (g.cssn) for (i = 0; i < n; i++) if (!g.lines.some(function(l) { return l.kind === 'award' && l.fits[i]; })) open[i] = 0;
     if (!can()) return null;
 
@@ -18433,15 +18496,14 @@ PB.sim = (function() {
     var add = function(list, line, limit) {
       var count = 0;
       for (var a = 0; a < list.length && cr < th && (limit == null || count < limit); a++) {
-        var x = list[a], sum = cr + s.credit[x], was = open, free = freeFrom(s, gap).at;
+        var x = list[a], was = open, had = [cr, duties];
         if (!open[x]) continue;
-        // more trips never make it legal again. A trip whose duties aren't known is on duty all the time for the ones around it.
-        var then = dutiesWith(duties, s.trips[x].duties || [{ a: 0, b: s.end[x] - s.start[x], fdp: 0, blk: 0 }], s.start[x]), legalNow = legalAt(then, s.start[x]);
-        if (sum <= hi && legalNow) {
-          open = open.slice();
-          for (var k = 0; k < n; k++) if (open[k] && s.start[k] < free[x] && s.start[x] < free[k]) open[k] = 0;
-          if (possible(s, open, sum, lo, hi, gap)) { cr = sum; duties = then; got.push({ trip: s.trips[x], line: line }); count++; continue; }
-          open = was;
+        // more trips never make it legal again
+        var then = dutiesWith(duties, dutiesOf(s.trips[x]), s.start[x]);
+        if (cr + s.credit[x] <= hi && legalAt(then, s.start[x])) {
+          put(x, line, then);
+          if (can()) { count++; continue; }
+          got.pop(); open = was; cr = had[0]; duties = had[1];
         }
         open[x] = 0;                                 // not legal, or no complete line with this one: now or further down
       }
@@ -18457,12 +18519,15 @@ PB.sim = (function() {
       else if (l.kind === 'off') {
         // each date on its own, from left to right; those of one rank (a weekday's dates) in any order
         r.kept = []; r.denied = [];
+        // a day PBS already put a trip on can't be off any more
+        var lost = function(o) { return !!forced && !!o.fits[forced.i]; }, hit = l.options.filter(lost);
+        if (hit.length) r.forced = hit.map(function(o) { return o.label; });
         if (l.allOrNothing || l.esn || g.cssn) {
           var all = new Uint8Array(n);
           l.options.forEach(function(o) { for (var k = 0; k < n; k++) all[k] |= o.fits[k]; });
-          var ok = remove(all);
+          var ok = !hit.length && remove(all);
           l.options.forEach(function(o) { (ok ? r.kept : r.denied).push(o.label); });
-        } else shuffle(l.options.slice(), rnd).sort(function(a, b) { return a.rank - b.rank; }).forEach(function(o) { (remove(o.fits) ? r.kept : r.denied).push(o.label); });
+        } else shuffle(l.options.slice(), rnd).sort(function(a, b) { return a.rank - b.rank; }).forEach(function(o) { (!lost(o) && remove(o.fits) ? r.kept : r.denied).push(o.label); });
         denied = r.denied.length > 0;
       } else if (l.kind === 'award') {
         var list = shuffle(openOf(l.fits), rnd);
@@ -18498,21 +18563,33 @@ PB.sim = (function() {
     return { lo: lo, th: Math.max(lo, Math.min(hi, w.th)), hi: hi };
   }
 
-  // One month: { full, trips: [ { trip, line: the line's n | 'pbs' } ], credit, lines: [ { n, kind, state, … } ], group (0 = the first; -1 = PBS's own) }
-  // state: 'honored' | 'partly' | 'denied' | 'awarded' | 'gone' (nothing left that fits it) | 'no fit' | 'not reached' (full before it) | 'skipped'
-  // full false: no complete line; reserve true: the bid itself goes on to a Reserve Bid Group
-  function run(s, seed) {
-    var rnd = random(seed), open, i, r, plain = { type: 'pairing', lines: [] };
-    // "a complete line stays possible" doesn't look at the legal rules: a line that got stuck on them is built again, with other chance
-    var build = function(g) { for (var t = 0, m = null; t < TRIES && !m; t++) m = runGroup(s, g, open, rnd); return m; };
-    // what is gone is drawn again when the rest holds no complete line at all: a pilot who gets a regular line had one
-    for (var draw = 0; draw < DRAWS && !r; draw++) {
-      var luck = Float64Array.from(s.score, function(x) { return x - Math.log(-Math.log(rnd() || 1e-12)); });
-      var order = Array.from(luck.keys()).sort(function(a, b) { return luck[b] - luck[a]; });
-      open = new Uint8Array(s.n).fill(1);
-      for (i = 0; i < s.gone; i++) open[order[i]] = 0;
-      r = build(plain);
+  // Too few pilots left for a day: then PBS puts a trip of that day on the line before it reads the bid. → { i, day } or null
+  function force(s, k, open, rnd, place) {
+    var u = rnd(), press = pressure(s.crew, k, place), day = 0, d;
+    for (d = 1; d < press.length; d++) if (press[d] > press[day]) day = d;
+    if (!press.length || u >= curve(NUM.need, press[day])) return null;
+    var list = shuffle(s.crew.byDay[day].filter(function(j) { return open[j]; }), rnd);
+    for (d = 0; d < list.length; d++) {
+      var i = list[d], ok = legalAt(dutiesWith(s.duties, dutiesOf(s.trips[i]), s.start[i]), s.start[i]), r = ok && runGroup(s, { type: 'pairing', lines: [] }, open, function() { return 0.5; }, { i: i, day: s.crew.first + day });
+      if (r && r.trips.some(function(x) { return x.line === 'forced'; })) return { i: i, day: s.crew.first + day };
     }
+    return null;
+  }
+
+  // One month: { full, trips: [ { trip, line: the line's n | 'pbs' | 'forced', day: of a forced trip, the day it is for } ], credit, lines: [ { n, kind, state, … } ], group (0 = the first; -1 = PBS's own) }
+  // state: 'honored' | 'partly' | 'denied' | 'awarded' | 'gone' (nothing left that fits it) | 'no fit' | 'not reached' (full before it) | 'skipped'
+  // An 'off' line has kept, denied and, of the denied ones, forced: the days a forced trip took.
+  // full false: no complete line; reserve true: the bid itself goes on to a Reserve Bid Group. The seed also picks the draw: 1 … 40, then again.
+  function run(s, seed) {
+    var rnd = random(seed), k = (seed - 1) % DRAWS, went = s.crew && draw(s.crew, k), place = s.place, open, i, r, plain = { type: 'pairing', lines: [] };
+    var left = function() { return Uint8Array.from(s.trips, function(t, i) { return !went || went[i] >= place ? 1 : 0; }); };
+    // Whoever gets a regular line had a complete one: with none in what is left, this draw is read a little earlier, and again
+    var even = function() { return 0.5; }, all = new Uint8Array(s.n).fill(1), back = went ? Math.max(1, Math.round(BACK * s.crew.pilots / 8)) / s.crew.pilots : 0;
+    if (s.hopeless == null) s.hopeless = !runGroup(s, plain, all, even);      // the days taken or the credit window leave no line at all
+    for (i = 0, open = left(); went && !s.hopeless && i < 8 && place > 0 && !runGroup(s, plain, open, even); i++) { place = Math.max(0, place - back); open = left(); }
+    var forced = went ? force(s, k, open, rnd, place) : null;
+    // "a complete line stays possible" doesn't look at the legal rules: a line that got stuck on them is built again, with other chance
+    var build = function(g) { for (var t = 0, m = null; t < TRIES && !m; t++) m = runGroup(s, g, open, rnd, forced); return m; };
     for (i = 0; i < s.groups.length; i++) {
       if (s.groups[i].type === 'reserve') return { seed: seed, full: false, reserve: true, group: i, trips: [], credit: s.had, lines: [] };
       r = build(s.groups[i]);
@@ -18530,8 +18607,36 @@ PB.sim = (function() {
     return out;
   }
 
-  return { FEATURES: FEATURES, CATEGORIES: CATEGORIES, category: category, windowOf: windowOf, position: position, gone: gone, coverage: coverage, legal: legal, LEGAL: LEGAL,
-    random: random, setup: setup, run: run, tally: tally, often: often };
+  return { CATEGORIES: CATEGORIES, DRAWS: DRAWS, category: category, windowOf: windowOf, position: position, placeOf: placeOf, curve: curve, taste: taste, crew: crew, drawing: drawing, draw: draw,
+    pressure: pressure, legal: legal, LEGAL: LEGAL, random: random, setup: setup, run: run, tally: tally, often: often };
+})();
+
+// ============================================================
+// SIMULATE MY MONTH, THE DRAWS (PB.simDraws) — the 40 draws of the loaded package, made once, a few milliseconds at a time.
+//   start(tell): tell(how many are done) after each one, at once when they are done already. A new package stops the old work.
+// ============================================================
+PB.simDraws = (function() {
+  var STEP = 12, crew = null, work = null, ears = [], timer = null;
+  function count() { return crew ? crew.draws.length : 0; }
+  function step() {
+    var until = performance.now() + STEP, was = count();
+    if (PB.pairings.simCrew() !== crew) { begin(); return; }
+    while (count() < PB.sim.DRAWS && performance.now() < until) {
+      work = work || PB.sim.drawing(crew, count());
+      if (work.step(4)) work = null;
+    }
+    timer = count() < PB.sim.DRAWS ? setTimeout(step, 0) : null;
+    if (count() > was) tell();
+  }
+  function tell() { ears.slice().forEach(function(f) { f(count()); }); if (count() >= PB.sim.DRAWS) ears = []; }
+  function begin() { clearTimeout(timer); timer = null; crew = PB.pairings.simCrew(); work = null; if (crew) timer = setTimeout(step, 0); }
+  function start(f) {
+    if (f && ears.indexOf(f) < 0) ears.push(f);
+    if (PB.pairings.simCrew() !== crew || !crew) begin();
+    else if (count() >= PB.sim.DRAWS) tell();
+    else if (!timer) timer = setTimeout(step, 0);
+  }
+  return { start: start, count: count };
 })();
 
 // ============================================================
@@ -18541,7 +18646,7 @@ PB.sim = (function() {
 PB.simPage = (function() {
   var RUNS = 40, STEP = 12;                        // how often in the background; milliseconds at a time
   var COLORS = ['#2563A8', '#A3541A', '#2B7A53', '#7A4AA5', '#A83258', '#4F6470'];
-  var box = null, seed = 0, month = null, input = null, engine = null, known = '', words = null, sel = null, timer = null;
+  var box = null, seed = 0, month = null, input = null, engine = null, known = '', words = null, sel = null, timer = null, months = [];
 
   function state() { return window._appStateRef || {}; }
   function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
@@ -18574,31 +18679,34 @@ PB.simPage = (function() {
       var o = own();
       input = PB.pairings.simInput({ rank: o.rank, window: o.window, credit: o.credit });
       if (!input) return;
-      engine = PB.sim.setup(input); known = now; words = null;
-      count();
+      engine = PB.sim.setup(input); known = now; words = null; months = [];
     }
-    if (again || !seed) seed = 1 + Math.floor(Math.random() * 1e9);
-    month = PB.sim.run(engine, seed);
-    if (!month.trips.some(function(x) { return x.trip.id === sel; })) sel = month.trips.length ? month.trips[0].trip.id : null;
-    draw();
+    if (again || !seed) seed = 1 + (again && seed ? seed % RUNS : 0);
+    clearTimeout(timer);
+    PB.simDraws.start(count);
   }
 
-  // The 40 runs, a few milliseconds at a time. Always the same 40, so a trip keeps its word until something changes.
+  // The 40 runs, a few milliseconds at a time, each on its own draw. The first month is on the page after one draw.
   function count() {
-    var s = engine, months = [];
+    var s = engine, until = performance.now() + STEP, have = PB.simDraws.count();
     clearTimeout(timer);
-    (function step() {
-      var until = performance.now() + STEP;
-      do months.push(PB.sim.run(s, months.length + 1)); while (months.length < RUNS && performance.now() < until);
-      if (months.length < RUNS) { timer = setTimeout(step, 0); return; }
-      words = PB.sim.tally(months);
-      drawWhy();
-    })();
+    if (!s) return;
+    while (months.length < have && performance.now() < until) months.push(PB.sim.run(s, months.length + 1));
+    var m = months[seed - 1] || months[0];
+    if (m && m !== month) {
+      month = m;
+      if (!month.trips.some(function(x) { return x.trip.id === sel; })) sel = month.trips.length ? month.trips[0].trip.id : null;
+      draw();
+    }
+    if (months.length < have) timer = setTimeout(count, 0);
+    else if (have >= RUNS) { words = PB.sim.tally(months); drawWhy(); }
   }
 
   // ---- words ----
+  function dayName(d) { return PB.bidWords.date(new Date(d * 864e5).toISOString().slice(0, 10)); }
   function lineText(n) { var f = state().occurrenceFilters[n - 1]; return f ? PB.bidWords.line(f).parts.map(function(x) { return x.text; }).join(' and ') : ''; }
   function why(x) {
+    if (x.line === 'forced') return '<b>PBS forced this trip:</b> too few pilots left for ' + dayName(x.day) + '.';
     if (x.line === 'star') return '<b>From your star.</b>';
     if (x.line !== 'pbs') return '<b>From line ' + x.line + ':</b> ' + esc(lineText(x.line));
     var asked = month.lines.some(function(l) { return l.kind === 'award' && l.n !== 'star'; });
@@ -18624,6 +18732,9 @@ PB.simPage = (function() {
         // a date after the period only when the pilot named it; a weekday means the days of the period
         var named = (state().occurrenceFilters[g.n - 1] || {}).subtype !== 'dow';
         var lost = [].concat.apply([], g.all.map(function(l) { return l.denied || []; })).filter(function(d) { return named || d >= range[0] && d <= range[1]; }).sort();
+        var took = lost.filter(function(d) { return g.all.some(function(l) { return (l.forced || []).indexOf(d) >= 0; }); });
+        lost = lost.filter(function(d) { return took.indexOf(d) < 0; });
+        if (took.length) out.push('<b>' + who + ' ' + (has('partly') ? 'partly denied' : 'denied') + ':</b> ' + esc(and(took.map(PB.bidWords.date))) + (took.length === 1 ? ' isn’t' : ' aren’t') + ' off. ' + why(month.trips.filter(function(x) { return x.line === 'forced'; })[0]));
         if (lost.length) out.push('<b>' + who + ' ' + (has('partly') ? 'partly denied' : 'denied') + ':</b> no full line with ' + esc(and(lost.length > 8 ? lost.slice(0, 7).map(PB.bidWords.date).concat((lost.length - 7) + ' more') : lost.map(PB.bidWords.date))) + ' off.');
       } else if (has('denied')) out.push('<b>' + who + ' ' + verb + (all('denied') ? '' : ' partly') + ' denied:</b> no full line without breaking it.');
       else if (g.all[0].kind === 'award' && !has('awarded')) out.push('<b>' + who + ' brought nothing:</b> ' + (all('gone') ? 'no such trip was left.' : 'the trips left didn’t fit.'));
@@ -18665,7 +18776,7 @@ PB.simPage = (function() {
 
   // FAR 117 in a sentence. "Legal" only when every rule could be checked for every trip.
   function legalHtml() {
-    var f = PB.sim.legal(month.trips.map(function(x) { return x.trip; }), input.taken), day = function(m) { return PB.bidWords.date(new Date(Math.floor(m / 1440) * 864e5).toISOString().slice(0, 10)); };
+    var f = PB.sim.legal(month.trips.map(function(x) { return x.trip; }), input.taken), day = function(m) { return dayName(Math.floor(m / 1440)); };
     var blind = (input.taken || []).some(function(t) { return t.duty && !t.duties; }), short = month.trips.filter(function(x) { return f.unknown.indexOf(x.trip.id) >= 0; }).map(function(x) { return '#' + esc(x.trip.number); });
     var rest = f.at == null ? '' : f.rest >= PB.sim.LEGAL.within ? 'before every report a full week free' : 'before every report at least ' + Math.floor(f.rest / 60) + ' hours in a row free within 168; the tightest is ' + day(f.at);
     var text = short.length ? '<b>Not checked:</b> the duty times of ' + and(short) + ' aren’t known.' : !f.ok ? '<b>Not legal</b> with the days you have already: check the rest around them.' :
@@ -18677,8 +18788,7 @@ PB.simPage = (function() {
     var el = box && box.querySelector('#sim-result');
     if (!el || !month) return;
     var cat = input.category, pos = PB.sim.position(cat, input.rank), notes = [];
-    if (pos > 1) notes.push('At this seniority probably reserve. If you do get a regular line, it could be this.');
-    else if (PB.sim.coverage(cat, pos, input.december) > 0.2) notes.push('PBS may also put a trip on your line that nobody chose.');
+    if (pos > 1) notes.push('At this seniority reserve is about as likely. If you do get a regular line, it could be this.');
     if (month.lines.some(function(l) { return l.n === 'star' || l.n === 'avoided'; })) notes.push('Your ★ and ⊘ count here. In PBS they need a line: ⋯ on the trip.');
     el.hidden = false;
     if (!month.full) {
