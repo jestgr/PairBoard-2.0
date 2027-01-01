@@ -33,10 +33,11 @@ test('storage refused, full or silent: an answer with a reason, never an error',
   assert.deepStrictEqual(plain(await load({ broken: 'full' }).PB.pdfStore.keep('a', bytes(1))), { ok: false, reason: 'the storage is full' });
 });
 
-test('import: the old file goes before the trips are saved, the new one comes after all of them; a failure is only said', () => {
+test('import: the trips and their facts go in together, then the old file goes and the new one comes; a failure is only said', () => {
   const src = grab('processPDF');
-  const order = ['PB.pdfStore.clear()', 'await savePairings()', "key: 'extraXDay'", 'PB.pdfStore.keep(file.name, appState.pdfBytes)', "'Done!'"].map((t) => src.indexOf(t));
+  const order = ["if (!parsed.pairings.length) throw", 'await keepOldPackage()', 'await dbSwapPackage(parsed.pairings, metas)', 'importDone = true', 'pdfRoom || await PB.pdfStore.clear()', 'PB.pdfStore.keep(file.name, appState.pdfBytes)', "'Done!'"].map((t) => src.indexOf(t));
   assert.ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), String(order));
+  assert.ok(!/dbPut\(/.test(src), 'nothing is written before the package is whole');
   assert.ok(!/throw[^\n]*pdfKept|pdfKept[^\n]*throw/.test(src));
 });
 

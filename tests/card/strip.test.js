@@ -46,6 +46,15 @@ test('dates: left out, carry-out, where the period ends and what is before it', 
   assert.strictEqual(face(trip(), { end: null }).line, null);
 });
 
+test('credit before the end of the period goes by the date where the duty leaves, as in the simulated month', () => {
+  // the second duty leaves at 22:45 on the west coast on the last day: 01:45 of the next one at base
+  const p = trip(); p.tripDays[1].legs = [leg('XXA', '2245', 'XXB', '0645', '5.00')]; p.tripDays[0].restTime = '26.45';
+  p.tripDays.forEach((d, i) => { d.offset = i; });
+  assert.strictEqual(face(p).part.credit, 7 * 60);
+  p.tripDays[1].offset = 2;                                            // leaves on the 1st: no more of it in the period
+  assert.strictEqual(face(p).part.credit, 3 * 60);
+});
+
 test('periods with two 30ths or a start in the month before', () => {
   for (const [a, b] of [['2026-12-01', '2026-12-31'], ['2026-11-30', '2026-12-30'], ['2026-12-31', '2027-01-30']]) {
     const all = [];

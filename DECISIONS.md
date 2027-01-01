@@ -448,3 +448,39 @@
 - **PBS accepts Prefer Off dates after the bid period** (replaces "inside the period only", 30 Dec). The result names such a date when it is denied, if the pilot picked it; for a weekday only the period's own days are named.
 - **Average December coverage of a category that isn't known** = the mean of each category's December numbers, or its general ones where it has none.
 - **Limit for its own line only, and the feature definitions, are confirmed** by the check.
+
+## 2026-12-31 — a month you could really get (task/brief-pairboard-bid-loop, v2.0.39) (opus)
+- **Duty times for the legal check are the printed ones**: report to last block-in, + 30 minutes to the release, + the printed rest. On the real package here all 282 trips add up to the printed time away from base to the minute. A remainder (another kind of package) is spread over the duties; more than 4 hours a duty, or a rest that isn't printed: the trip counts as "not checked" and the page never says "Legal".
+- **Training and "Other" days on the calendar count as on duty all day** (Other = where a trip from last month is marked): no rest then. Their hours aren't known, so the line says "Rest:" instead of "Legal:". Alt: count them as free, which could show an illegal month.
+- **A line that gets stuck on the legal rules is built again, up to 4 times**, with other chance: "a complete line stays possible" doesn't look at the rules (it would cost too much).
+- **The numbers go in with a script**, not by hand: `node scripts/sim_numbers.js <file>` replaces the block and nothing else; a test fails when the file names a factor the app has no function for. Regular lines and credit windows stay a list in `PB.sim`.
+- **The trip's factors are worked out where the package is read** (`simFactors`), so the engine only multiplies names with weights.
+- **A draw is kept as one number per trip** (the place at which it went), so open trips and the pressure of a day are read from it for any seniority. The draws sit in the package's `crew` object, made in steps of 12 ms (`PB.simDraws`).
+- **A run whose draw leaves no complete line is read a little earlier** (at most a fifth of the category, in 8 steps): whoever holds a regular line had a complete one. Only matters for the last few pilots. Replaces "drawn again up to 20 times".
+- **On a day where nothing fits the next pilot, the next-fullest day is tried**; the reference stops there.
+- **Forced trip: only the one day with the highest pressure**, as briefed; when no open trip of that day fits the days taken or the legal rules, none is forced.
+- **Help got subjects of their own below the screens** (`PB.help.about`): five lines a screen weren't enough for what a new pilot must find. Same limits: 12 words a line, 5 lines a subject.
+- **No button "Use my Pairings filters"**: Pairings and My Bid already share one filter list, so filters set in Pairings are in My Bid at once and the button would do nothing.
+- **Undo keeps the bid as it was before each change** (lines and PBS options), 20 steps, in the browser's storage with the package's name and period. Another package starts with none. Seniority and credit window are no steps. A line added from ⋯ in Pairings is a step ("a change made in Pairings"); a star or avoid is one only when tapped on My Bid. Alt: store the opposite of each change; more code and easier to get wrong.
+- **The typical month** = of the 40 the one with the smallest distance to the means: each line's share, weekend days off, credit (20 hours counts as one whole line). Only full months. "Another" goes on in that order and round again.
+- **"Hard to get" names one line**, the lowest share under a half.
+- **A line's share**: Days off = mean part of the asked days that are off (a date after the period counts only when the pilot named it); Avoid = honored, of the months that get to it; Award = months with such a trip, whichever line brought it. Reached in fewer than half of the months: no share.
+- **No seniority set, no dots at all** (the brief says it for trips; lines and days follow the same rule). The month is shown with the slider at 40 %, with "Move the slider to your place: then the dots come."
+- **A trip card in Pairings stands for all its departures** that pass your filters: the dot is the chance that at least one is still open; a tap lists them by date. In My Bid the card is one departure.
+- **A day's chance uses the mean pressure of the 40 draws**, put into the formula once. Alt: the formula for each draw and the mean of that.
+- **Four or more asked days read "usually 5 of 8 days off", fewer "off in about 7 of 10 months".** The percentage of a line is on its sheet (tap the line).
+- **The ring sits inside the trip number** on the card: the card's styles count the parts of that row.
+- **One function for the credit before the end of the bid period** (`creditUntil`), used by the card and the simulator.
+
+## 2027-01-01 — glance first, Standing and Current bid (task/brief-pairboard-bid-loop, v2.0.40) (opus)
+- **Current stays in `bidFilters`, Standing gets its own `bidStanding`, and `bidFor` holds the month Current is for.** An update so changes nothing: saved filters are Current, Standing is empty. An older version that reads the save still finds its filters.
+- **A bid line has an id**, so a changed line is "changed" and not "one new, one gone". A line that says the same as one in the other list takes its id.
+- **Current is replaced only when the month changes AND Standing has lines.** No month known yet (the first start after the update): it stays. The old Current comes back by a button in the import window or by Undo.
+- **Trip numbers are treated like dates: they stay in Current.** They change every month. An addition to the brief.
+- **The PBS options (credit window, stoppers …) are shared by both bids.** Alt: a set each — more to keep in step, nobody asked.
+- **"Another": the typical month first, the others shuffled, seeded from the package, the seniority and the bid.** One seed for all gave everybody the same order, and an unlucky one hid Dec 25 from a dozen seniorities at once (the draws are shared). Sorted by how typical they are, a rare day off came last and looked impossible. Now a round shows a day off exactly as often as its sheet says.
+- **The day sheet has two figures**: the chance when asked first (the formula) and the count in the 40 months with the bid as it is. They differ on purpose, and say what each is.
+- **"Usually goes between" is the middle half of the 40 draws**, of the last departure that counts, turned back into seniority numbers. An unknown category: parts of the list, no made-up ranks.
+- **The ranking dots are off by default = behind the ring.** Who switched them on or off keeps that. Without a seniority there is no ring: a tap on a number still explains it.
+- **The count sheet runs the filter functions of the list itself, a line at a time.** Checked on 60 random bids: the last row is the list's count.
+- **Two columns from 760 to 840 and from 1000 wide, at least 600 high.** Between 841 and 999 the menu stands next to the page and leaves too little room for two.

@@ -21,6 +21,7 @@ function page(more) {
   c.PB.sim = sim;
   vm.runInContext(between('PB.dayRates = function(start) {', '/* PB.readTime: end */'), c);
   vm.runInContext(between('function faceMins(t) {', 'function faceHM('), c);
+  vm.runInContext(between('function creditUntil(p, last) {', 'function tripFace('), c);
   vm.runInContext('// ' + between('// SIMULATE MY MONTH, THE INPUT', '// ── end of SIMULATE MY MONTH, THE INPUT ──'), c, { filename: 'index.html#sim-input' });
   return c;
 }

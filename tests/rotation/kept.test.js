@@ -97,7 +97,7 @@ test('keeping fails: the import gets an answer and goes on', async () => {
   delete c.PB.keptPackages;
   assert.strictEqual((await c.keepOldPackage()).ok, false);
   const src = grab('processPDF');
-  assert.ok(src.indexOf('await keepOldPackage()') > 0 && src.indexOf('await keepOldPackage()') < src.indexOf('dbClear(STORE_PAIRINGS)'));
+  assert.ok(src.indexOf('await keepOldPackage()') > 0 && src.indexOf('await keepOldPackage()') < src.indexOf('await dbSwapPackage('));
 });
 
 test('pairboard_db stays at version 1 everywhere', () => {

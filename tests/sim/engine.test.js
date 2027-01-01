@@ -4,7 +4,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { sim, H, D, weekend, trip, cat, weights, setup, run, months, ids, from, said, only, off, plain } = require('./sim_page.js');
+const { PB, sim, H, D, weekend, trip, cat, taste, setup, run, months, ids, from, said, only, off, plain } = require('./sim_page.js');
 
 // Four trips of 15 h, a week apart: together exactly the 60 h of a line
 const four = () => [trip('A', 0, 3, 15), trip('B', 7, 3, 15), trip('C', 14, 3, 15), trip('D', 21, 3, 15)];
@@ -12,64 +12,116 @@ const four = () => [trip('A', 0, 3, 15), trip('B', 7, 3, 15), trip('C', 14, 3, 1
 const big = () => { const out = []; for (let d = 0; d < 28; d++) for (let n = 1; n <= 4; n++) for (let k = 0; k < 4; k++) if (d + n <= 31) out.push(trip(d + '-' + n + '-' + k, d, n, n * (5 + k / 4))); return out; };
 
 test('the same seed gives the same month, another seed another one', () => {
-  const s = setup(big(), [off(1, [5, 6]), { n: 2, kind: 'award', fits: (t) => t.days === 3 }], { category: cat({ goneByDecile: Array(10).fill(0.4) }) });
+  const s = setup(big(), [off(1, [5, 6]), { n: 2, kind: 'award', fits: (t) => t.days === 3 }], { crew: undefined, rank: 10, category: crewCat() });
   assert.deepStrictEqual(plain(sim.run(s, 5)), plain(sim.run(s, 5)));
-  assert.deepStrictEqual(plain(sim.run(setup(big(), [off(1, [5, 6]), { n: 2, kind: 'award', fits: (t) => t.days === 3 }], { category: cat({ goneByDecile: Array(10).fill(0.4) }) }), 5)), plain(sim.run(s, 5)));
+  assert.deepStrictEqual(plain(sim.run(setup(big(), [off(1, [5, 6]), { n: 2, kind: 'award', fits: (t) => t.days === 3 }], { crew: undefined, rank: 10, category: crewCat() }), 5)), plain(sim.run(s, 5)));
   assert.notDeepStrictEqual(ids(sim.run(s, 5)), ids(sim.run(s, 6)));
 });
 
 test('every month: credit in the window, stops at the threshold, no overlap, rest kept', () => {
-  const s = setup(big(), [off(1, [5, 6, 12, 13]), { n: 2, kind: 'avoid', fits: (t) => t.days === 1 }, { n: 3, kind: 'award', fits: (t) => t.days === 4 }], { category: cat({ thresholdH: 70, goneByDecile: Array(10).fill(0.6) }) });
+  const s = setup(big(), [off(1, [5, 6, 12, 13]), { n: 2, kind: 'avoid', fits: (t) => t.days === 1 }, { n: 3, kind: 'award', fits: (t) => t.days === 4 }], { category: crewCat({ thresholdH: 70 }), crew: undefined, rank: 60 });
   for (const m of months(s, 60)) {
     assert.ok(m.full && m.credit >= 60 * H && m.credit <= 80 * H);
     assert.strictEqual(m.credit, m.trips.reduce((a, x) => a + x.trip.credit, 0));
     m.trips.slice(1).forEach((x, i) => assert.ok(x.trip.start >= m.trips[i].trip.end + m.trips[i].trip.rest));
-    const smallest = Math.min(...m.trips.map((x) => x.trip.credit));
-    assert.ok(m.credit - smallest < 70 * H, 'a trip was added after the threshold');
+    const largest = Math.max(...m.trips.map((x) => x.trip.credit));
+    assert.ok(m.credit - largest < 70 * H, 'a trip was added after the threshold');
   }
 });
 
-test('gone before your turn: more for a junior pilot, and the trips the category likes go first', () => {
-  const c = cat({ weights: weights({ 'weekend day': -2 }), goneByDecile: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] });
-  assert.deepStrictEqual([1, 10, 15].map((r) => Math.round(100 * sim.gone(c, sim.position(c, r)))), [5, 50, 75]);
-  assert.strictEqual(sim.gone(c, 1), 0.9);
-  const days = (rank) => { let n = 0; months(setup(big(), [], { category: c, rank }), 60).forEach((m) => m.trips.forEach((x) => { n += x.trip.features['weekend day']; })); return n / 60; };
-  const senior = days(1), middle = days(10), junior = days(18);
+// ---- the category before this pilot ----
+// 86 pilots: the made-up month has 86 lines' worth of credit
+const crewCat = (more) => cat(Object.assign({ pilots: 107, regularLines: 86 }, more));
+const crewOf = (trips, more) => sim.crew(trips, crewCat(more), { first: 0, days: 31 });
+const turn = (crew, rank, lines) => setup(null, lines, { crew, rank, category: crewCat() });
+
+test('a draw: everyone\'s trips fit together, rest and the legal limits kept; the same draw every time', () => {
+  const day = big().map((t) => Object.assign(t, { duties: Array.from({ length: t.days }, (_, i) => ({ a: i * D, b: i * D + 10 * H, fdp: 9 * H, blk: 5 * H })) }));
+  const c = crewOf(day), by = {};
+  for (let k = 0; k < 5; k++) {
+    sim.draw(c, k).forEach((p, j) => { if (p < 1) (by[k + '/' + p] = by[k + '/' + p] || []).push(c.trips[j]); });
+  }
+  assert.ok(Object.keys(by).length >= 5 * 80);
+  for (const mine of Object.values(by)) {
+    mine.slice(1).forEach((t, i) => assert.ok(t.start >= mine[i].end + mine[i].rest));
+    assert.ok(sim.legal(mine).ok);
+  }
+  assert.deepStrictEqual([...sim.draw(crewOf(day), 3)], [...c.draws[3]]);
+  assert.notDeepStrictEqual([...c.draws[2]], [...c.draws[3]]);
+  // a few pilots at a time is the same draw
+  const slow = crewOf(day), work = sim.drawing(slow, 3); let steps = 1;
+  while (!work.step(3)) steps++;
+  assert.deepStrictEqual([steps, [...slow.draws[3]]], [29, [...c.draws[3]]]);
+});
+
+test('what the category likes goes first: a junior pilot gets more of the rest', () => {
+  const c = crewOf(big(), { taste: taste({ 'weekend day': -2 }) });
+  const days = (rank) => { let n = 0; const s = turn(c, rank); months(s, 40).forEach((m) => m.trips.forEach((x) => { n += x.trip.features['weekend day']; })); return n / 40; };
+  const senior = days(2), middle = days(45), junior = days(86);
   assert.ok(senior < middle && middle < junior, [senior, middle, junior].join(' '));
 });
 
-test('above the regular lines: probably reserve', () => {
-  assert.ok(sim.position(cat(), 20) <= 1 && sim.position(cat(), 21) > 1);
+test('one draw answers every seniority: what is open for a junior was open for a senior, and pressure = open trips / pilots left', () => {
+  const c = crewOf(big()), went = sim.draw(c, 0), on = (q) => c.byDay[12].filter((j) => went[j] >= q).length;
+  assert.ok(on(0.9) < on(0.5) && on(0.5) < on(0));
+  assert.ok(Math.abs(sim.pressure(c, 0, 0.5)[12] - on(0.5) / 43) < 1e-9);
+  assert.strictEqual(c.draws.length, 1);
+  turn(c, 5); turn(c, 80);
+  assert.strictEqual(c.draws.length, 1);
 });
 
-test('a category that isn\'t known gets the average of its seat', () => {
-  const c = sim.category('BOS-220-CA'), ca = Object.keys(sim.CATEGORIES).filter((k) => /CA$/.test(k));
-  assert.strictEqual(c.known, false);
-  assert.ok(Math.abs(c.goneByDecile[5] - ca.reduce((a, k) => a + sim.CATEGORIES[k].goneByDecile[5], 0) / ca.length) < 1e-9);
-  assert.strictEqual(sim.category('NYC-73N-CA').known, true);
-});
-
-test('coverage: December has its own numbers where they are known', () => {
-  const dec = (x) => ({ coverageByDecile: Array(10).fill(x) }), c = cat({ december: dec(0.9) });
-  assert.deepStrictEqual([sim.coverage(c, 0.95, true), sim.coverage(c, 0.95, false), sim.coverage(cat(), 0.95, true)], [0.9, 0, 0]);
-  const avg = sim.category('BOS-220-CA'), ca = Object.entries(sim.CATEGORIES).filter(([k]) => /CA$/.test(k)).map(([, v]) => (v.december || v).coverageByDecile[9]);
-  assert.ok(Math.abs(sim.coverage(avg, 0.95, true) - ca.reduce((a, b) => a + b, 0) / ca.length) < 1e-9);
-});
-
-test('the patterns: 71 categories, each complete', () => {
-  assert.strictEqual(Object.keys(sim.CATEGORIES).length, 71);
-  for (const [k, c] of Object.entries(sim.CATEGORIES)) {
-    assert.match(k, /^[A-Z]{3}-\w{3}-(CA|FO)$/);
-    assert.deepStrictEqual([c.weights.length, c.goneByDecile.length, c.coverageByDecile.length], [sim.FEATURES.length, 10, 10], k);
-    assert.ok([...c.weights, ...c.goneByDecile, ...c.coverageByDecile].every(Number.isFinite), k);
-    assert.ok(c.minWindowH <= c.thresholdH && c.thresholdH <= c.maxWindowH && c.regularLines <= c.pilots, k);
+// Nobody wants the 20th: 60 trips on it, 86 pilots
+const holiday = () => big().filter((t) => t.day + t.days <= 19 || t.day > 19).concat(Array.from({ length: 60 }, (_, i) => trip('H' + i, 19, 1, 5, { features: { xmas: 1 } })));
+test('a day nobody wants is forced on the junior, never on the senior, and says so', () => {
+  const c = crewOf(holiday(), { taste: taste({ xmas: -9 }) }), lines = [off(1, [19])];
+  const at = (rank) => { const s = turn(c, rank, lines), all = months(s, 40); return { forced: all.filter((m) => m.trips.some((x) => x.line === 'forced' && x.day === 19)), all }; };
+  assert.strictEqual(at(5).forced.length, 0);
+  assert.ok(at(5).all.every((m) => said(m)[0] === 'honored'));
+  const junior = at(86);
+  assert.ok(junior.forced.length > 20, String(junior.forced.length));
+  for (const m of junior.forced) {
+    const x = m.trips.find((y) => y.line === 'forced');
+    assert.ok(/^H/.test(x.trip.id) && m.full);
+    assert.deepStrictEqual([said(m)[0], plain(m.lines[0].forced), plain(m.lines[0].denied)], ['denied', [19], [19]]);
   }
 });
 
-test('holiday weights count in December only', () => {
-  const trips = [trip('A', 0, 3, 15, { features: { 'Christmas Day': true, 'weekend day': 1 } })], c = cat({ weights: weights({ 'Christmas Day': -2, 'weekend day': -1 }) });
-  assert.strictEqual(setup(trips, [], { category: c, december: true }).score[0], -3);
-  assert.strictEqual(setup(trips, [], { category: c }).score[0], -1);
+test('from the slider to the place among the regular lines', () => {
+  const c = { pilots: 150, regularLines: 100 }, at = (r) => Math.round(1000 * sim.placeOf(c, r)) / 1000;
+  assert.deepStrictEqual([at(25), at(50), at(75), at(100), at(125), at(150)], [0.22, 0.43, 0.64, 0.83, 0.91, 0.99]);
+  assert.strictEqual(sim.placeOf({ pilots: 100, regularLines: 100 }, 100), 0.83);
+});
+
+test('what a category likes: its own, else the other seat, else the aircraft, else the aircraft of its kind', () => {
+  const W = PB.simNumbers.weights, f = PB.simNumbers.factors[0], own = (k) => W[k].f[0];
+  assert.strictEqual(sim.taste('NYC-73N-FO').f[f], own('NYC-73N-FO'));
+  assert.strictEqual(W['SLC-717-CA'], undefined);
+  assert.strictEqual(sim.taste('SLC-717-CA').f[f], own('717'));
+  const missing = Object.keys(W).find((k) => k.length > 3 && !W[k.replace(/CA$|FO$/, (x) => (x === 'CA' ? 'FO' : 'CA'))]);
+  if (missing) assert.strictEqual(sim.taste(missing.replace(/CA$|FO$/, (x) => (x === 'CA' ? 'FO' : 'CA'))).f[f], own(missing));
+  const mean = (list) => list.reduce((a, k) => a + own(k), 0) / list.length;
+  assert.ok(Math.abs(sim.taste('NYC-999-CA', true).f[f] - mean(['330', '350', '765', '7ER'])) < 1e-9);
+  assert.ok(Math.abs(sim.taste('NYC-999-CA', false).f[f] - mean(['220', '320', '717', '73N'])) < 1e-9);
+});
+
+test('a score: factors times weights, each layover city once; a factor the trip doesn\'t have adds nothing', () => {
+  const like = { f: { a: 2, b: -1, unknown: 5 }, city: { BOS: 0.5, MIA: -0.25 } }, t = trip('A', 0, 3, 15, { features: { a: 1.5, b: 2 }, cities: ['BOS', 'BOS', 'MIA', 'XXX'] });
+  assert.strictEqual(crewOf([t], { taste: like }).score[0], 3 - 2 + 0.5 - 0.25);
+});
+
+test('above the regular lines: position past 1', () => {
+  assert.ok(sim.position(cat(), 20) <= 1 && sim.position(cat(), 21) > 1);
+});
+
+test('regular lines and windows: 71 categories; one that isn\'t known gets the average of its seat', () => {
+  assert.strictEqual(Object.keys(sim.CATEGORIES).length, 71);
+  for (const k of Object.keys(sim.CATEGORIES)) {
+    const c = sim.category(k);
+    assert.match(k, /^[A-Z]{3}-\w{3}-(CA|FO)$/);
+    assert.ok(c.known && c.minWindowH <= c.thresholdH && c.thresholdH <= c.maxWindowH && c.regularLines <= c.pilots, k);
+  }
+  const c = sim.category('BOS-220-CA'), ca = Object.keys(sim.CATEGORIES).filter((k) => /CA$/.test(k));
+  assert.ok(!c.known && Math.abs(c.minWindowH - ca.reduce((a, k) => a + sim.category(k).minWindowH, 0) / ca.length) < 1e-9);
 });
 
 test('Avoid takes trips away; denied when no complete line stays possible', () => {
@@ -197,9 +249,64 @@ test('"complete line possible" is right to the minute', () => {
   }
 });
 
-test('how often, as a word', () => {
-  const x = (...list) => ({ trips: list.map((id) => ({ trip: { id } })) });
-  const t = sim.tally([x('A', 'B'), x('A'), x('A', 'B'), x('A', 'C'), x('C')].concat(Array(5).fill(x('A'))));
-  assert.deepStrictEqual(['A', 'B', 'C'].map((k) => Math.round(100 * t[k])), [90, 20, 20]);
-  assert.deepStrictEqual([0.75, 0.74, 0.25, 0.24].map(sim.often), ['often', 'sometimes', 'sometimes', 'rarely']);
+// Four trips of a day; off, avoid and award lines, and what 4 made-up months say about them
+const outcome = (lines, list, more) => {
+  const trips = [1, 2, 3, 4].map((d) => trip(d, d, 1, 5)), s = setup(trips, lines, more), byId = Object.fromEntries(trips.map((t) => [t.id, t]));
+  return sim.outcome(s, list.map((m, i) => Object.assign({ full: true, group: 0, seed: i + 1, lines: [] }, m, { trips: (m.ids || []).map((id) => ({ trip: byId[id], line: 'pbs' })) })));
+};
+const share = (o) => o.lines.map((l) => l.share);
+
+test('share: the asked days that are off, the months with such a trip, how often an Avoid is honored', () => {
+  const st = (state) => [{ n: 1, kind: 'x', state }];
+  assert.deepStrictEqual(share(outcome([off(1, [1, 2])], [{ ids: [1, 2], lines: st('denied') }, { ids: [1], lines: st('partly') }, { ids: [3], lines: st('honored') }, { ids: [2], lines: st('partly') }])), [0.5]);
+  const award = [{ n: 1, kind: 'award', fits: (t) => t.id === '3' }], avoid = [{ n: 1, kind: 'avoid', fits: (t) => t.id === '3' }];
+  // the trip can come from another line, or be filled in by PBS: the pilot has it
+  assert.deepStrictEqual(share(outcome(award, [{ ids: [3], lines: st('gone') }, { ids: [1], lines: st('gone') }, { ids: [3], lines: st('awarded') }, { ids: [2], lines: st('no fit') }])), [0.5]);
+  // a clean-up Avoid below the Award lines is honored although such a trip is there from above
+  assert.deepStrictEqual(share(outcome(avoid, [{ ids: [3], lines: st('honored') }, { ids: [3], lines: st('honored') }])), [1]);
+});
+
+test('a line most months never get to has no share', () => {
+  const a = [{ n: 1, kind: 'award', fits: () => true }], late = { lines: [{ n: 1, kind: 'award', state: 'not reached' }] }, read = { ids: [1], lines: [{ n: 1, kind: 'award', state: 'awarded' }] };
+  assert.deepStrictEqual(share(outcome(a, [late, late, late, read])), [null]);
+  assert.deepStrictEqual(share(outcome(a, [late, read, read, read])), [0.75]);
+});
+
+test('the typical month comes first, the odd one last, one that is not full never', () => {
+  const m = (credit, more) => Object.assign({ credit }, more), o = outcome([], [m(6000), m(4500), m(4520), m(4540), m(4520, { full: false })]);
+  assert.strictEqual(o.months.length, 4);
+  assert.strictEqual(o.months[0].credit, 4540);
+  assert.strictEqual(o.months[3].credit, 6000);
+});
+
+// A made-up crew whose draws are known: trip 1 always goes at 0.2, trip 2 never, trip 3 at 0.6 in half of the draws
+const known = (first) => { const c = sim.crew([1, 2, 3].map((d) => trip(d, (first || 0) + d, 1, 5)), cat({ regularLines: 10 }), { first: first || 0, days: 5 }); for (let k = 0; k < sim.DRAWS; k++) c.draws[k] = Float64Array.of(0.2, 1, k % 2 ? 0.6 : 1); return c; };
+
+test('a trip\'s chance: the part of the draws in which it is still open at that place', () => {
+  const c = known(), at = (place) => [0, 1, 2].map((j) => sim.tripChance(c, j, place));
+  assert.deepStrictEqual([at(0.1), at(0.3), at(0.7)], [[1, 1, 1], [0, 1, 1], [0, 1, 0.5]]);
+});
+
+test('a day\'s chance: the formula of the numbers, Christmas on its own curve', () => {
+  const b = PB.simNumbers.dayChance.b, by = (v) => 1 / (1 + Math.exp(-v.reduce((a, x, i) => a + x * b[i], 0)));
+  const near = (a, x) => assert.ok(Math.abs(a - x) < 1e-9, a + ' ' + x);
+  // place 0.5 of 10 pilots: 5 left; day 2 has one open trip: pressure 0.2, day 0 none
+  const plain = sim.dayChance(known(), 0.5); near(plain[0], by([1, 0.5])); near(plain[2], by([1, 0.5, 0.2]));
+  // place 0.95: half a pilot left counts as one: pressure 1
+  near(sim.dayChance(known(), 0.95)[2], by([1, 0.95, 1, 0.5, 0.3, 0.15]));
+  const xmas = Date.UTC(2026, 11, 23) / 864e5, c = sim.dayChance(known(xmas), 0.95);
+  near(c[2], by([1, 0.95, 1, 0.5, 0.3, 0.15, 1, 1, 0.4]));
+});
+
+test('an Award\'s share is shown corrected, the others as they are', () => {
+  const o = outcome([{ n: 1, kind: 'award', fits: () => true }, off(2, [9])], [{ ids: [1], lines: [{ n: 1, state: 'awarded' }, { n: 2, state: 'honored' }] }]);
+  assert.deepStrictEqual(o.lines.map((l) => [l.share, l.shown]), [[1, 0.93], [1, 1]]);
+});
+
+test('the dot: one scale from red to green, the percentage to 5', () => {
+  const c = PB.chance;
+  assert.deepStrictEqual([0, 0.5, 1].map(c.color), ['rgb(196,32,38)', 'rgb(240,190,50)', 'rgb(22,130,72)']);
+  assert.notStrictEqual(c.color(0.6), c.color(0.65));
+  assert.deepStrictEqual([0.01, 0.31, 0.68, 0.99].map(c.percent), ['less than 5 %', 'about 30 %', 'about 70 %', 'more than 95 %']);
+  assert.deepStrictEqual([0.01, 0.3, 0.99].map(c.months), ['hardly any month', 'about 3 of 10 months', 'nearly every month']);
 });

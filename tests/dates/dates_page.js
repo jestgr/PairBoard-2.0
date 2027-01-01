@@ -40,7 +40,7 @@ function source() {
   const names = ['parseBPDate', 'localDKey', 'deriveBidPeriodFromMonth', 'getBidPeriodYearMonth', 'bidPeriodRange',
     'dateToKey', 'occurrenceDate', 'occurrenceDateKeys', 'packageDate', 'tripLength', 'bidDays', 'tripDayRule', 'tripEffective', 'computeOccurrences', 'commuteEarlyFrom', 'formatPairingDisplay', 'decToHHMM',
     'pairingCheckInMins', 'pairingCheckOutMins', 'lateNightMins', 'pairingLayovers', 'layoverOn', 'checkPairingPreAwardConflict',
-    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'extraSort', 'creditPerDay', 'renderPairingCalendar'];
+    'buildFavSlotMap', 'favConflictsOnDate', 'occurrenceDayLabel', 'applyFilters', 'senioritySort', 'extraSort', 'creditPerDay', 'renderPairingCalendar'];
   code = between('var DELTA_BID_SCHEDULE = {', 'function deriveBidPeriodFromMonth') +
     names.map(grab).join('\n') + '\n// ' +
     between('// FILTER MATCHING — does a pairing match', '// \'Dec 6\' for a') +
@@ -60,7 +60,7 @@ function load(state) {
     }, state),
     document: { getElementById: el },
     PB: { modules: { active: () => null }, bus: { on() {} } },
-    _favFilterActive: false, _paFilterActive: false, COMMUTE_MORNING_MINS: 300, COMMUTE_EARLY_DEFAULT: 120,
+    SENIORITY_SORTS: {}, _sort: 'number', _favFilterActive: false, _paFilterActive: false, COMMUTE_MORNING_MINS: 300, COMMUTE_EARLY_DEFAULT: 120,
     saveBidFilters() {}, renderTripList() {}, renderCalendar() {},
     isFavorite: (n) => c.appState.favorites.has(n), getFavoriteTier: () => 1, favPairingColor: () => 'c',
     els,

@@ -26,7 +26,7 @@ const rest = html.replace(BLOCK, '').split('\n');                 // the app wit
 // Every screen the menu shows (a hidden module, Settings, is not in the menu)
 const screens = [...html.matchAll(/PB\.modules\.register\(\{\s*id: '([^']+)',\s*title: '([^']+)',\s*icon: '[^']+',(\s*hidden: true)?/g)]
   .filter((m) => !m[3]).map((m) => m[1]);
-const sections = [['start', help.start], ...Object.entries(help.screens), ['good', help.good]];
+const sections = [['start', help.start], ...Object.entries(help.screens), ...help.about.map((a) => [a.id, a.lines]), ['good', help.good]];
 const lines = sections.flatMap(([where, list]) => list.map((l) => ({ where, ...l })));
 
 test('every screen in the menu has help, and help names no screen that is gone', () => {
@@ -124,4 +124,26 @@ test('every Rotation action is decided', () => {
 test('every ⋯ action is decided', () => {
   const acts = between('  var acts = {', '\n  };');
   decided([...acts.matchAll(/^    (\w+):/gm)].map((m) => m[1]), MENU, '⋯ menu');
+});
+
+// ── what a pilot who never saw My Bid's month must find ──
+const MUST = {
+  loop: ['＋', 'Slider', 'Typical month', 'Change one thing'],
+  lists: ['Standing', 'Current', 'New month', 'Copy', 'Gold edge'],
+  dots: ['Ring', 'Line', 'Day', 'Trip', 'Ranking dots'],
+  month: ['Three numbers', '↻', 'Tap a day', 'PBS filled this in', 'PBS forced this trip'],
+  limits: ['An estimate', 'Regular lines only', '⚠ at ⓘ'],
+  legal: ['Rest', 'Duty', 'Flying', 'Last month', 'Not a legality check'],
+};
+test('the month in My Bid is explained: no entry missing, the limits as the engine has them', () => {
+  for (const [id, names] of Object.entries(MUST)) {
+    const a = help.about.find((x) => x.id === id);
+    assert.ok(a && a.title, 'no help about ' + id);
+    assert.deepStrictEqual(names.filter((n) => !a.lines.some((l) => l.b === n)), [], id + ': missing');
+  }
+  const N = { }; new Function('PB', between('/* PB.simNumbers: start */', '/* PB.simNumbers: end */'))(N);
+  const L = N.simNumbers.legal, legal = Object.fromEntries(help.about.find((x) => x.id === 'legal').lines.map((l) => [l.b, l.t]));
+  assert.match(legal.Rest, new RegExp('in ' + L.within / 60 + '\\. PairBoard keeps ' + L.freeInRowMin / 60));
+  assert.match(legal.Duty, new RegExp(L.dutyMin / 60 + ' duty hours in ' + L.dutyWithin / 60));
+  assert.match(legal.Flying, new RegExp(L.flightMin / 60 + ' flight hours in ' + L.flightWithin / 60));
 });
