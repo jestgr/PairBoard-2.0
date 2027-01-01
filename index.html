@@ -2365,6 +2365,18 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sim-why { margin-bottom:8px; font-size:15px; line-height:1.4; }
 .sim-why summary { padding:11px 0; overflow-wrap:anywhere; cursor:pointer; }
 .sim-why p { margin:0 0 6px; color:var(--text-secondary); }
+/* The day picker */
+.day-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); margin:0 -14px; }
+.day-grid > b { font-size:12px; text-align:center; color:var(--text-secondary); }
+.day-grid button { position:relative; min-width:0; min-height:48px; padding:0; border:2px solid transparent; border-radius:10px; background:var(--bg-active) padding-box; color:var(--text-primary); font:inherit; font-size:16px; font-variant-numeric:tabular-nums; cursor:pointer; }
+.day-grid button[aria-pressed="true"] { background-color:var(--accent-fill); color:#fff; font-weight:700; }
+.day-grid button.day-in { opacity:.75; }
+.day-grid .day-after:not(:focus-visible) { outline:1px dashed var(--text-secondary); outline-offset:-3px; }
+.day-grid small { position:absolute; top:1px; left:0; right:0; font-size:10px; font-weight:400; }
+.day-grid sup { position:absolute; top:2px; right:4px; font-size:11px; line-height:1.2; }
+.day-grid i { position:absolute; bottom:4px; left:calc(50% - 4px); width:8px; height:8px; border-radius:50%; box-shadow:0 0 0 1px var(--bg-app); }
+.day-note { display:block; margin:6px 0 12px; font-size:13px; color:var(--text-secondary); }
+.day-old { margin-top:6px; }
 /* Behind a tap */
 .sim-sheet [hidden] { display:none; }
 .sim-sheet { display:grid; gap:12px; font-size:15px; line-height:1.45; }
@@ -5337,7 +5349,7 @@ PB.help = {
     { id: 'dots', title: 'Your chance', lines: [
       { b: 'Ring', t: 'fuller and greener: easier at your seniority. Empty: not needed.' },
       { b: 'Line', t: 'how often you get it. Tap it for the percentage.' },
-      { b: 'Day', t: 'hard days have a dot; the three dots show all.' },
+      { b: 'Day', t: 'hard days have a dot, also where you pick dates.' },
       { b: 'Trip', t: 'still there at your turn? Tap the ring.' },
       { b: 'Not the ranking', t: 'small dots next to the numbers compare trips.' }
     ] },
@@ -20775,6 +20787,34 @@ PB.bidHistory = function(app) {
     return days;
   }
 
+  // THE DAY PICKER: the bid period as a month calendar, wherever dates are picked. A trip can still be away after the last day: those days too, marked.
+  // o: { dates: [key] in the order tapped, ranked: show that order } or { start, end }; call: the function a tap calls with the day
+  function dayGrid(o, call) {
+    var longest = Math.max.apply(null, [1].concat(((window._appStateRef || {}).pairings || []).map(function(p) { return p.days || 1; })));
+    var end = getBidPeriodDays().length, days = getBidPeriodDays(longest - 1), odds = PB.simPage.dayOdds(), hard = false, list = o.dates || [o.start, o.end].filter(Boolean);
+    var tap = function(k) { return ' data-day="' + PB.escapeHtml(k) + '" onclick="window.' + call + '(\'' + PB.escapeHtml(k) + '\')"'; };
+    var cells = days.map(function(x, i) {
+      var k = x.dateKey, at = list.indexOf(k), within = !o.dates && o.start && o.end && o.start < k && k < o.end, p = i < end ? odds[k] : null, dot = p != null && p < 0.6;
+      if (dot) hard = true;
+      return '<button type="button"' + tap(k) + ' class="' + (within ? 'day-in' : '') + (i < end ? '' : ' day-after') + '" aria-pressed="' + (at >= 0 || !!within) + '" aria-label="' + PB.bidWords.date(k) + ', ' + PB.bid.dayName(x.dow) +
+        (o.ranked && at >= 0 ? ', number ' + (at + 1) : '') + (dot ? ', ' + PB.simPage.dayWord(p) : '') + (i < end ? '' : ', after the bid period') + '">' + (i === 0 || x.dayNum === 1 ? '<small>' + PB.bidWords.date(k).split(' ')[0] + '</small>' : '') + x.dayNum +
+        (o.ranked && at >= 0 ? '<sup>' + (at + 1) + '</sup>' : '') + (dot ? '<i style="background:' + PB.chance.color(p) + '"></i>' : '') + '</button>';
+    }).join('');
+    var shown = days.map(function(x) { return x.dateKey; });
+    return '<div class="day-grid">' + ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function(h) { return '<b aria-hidden="true">' + h + '</b>'; }).join('') + new Array((days.length ? days[0].dow : 0) + 1).join('<span></span>') + cells + '</div>' +
+      // dates of another month, from an older bid
+      list.filter(function(k) { return shown.indexOf(k) < 0; }).map(function(k) { return '<button type="button" class="btn btn--secondary day-old"' + tap(k) + '>' + PB.escapeHtml(PB.bid.pbsDate(k)) + ' ✕</button>'; }).join(' ') +
+      '<small class="day-note">' + [hard && 'Dot: hard to get off.', days.length > end && 'Dashed: after the bid period.'].filter(Boolean).join(' ') + '</small>';
+  }
+  // A range by two taps: the first day, then the last; a third starts again
+  function tapRange(o, k) {
+    if (!o.start || o.end) { o.start = k; o.end = ''; }
+    else if (k < o.start) { o.end = o.start; o.start = k; }
+    else o.end = k;
+  }
+  // The calendar is drawn again after a tap: the day keeps the focus
+  function dayFocus(k) { var b = document.querySelector('#pb-fb-body [data-day="' + k + '"]'); if (b) b.focus({ preventScroll: true }); }
+
   function preferOffWire() {
     wireSeg('fb-po');
     wireSeg('fb-mode');
@@ -20784,44 +20824,8 @@ PB.bidHistory = function(app) {
     function renderView() {
       var a = s.querySelector('[aria-pressed="true"]'); var v = a ? a.getAttribute('data-v') : 'dates';
       if (v === 'dates') {
-        var days = getBidPeriodDays();
-        var dowHeaders = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        var headerHtml = dowHeaders.map(function(h) {
-          return '<div style="text-align:center;font-size:10px;font-weight:700;color:var(--text-tertiary);padding-bottom:4px;">' + h + '</div>';
-        }).join('');
-
-        var paddingCells = days.length > 0 ? days[0].dow : 0;
-        var gridHtml = headerHtml;
-        for (var p = 0; p < paddingCells; p++) {
-          gridHtml += '<div></div>';
-        }
-
-        days.forEach(function(d) {
-          var isSel = window._poSelectedDates.has(d.dateKey);
-          var rank = isSel ? Array.from(window._poSelectedDates).indexOf(d.dateKey) + 1 : 0;
-          var activeStyle = isSel
-            ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;box-shadow:0 2px 6px rgba(37,99,235,0.3);'
-            : 'background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-subtle);';
-
-          gridHtml +=
-            '<button type="button" class="pb-chip" style="width:100%;min-height:44px;padding:4px 2px;flex-direction:column;justify-content:center;align-items:center;border-radius:6px;cursor:pointer;' + activeStyle + '" onclick="window.pbTogglePODate(\'' + d.dateKey + '\')">' +
-              '<div style="font-size:9px;opacity:0.75;line-height:1;">' + (rank ? '#' + rank : d.dowName) + '</div>' +
-              '<div style="font-size:13px;font-weight:700;line-height:1.2;">' + d.dayNum + '</div>' +
-              '<div style="font-size:8px;opacity:0.65;line-height:1;">' + d.monthName + '</div>' +
-            '</button>';
-        });
-
-        var tagsHtml = Array.from(window._poSelectedDates).map(function(d, i) {
-          return '<button type="button" class="pb-datablock-pill" style="font-size:11px;background:rgba(37,99,235,0.1);color:var(--accent);border:1px solid rgba(37,99,235,0.2);" title="Take this day out" onclick="window.pbTogglePODate(\'' + PB.escapeHtml(d) + '\')">' + (i + 1) + '. ' + PB.escapeHtml(PB.bid.pbsDate(d)) + ' ✕</button>';
-        }).join(' ');
-
-        b.innerHTML =
-          '<div class="field"><div class="field__label" style="margin-bottom:6px;">Tap Calendar Days to Select Off</div>' +
-            '<div style="display:grid;grid-template-columns:repeat(7, 1fr);gap:4px;margin-bottom:12px;background:var(--bg-surface);border:1px solid var(--border-subtle);padding:8px;border-radius:var(--r-md);">' + gridHtml + '</div>' +
-            '<div class="field__label">Selected Dates (in priority order)</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;min-height:24px;">' + (tagsHtml || '<span style="font-size:11px;color:var(--text-tertiary);">No dates selected yet. Tap days above to select.</span>') + '</div>' +
-          '</div>' +
-          '<button class="btn btn--primary" style="width:100%;margin-top:4px;" onclick="window.pbCommitPO(\'dates\')">' + (editTarget ? 'Save' : 'Add Prefer Off Filter') + '</button>';
+        b.innerHTML = dayGrid({ dates: Array.from(window._poSelectedDates), ranked: true }, 'pbTogglePODate') +
+          '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'dates\')">' + (editTarget ? 'Save' : 'Add Prefer Off Filter') + '</button>';
       } else if (v === 'dow') {
         var dows = [
           { val: 0, label: 'Sun' }, { val: 1, label: 'Mon' }, { val: 2, label: 'Tue' },
@@ -20845,11 +20849,8 @@ PB.bidHistory = function(app) {
           '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'dow\')">' + (editTarget ? 'Save' : 'Add Prefer Off DOW Filter') + '</button>';
       } else if (v === 'range') {
         b.innerHTML =
-          '<div class="field-row" style="display:flex;gap:10px;margin-bottom:12px;">' +
-            '<div class="field" style="flex:1;"><div class="field__label">Start Date</div><input type="date" class="input u-mono" id="fb-po-start" value="' + (poRange.start || '') + '"></div>' +
-            '<div class="field" style="flex:1;"><div class="field__label">End Date</div><input type="date" class="input u-mono" id="fb-po-end" value="' + (poRange.end || '') + '"></div>' +
-          '</div>' +
-          '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="fb-po-reverse"' + (poRange.reverse ? ' checked' : '') + ' style="margin-top:2px;">' +
+          '<div class="field__label" style="margin-bottom:6px;">' + (poRange.start && !poRange.end ? 'Now tap the last day' : 'Tap the first day, then the last') + '</div>' + dayGrid(poRange, 'pbPickPORange') +
+          '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="fb-po-reverse"' + (poRange.reverse ? ' checked' : '') + ' onchange="window.pbPORangeReverse(this.checked)" style="margin-top:2px;">' +
             '<span>Reverse Range Priority: PBS tries hardest to keep the last day off, not the first</span></label>' +
           '<button class="btn btn--primary" style="width:100%;" onclick="window.pbCommitPO(\'range\')">' + (editTarget ? 'Save' : 'Add Prefer Off Range Filter') + '</button>';
       }
@@ -20863,8 +20864,10 @@ PB.bidHistory = function(app) {
     if (!window._poSelectedDates) window._poSelectedDates = new Set();
     if (window._poSelectedDates.has(dKey)) window._poSelectedDates.delete(dKey);
     else window._poSelectedDates.add(dKey);
-    preferOffWire();
+    preferOffWire(); dayFocus(dKey);
   };
+  window.pbPickPORange = function(k) { tapRange(poRange, k); preferOffWire(); dayFocus(k); };
+  window.pbPORangeReverse = function(on) { poRange.reverse = on; };
 
   window.pbTogglePODow = function(dowVal) {
     if (!window._poSelectedDows) window._poSelectedDows = new Set();
@@ -20884,12 +20887,9 @@ PB.bidHistory = function(app) {
       if (dows.length === 0) { toast('Select at least one day of week', 'error'); return; }
       params.dows = dows;
     } else if (sub === 'range') {
-      var st = document.getElementById('fb-po-start').value;
-      var en = document.getElementById('fb-po-end').value;
-      if (!st || !en) { toast('Select start and end dates', 'error'); return; }
-      if (en < st) { toast('The end date is before the start date', 'error'); return; }
-      params.start = st; params.end = en;
-      if (document.getElementById('fb-po-reverse') && document.getElementById('fb-po-reverse').checked) params.reverse = true;
+      if (!poRange.start || !poRange.end) { toast('Tap the first and the last day', 'error'); return; }
+      params.start = poRange.start; params.end = poRange.end;
+      if (poRange.reverse) params.reverse = true;
     }
 
     commit({ type: 'prefer-off', subtype: sub, mode: 'avoid', params: params });
@@ -20925,7 +20925,7 @@ PB.bidHistory = function(app) {
   function layoverOnWire() {
     wireSegAll(['fb-mode', 'fb-lay-when', 'fb-lay-len']);
     document.getElementById('fb-lay-when').addEventListener('click', function(e) {
-      if (e.target.closest('.segmented__item')) { keepLayoverRange(); lay.when = modeVal('fb-lay-when'); layoverNightView(); }
+      if (e.target.closest('.segmented__item')) { lay.when = modeVal('fb-lay-when'); layoverNightView(); }
     });
     document.getElementById('fb-lay-len').addEventListener('click', layoverLengthView);
     layoverNightView(); layoverLengthView();
@@ -20935,11 +20935,6 @@ PB.bidHistory = function(app) {
     document.getElementById('fb-lay-times').style.display = op === 'any' ? 'none' : '';
     document.getElementById('fb-lay-t2').parentNode.style.display = op === 'range' ? '' : 'none';
   }
-  function keepLayoverRange() {
-    var a = document.getElementById('fb-lay-start'), b = document.getElementById('fb-lay-end');
-    if (a && b) { lay.start = a.value; lay.end = b.value; }
-  }
-
   function layoverNightView() {
     var el = document.getElementById('fb-lay-night'), html = '';
     var chip = function(call, on, text, more) {
@@ -20947,32 +20942,24 @@ PB.bidHistory = function(app) {
         (on ? 'background:var(--accent-fill);color:#ffffff;border-color:var(--accent-fill);font-weight:700;' : 'background:var(--bg-app);color:var(--text-primary);') + '" onclick="window.pbLayoverPick(' + call + ')">' + text + '</button>';
     };
     if (lay.when === 'dates') {
-      // a trip can still be away after the period's last day
-      var away = Math.max.apply(null, [1].concat(((window._appStateRef || {}).pairings || []).map(function(p) { return p.days || 1; }))) - 1;
-      var days = getBidPeriodDays(away), shown = days.map(function(d) { return d.dateKey; });
-      html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">' +
-        ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function(h) { return '<div style="text-align:center;font-size:10px;font-weight:700;color:var(--text-tertiary);">' + h + '</div>'; }).join('') +
-        new Array((days.length ? days[0].dow : 0) + 1).join('<div></div>') +
-        days.map(function(d) { return chip("'" + d.dateKey + "'", lay.dates.indexOf(d.dateKey) >= 0, d.dayNum + (d.dayNum === 1 || d === days[0] ? '<span style="font-size:8px;margin-left:2px;">' + d.monthName + '</span>' : '')); }).join('') + '</div>' +
-        // dates of another month, from an older bid
-        lay.dates.filter(function(d) { return shown.indexOf(d) < 0; }).map(function(d) { return chip("'" + PB.escapeHtml(d) + "'", true, PB.escapeHtml(PB.bid.pbsDate(d)) + ' ✕', 'margin-top:6px;padding:4px 10px;'); }).join(' ');
+      html = dayGrid(lay, 'pbLayoverPick');
     } else if (lay.when === 'dow') {
       html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function(d, i) { return chip(i, lay.dows.indexOf(i) >= 0, d); }).join('') + '</div>';
     } else if (lay.when === 'range') {
-      html = '<div class="field-row">' + [['start', 'First night'], ['end', 'Last night']].map(function(x) {
-        return '<div class="field"><div class="field__label">' + x[1] + '</div><input type="date" class="input u-mono" id="fb-lay-' + x[0] + '" value="' + lay[x[0]] + '"></div>'; }).join('') + '</div>';
+      html = '<div class="field__label" style="margin-bottom:6px;">' + (lay.start && !lay.end ? 'Now tap the last night' : 'Tap the first night, then the last') + '</div>' + dayGrid({ start: lay.start, end: lay.end }, 'pbLayoverPick');
     }
     el.innerHTML = html ? '<div style="margin-bottom:12px;">' + html + '</div>' : '';
   }
   window.pbLayoverPick = function(v) {
     var set = typeof v === 'number' ? lay.dows : lay.dates, i = set.indexOf(v);
-    if (i >= 0) set.splice(i, 1); else set.push(v);
+    if (lay.when === 'range') tapRange(lay, v);
+    else if (i >= 0) set.splice(i, 1);
+    else set.push(v);
     set.sort();
-    layoverNightView();
+    layoverNightView(); dayFocus(v);
   };
 
   window.pbCommitLayoverOn = function() {
-    keepLayoverRange();
     var bad = function(text) { toast(text, 'error'); }, params = {};
     var cities = document.getElementById('fb-lay-cities').value.toUpperCase().split(/[,\s]+/).filter(Boolean), op = modeVal('fb-lay-len');
     var wrong = cities.filter(function(c) { return !/^[A-Z]{3}$/.test(c); });
