@@ -2175,7 +2175,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .pb-tsf-filter-btn.has-filters { color: var(--pb-amber); }
 .pb-trips-main { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden; min-height: 0; }
 .pb-trips-toolbar {
-  display: flex;
+  display: flex; flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
@@ -2372,7 +2372,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sim-stats button { flex:1; min-width:0; min-height:56px; padding:4px 2px; border:0; border-radius:10px; background:none; color:inherit; font:inherit; text-align:center; cursor:pointer; }
 .sim-stats b { display:block; font-size:22px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .sim-stats b i { font-size:16px; font-style:normal; font-weight:400; color:var(--text-secondary); }
-.sim-stats small { font-size:13px; color:var(--text-secondary); }
+.sim-stats small { display:block; overflow-wrap:anywhere; font-size:13px; color:var(--text-secondary); }
 .sim-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px 0; padding:0 8px; }
 .sim-month > b { font-size:12px; text-align:center; color:var(--text-secondary); }
 .sim-day { min-height:56px; text-align:center; font-size:13px; color:var(--text-secondary); }
@@ -3507,8 +3507,8 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 39,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
-  build: '2026.12.31',
+  patch: 40,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  build: '2027.01.01',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }

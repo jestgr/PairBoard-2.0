@@ -471,3 +471,16 @@
 - **Four or more asked days read "usually 5 of 8 days off", fewer "off in about 7 of 10 months".** The percentage of a line is on its sheet (tap the line).
 - **The ring sits inside the trip number** on the card: the card's styles count the parts of that row.
 - **One function for the credit before the end of the bid period** (`creditUntil`), used by the card and the simulator.
+
+## 2027-01-01 — glance first, Standing and Current bid (task/brief-pairboard-bid-loop, v2.0.40) (opus)
+- **Current stays in `bidFilters`, Standing gets its own `bidStanding`, and `bidFor` holds the month Current is for.** An update so changes nothing: saved filters are Current, Standing is empty. An older version that reads the save still finds its filters.
+- **A bid line has an id**, so a changed line is "changed" and not "one new, one gone". A line that says the same as one in the other list takes its id.
+- **Current is replaced only when the month changes AND Standing has lines.** No month known yet (the first start after the update): it stays. The old Current comes back by a button in the import window or by Undo.
+- **Trip numbers are treated like dates: they stay in Current.** They change every month. An addition to the brief.
+- **The PBS options (credit window, stoppers …) are shared by both bids.** Alt: a set each — more to keep in step, nobody asked.
+- **"Another": the typical month first, the others shuffled with a fixed seed.** Sorted by how typical they are, a rare day off came last and looked impossible. Now a round shows a day off exactly as often as its sheet says.
+- **The day sheet has two figures**: the chance when asked first (the formula) and the count in the 40 months with the bid as it is. They differ on purpose, and say what each is.
+- **"Usually goes between" is the middle half of the 40 draws**, of the last departure that counts, turned back into seniority numbers. An unknown category: parts of the list, no made-up ranks.
+- **The ranking dots are off by default = behind the ring.** Who switched them on or off keeps that. Without a seniority there is no ring: a tap on a number still explains it.
+- **The count sheet runs the filter functions of the list itself, a line at a time.** Checked on 60 random bids: the last row is the list's count.
+- **Two columns from 760 to 840 and from 1000 wide, at least 600 high.** Between 841 and 999 the menu stands next to the page and leaves too little room for two.

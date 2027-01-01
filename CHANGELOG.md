@@ -118,3 +118,8 @@
 - 2026-12-31 — Seniority dots, red to green: on each line of My Bid, each day of the month, and ringed in front of the number on every trip card; words next to it, the percentage on a tap. Help: "Seniority dots" (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log -1 --format=%h --grep="^Seniority dots")"
 - 2026-12-31 — Trip card: "In Dec: credit …" counts a duty by the local date where its first flight leaves, the same rule as the simulated month (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log -1 --format=%h --grep="^Trip card: credit")"
 - 2026-12-31 — v2.0.38 → v2.0.39; checks and report (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log -1 --format=%h --grep="^v2.0.39")"
+- 2027-01-01 — Import says "imported" only when it is; a failed import leaves the old package (task/brief-pairboard-bid-loop) — roll back: git revert 009eae2
+- 2027-01-01 — My Bid at a glance: a ring, this month's result and arrows per line, a month with three numbers, the rest on a tap; Another in random order; Standing and Current bid; seniority and Undo on top of My Bid and Pairings (task/brief-pairboard-bid-loop) — roll back: git revert c537835
+- 2027-01-01 — Dates are picked in a month calendar, hard days dotted (task/brief-pairboard-bid-loop) — roll back: git revert 7d95846
+- 2027-01-01 — Trip card: the chance as a ring, the ranking dots behind it; Pairings: what each line takes away, headings, three sorts by seniority; two columns on a tablet (task/brief-pairboard-bid-loop) — roll back: git revert dcab5f7
+- 2027-01-01 — v2.0.39 → v2.0.40; toolbar wraps on a phone on its side; checks and report (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log --format=%h -1 --grep='^v2.0.40')"
