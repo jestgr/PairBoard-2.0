@@ -6248,7 +6248,11 @@ PB.helpCard = (function() {
     if (leg.noTimes && (leg.depLocal == null || leg.arrLocal == null)) {
       what.push(leg.depLocal == null && leg.arrLocal == null ? 'no times read' : leg.depLocal == null ? 'no takeoff time' : 'no landing time');
     }
-    return what.length ? (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
+    return what.length ? (leg.flight ? leg.flight + ' ' : leg.noHeader ? 'Flight ' + (F.legs.indexOf(leg) + 1) + ', ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
+  }
+  // On the leg itself: what wasn't read, and what was filled in for it
+  function legNote(leg) {
+    return [leg.depFilled ? 'From ' + leg.depApt + ': filled in, where the flight before it lands.' : '', legMissing(leg)].filter(Boolean).join(' ');
   }
   // Another leg: the times typed for the one before don't go with it
   function chooseLattLeg(i) {
@@ -6336,7 +6340,7 @@ PB.helpCard = (function() {
       function airport(end) {
         var code = leg[end + 'Apt'] || '?';
         return !bad[end] ? escapeHtml(code) : '<input class="input input--mono f117-leg-apt" id="f117-leg-' + end + 'Apt-' + i + '" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="' +
-          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' value="' + escapeHtml(code) + '">';
+          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' placeholder="?" value="' + (code === '?' ? '' : escapeHtml(code)) + '">';
       }
       function fill(end, raw, local) {
         return '<input class="input input--mono f117-leg-time" id="f117-leg-' + end + '-' + i + '" placeholder="HHMM" maxlength="5" aria-label="' +
@@ -6357,7 +6361,7 @@ PB.helpCard = (function() {
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
         (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
-        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legMissing(leg)) + '</div>' : '') +
+        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legNote(leg)) + '</div>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -6497,7 +6501,7 @@ PB.helpCard = (function() {
       var done = function() {
         placeLegs(F.legs);
         saveState();
-        $('f117-leg-note-' + i).textContent = legMissing(leg);
+        $('f117-leg-note-' + i).textContent = legNote(leg);
         $('f117-latt-block').value = lattBlockText();
         recalc(root);
       };
@@ -6505,11 +6509,23 @@ PB.helpCard = (function() {
         if (!leg.badApt || !leg.badApt[end]) return;
         bind('f117-leg-' + end + 'Apt-' + i, 'change', function(e) {
           var code = e.target.value.trim().toUpperCase() || '?', before = leg[end + 'Apt'];
-          e.target.value = leg[end + 'Apt'] = code;
+          leg[end + 'Apt'] = code;
+          e.target.value = code === '?' ? '' : code;
+          if (end === 'dep') leg.depFilled = false;
           if (aptRead(code)) e.target.removeAttribute('aria-invalid'); else e.target.setAttribute('aria-invalid', 'true');
           if (i === 0 && end === 'dep' && F.depApt === before) $('f117-depApt').value = F.depApt = code;      // the report's airport came from here
           var option = root.querySelector('#f117-latt-leg option[value="' + i + '"]');
           if (option) option.textContent = (i + 1) + '. ' + legName(leg);
+          // the next flight has no header either: it leaves from here
+          var next = F.legs[i + 1];
+          if (end === 'arr' && next && next.noHeader && aptRead(code) && (next.depApt === '?' || next.depFilled)) {
+            next.depApt = code; next.depFilled = true;
+            $('f117-leg-depApt-' + (i + 1)).value = code;
+            $('f117-leg-depApt-' + (i + 1)).removeAttribute('aria-invalid');
+            $('f117-leg-note-' + (i + 1)).textContent = legNote(next);
+            option = root.querySelector('#f117-latt-leg option[value="' + (i + 1) + '"]');
+            if (option) option.textContent = (i + 2) + '. ' + legName(next);
+          }
           done();
         });
       });
@@ -6596,7 +6612,7 @@ PB.helpCard = (function() {
     window.pbCloseFar117PasteModal();
 
     window._f117LastOcrText = txt;
-    var parsed = parseEzioText(txt);
+    var parsed = parseEzioText(txt, true);
     if (!parsed) return;
     clearDuty();
 
@@ -6637,14 +6653,18 @@ PB.helpCard = (function() {
   function readCard() {
     if (!_read) return '';
     var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
-    var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
+    var facts = [report && 'Report ' + report, date && 'Date ' + date, n && (got.legs[0].depApt === '?' ? 'Departure airport not read' : 'From ' + got.legs[0].depApt),
       n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    var bare = F.legs.filter(function(l) { return l.noHeader && !(aptRead(l.depApt) && aptRead(l.arrApt)); }).length;
+    var doubt = [bare && bare + ' flight' + (bare === 1 ? ' without its header: add its' : 's without their headers: add their') + ' airports.',
+      got.stray.length && 'Not used, it belongs to no flight: ' + got.stray.join(' · ')].filter(Boolean);
     var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text, fewer = F.legs.length < n;     // legs taken out: reading it again brings them back
     return '<div class="card f117-read" id="f117-read-card">' +
       '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
         '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
       '<div class="card__body" style="padding:12px 16px;">' +
         '<div class="u-mono" style="font-size:12px;">' + escapeHtml(facts) + '</div>' +
+        doubt.map(function(d) { return '<p class="f117-read-none">' + escapeHtml(d) + '</p>'; }).join('') +
         '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
           'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
         '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
@@ -6682,17 +6702,17 @@ PB.helpCard = (function() {
   // Duty text → legs with local and Z times.
   function legsFrom(parsed) {
     return placeLegs(parsed.legs.map(function(leg) {
-      return {
+      return Object.assign(leg.noHeader ? { noHeader: true, depFilled: !!leg.depFilled, depRaw: leg.depLocalHHMM || '', arrRaw: leg.arrLocalHHMM || '' } : {}, {
         flight:    leg.flight,
-        noTimes:   !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
-        badApt:    { dep: !aptRead(leg.depApt), arr: !aptRead(leg.arrApt) },      // the pilot can correct them
+        noTimes:   leg.noHeader ? !leg.depLocalHHMM || !leg.arrLocalHHMM : !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
+        badApt:    { dep: !aptRead(leg.depApt) || !!leg.depFilled, arr: !aptRead(leg.arrApt) },      // the pilot can correct them
         depApt:    leg.depApt,
         arrApt:    leg.arrApt,
         depLocal:  leg.depLocalHHMM ? (parseInt(leg.depLocalHHMM.slice(0,2))*60 + parseInt(leg.depLocalHHMM.slice(2,4))) : null,
         arrLocal:  leg.arrLocalHHMM ? (parseInt(leg.arrLocalHHMM.slice(0,2))*60 + parseInt(leg.arrLocalHHMM.slice(2,4))) : null,
         blockMins: leg.blockMins || 0,
         isDH:      !!leg.isDH
-      };
+      });
     }));
   }
 
@@ -6751,10 +6771,12 @@ PB.helpCard = (function() {
   // Parse Ezio's Family duty-period screenshot OCR text into structured data.
   // Tesseract reads 2-column layout as interleaved lines, so we search the
   // full text blob by regex rather than line-by-line.
+  // Second argument true: also the flights whose header line wasn't read (Dep / Arr / Blk lines that belong to no header). The page always asks for them.
   function parseEzioText(text) {
+    var all = arguments[1] === true;
     var result = {
       schedReport: null, actualReport: null, dateStr: null,
-      legs: [], warnings: []
+      legs: [], warnings: [], stray: []                // stray: a single Dep / Arr / Blk line that belongs to no flight
     };
 
     function cleanDigits(str) {
@@ -6842,34 +6864,136 @@ PB.helpCard = (function() {
       return null;
     }
 
+    var lost = all ? findLost() : [];
+    var found = [];                                    // flights in the order of the text
     headers.forEach(function(hdr, i) {
       var nextPos = i + 1 < headers.length ? headers[i+1].pos : null;
-      var section = text.slice(hdr.pos, nextPos || text.length);
-      var dep = firstAfter(allDeps, hdr.pos, nextPos);
-      var arr = firstAfter(allArrs, hdr.pos, nextPos);
-      var blk = firstAfter(allBlks, hdr.pos, nextPos);
-      var isDH = /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section);
+      var ends = nextPos;                              // its own lines end where a flight without a header begins
+      lost.forEach(function(l) { if (l.pos > hdr.pos && (ends == null || l.pos < ends)) ends = l.pos; });
+      var section = text.slice(hdr.pos, ends || text.length);
+      var dep = firstAfter(allDeps, hdr.pos, ends);
+      var arr = firstAfter(allArrs, hdr.pos, ends);
+      var blk = firstAfter(allBlks, hdr.pos, ends);
 
       // no times: still a flight, unless the same one stands somewhere else too (a list above the details)
       var again = function(h, k) {
-        if (k === i || h.flight !== hdr.flight) return false;
-        var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
-        if (!(sameFrom && sameTo) && !(sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) && !(sameTo && !(clean(h.depApt) && clean(hdr.depApt)))) return false;
+        if (k === i || !sameFlight(h, hdr)) return false;
         var to = k + 1 < headers.length ? headers[k+1].pos : null;
         return k < i || !!(firstAfter(allDeps, h.pos, to) || firstAfter(allArrs, h.pos, to));
       };
       if (dep || arr || (hdr.sure && !headers.some(again))) {
-        result.legs.push({
+        found.push({ pos: hdr.pos, leg: {
           flight: hdr.flight,
           depApt: hdr.depApt,
           arrApt: hdr.arrApt,
           depLocalHHMM: dep ? dep.val : null,
           arrLocalHHMM: arr ? arr.val : null,
           blockMins: blk ? (parseInt(blk.m[1])*60 + parseInt(blk.m[2])) : null,
-          isDH: isDH
-        });
+          isDH: deadhead(section)
+        } });
       }
     });
+    if (lost.length) addLost();
+    result.legs = found.map(function(f) { return f.leg; });
+
+    function deadhead(section) { return /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section); }
+    function sameFlight(h, hdr) {
+      if (h.flight !== hdr.flight) return false;
+      var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
+      return (sameFrom && sameTo) || (sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) || (sameTo && !(clean(h.depApt) && clean(hdr.depApt)));
+    }
+
+    // Dep / Arr / Blk lines that belong to no header, one entry per flight. A flight prints them in this order, each once:
+    // one that is there already starts the next flight, and so does a Dep after an Arr, or after a Blk when another Blk follows.
+    function findLost() {
+      var kinds = ['dep', 'arr', 'blk'], lines = [], groups = [], m;
+      var lineRe = /(^|[^A-Za-z])(Dep|Arr|Blk)(\s*[-–:]+\s*|\s*(?=[0-9]))/gi;
+      while ((m = lineRe.exec(text)) !== null) {
+        var rest = text.slice(lineRe.lastIndex, lineRe.lastIndex + 5), kind = kinds.indexOf(m[2].toLowerCase()), val = null;
+        if (kind === 2) { var b = rest.match(/^(\d{1,2})[:.]([0-5]\d)/); val = b ? +b[1] * 60 + +b[2] : null; }
+        else {
+          var t = cleanDigits((rest.match(/^[0-9IliOoSZ]{4}/) || [''])[0]);
+          val = /\d.*\d/.test(rest) && /^([01]\d|2[0-3])[0-5]\d$/.test(t) ? t : null;
+        }
+        lines.push({ pos: m.index + m[1].length, kind: kind, val: val });
+      }
+      var headerBefore = function(pos) { var n = -1; headers.forEach(function(h, i) { if (h.pos < pos) n = i; }); return n; };
+      // Lines under the last flight of a list are its own only when it doesn't stand below again with times of its own
+      var listEnd = function(i) {
+        var timesIn = function(k) { var to = k + 1 < headers.length ? headers[k+1].pos : null; return firstAfter(allDeps, headers[k].pos, to) || firstAfter(allArrs, headers[k].pos, to); };
+        return i > 0 && !timesIn(i - 1) && headers.some(function(h, k) { return k > i && sameFlight(h, headers[i]) && timesIn(k); });
+      };
+      lines.forEach(function(l, n) {
+        var g = groups[groups.length - 1], under = headerBefore(l.pos);
+        var ownBlk = function() {                      // this Dep has a Blk of its own below
+          for (var k = n + 1; k < lines.length && lines[k].kind && headerBefore(lines[k].pos) === under; k++) if (lines[k].kind === 2) return true;
+          return false;
+        };
+        if (!g || g.under !== under || g.has[l.kind] || (l.kind === 0 && (g.has[1] || (g.has[2] && ownBlk())))) {
+          g = { under: under, first: !groups.length || groups[groups.length - 1].under !== under, has: {}, at: l.pos, vals: [null, null, null], count: 0 };
+          groups.push(g);
+        }
+        g.has[l.kind] = true; g.vals[l.kind] = l.val; g.count++; g.end = l.pos;
+      });
+      var isLost = function(g) { return g.under < 0 || !g.first || listEnd(g.under); };
+      // the same lines once more are not another flight
+      var twin = function(g, k) {
+        return groups.some(function(o, n) {
+          if (n === k || (isLost(o) && n > k)) return false;
+          var same = 0;
+          for (var x = 0; x < 3; x++) if (g.vals[x] != null) { if (o.vals[x] !== g.vals[x]) return false; same++; }
+          return same >= 2 || (g.count === 1 && same === 1 && !g.has[2]);      // the same block alone proves nothing
+        });
+      };
+      var out = [];
+      groups.forEach(function(g, k) {
+        if (!isLost(g) || twin(g, k) || g.vals.every(function(v) { return v == null; })) return;
+        // one line alone is a flight only where the picture is cut off: above everything, or a takeoff at the very end
+        var cutTop = k === 0 && g.under < 0 && !/Rpt/i.test(text.slice(0, g.at)), cutEnd = k === groups.length - 1 && g.has[0];
+        if (g.count < 2 && !cutTop && !cutEnd) { result.stray.push(text.slice(g.at).split('\n')[0].trim().slice(0, 40)); return; }
+        // what is left of its header line is its own: the last line before its times that is no other known line
+        var from = k ? groups[k-1].end : 0, pos = g.at, at = g.at;
+        if (g.under >= 0) from = Math.max(from, headers[g.under].end);
+        text.slice(from, g.at).split('\n').forEach(function(line, n, a) {
+          var start = at === g.at && n === 0 ? from : at;
+          at = start + line.length + 1;
+          if (n > 0 && n < a.length - 1 && /[A-Za-z0-9]/.test(line) && !/Confirmation|Gate|Eqp|Ship|M\/?U|Turn|Rpt|Hotel|^\W*(Deadhead|DH)\W*$/i.test(line)) pos = start;
+        });
+        out.push({ pos: pos, vals: g.vals, under: g.under, end: g.end });
+      });
+      return out;
+    }
+
+    function addLost() {
+      lost.forEach(function(l) {
+        var to = text.length;
+        headers.concat(lost).forEach(function(h) { if (h.pos > l.pos && h.pos < to) to = h.pos; });
+        found.push({ pos: l.pos, lost: true, leg: { flight: '', depApt: '?', arrApt: '?', depLocalHHMM: l.vals[0], arrLocalHHMM: l.vals[1], blockMins: l.vals[2],
+          isDH: deadhead(text.slice(l.pos, to)), noHeader: true } });
+      });
+      found.sort(function(a, b) { return a.pos - b.pos; });
+      // A list above the details names them: as many flights without times as times without a flight are the same ones, in order
+      var bare = found.filter(function(f) { return !f.lost && !f.leg.depLocalHHMM && !f.leg.arrLocalHHMM && f.pos < lost[0].pos; });
+      if (bare.length && bare.length === lost.length && listed(bare)) {
+        found.filter(function(f) { return f.lost; }).forEach(function(f, n) {
+          var b = bare[n].leg;
+          f.leg.flight = b.flight; f.leg.depApt = b.depApt; f.leg.arrApt = b.arrApt; f.leg.isDH = f.leg.isDH || b.isDH;
+          delete f.leg.noHeader;
+        });
+        found = found.filter(function(f) { return bare.indexOf(f) < 0; });
+      }
+      // the flight leaves from where the one before it landed; where it goes isn't known
+      found.forEach(function(f, n) {
+        var before = n && found[n-1].leg.arrApt;
+        if (f.leg.noHeader && clean(before)) { f.leg.depApt = before; f.leg.depFilled = true; }
+      });
+    }
+    // It is a list for certain when one of its other flights stands in the details again
+    function listed(bare) {
+      var firstTime = Math.min.apply(null, allDeps.concat(allArrs).map(function(x) { return x.pos; }));
+      return bare.every(function(f) { return f.pos < firstTime; }) &&
+        headers.some(function(h, i) { return h.pos < firstTime && headers.some(function(o, k) { return k > i && o.pos > firstTime && sameFlight(o, h); }); });
+    }
 
     return result;
   }
@@ -6949,7 +7073,7 @@ PB.helpCard = (function() {
 
     // Clear previous inputs before populating from new screenshot
     clearDuty();
-    var parsed = parseEzioText(text);
+    var parsed = parseEzioText(text, true);
     var applied = [];
 
     // Report time
@@ -7351,8 +7475,8 @@ PB.helpCard = (function() {
     var out = '';
     if (u.list.length) {
       out += box('var(--danger)', 'var(--danger-bg)', u.list.map(function(x) {
-        return '<div style="margin-bottom:6px;"><b>Time zone of ' + escapeHtml(x.code) + ' unknown.</b> ' + escapeHtml(x.text) + '</div>';
-      }).join('') + '<button class="btn btn--primary btn--sm f117-set-zone">Set time zone</button>');
+        return '<div style="margin-bottom:6px;"><b>' + (x.code === '?' ? 'Departure airport not read.' : 'Time zone of ' + escapeHtml(x.code) + ' unknown.') + '</b> ' + escapeHtml(x.text) + '</div>';
+      }).join('') + (u.list.every(function(x) { return x.code === '?'; }) ? '' : '<button class="btn btn--primary btn--sm f117-set-zone">Set time zone</button>'));
     }
     if (u.noBase) {
       out += box('var(--info)', 'var(--bg-subtle)', 'No base city filled in: the table is read with the time of ' + escapeHtml(u.noBase) + '.');
@@ -7362,7 +7486,7 @@ PB.helpCard = (function() {
   }
   function wireUnsure(host, root, r) {
     host.querySelectorAll('.f117-set-zone').forEach(function(b) {
-      b.addEventListener('click', function() { promptUnknownAirports(r.unsure.list.map(function(x) { return x.code; }), root); });
+      b.addEventListener('click', function() { promptUnknownAirports(r.unsure.list.map(function(x) { return x.code; }).filter(function(c) { return c !== '?'; }), root); });
     });
   }
 
