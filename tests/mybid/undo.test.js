@@ -70,6 +70,17 @@ test('a line that came in from Pairings can be taken back too', () => {
   assert.strictEqual(s.bid, 'start');
 });
 
+test('each step brings back the list it was made on; a v2.0.39 history gets no step of its own', () => {
+  const store = { x: JSON.stringify({ of: 'NYC Dec', seen: 'written the old way', steps: [{ text: 'added a line', bid: 'zero' }] }) }, shown = [];
+  let list = 'std', bid = 'start';
+  const past = PB.bidHistory({ of: () => 'NYC Dec', bid: () => bid, on: () => list, setBid: (t, on) => { bid = t; shown.push(on); }, setTrip() {}, read: () => JSON.parse(store.x), write: (x) => { store.x = JSON.stringify(x); } });
+  assert.strictEqual(past.count(), 1); past.look();
+  assert.strictEqual(past.count(), 1);
+  past.change('copied', () => { bid = 'one'; }); list = 'cur'; past.change('moved', () => { bid = 'two'; });
+  while (past.count()) past.undo();
+  assert.deepStrictEqual([shown, bid], [['cur', 'std', undefined], 'zero']);
+});
+
 test('a question answered after the change belongs to it', () => {
   const s = page({});
   s.set('added a condition', 'one'); s.set('added a line', 'two'); s.past.join('added both');
@@ -80,8 +91,8 @@ test('a question answered after the change belongs to it', () => {
 
 test('every place that changes the bid goes through it', () => {
   const page = html.slice(html.indexOf('// FILTER BUILDER — Avoid/Award mode filters'));
-  for (const name of ['pbMoveFilter', 'pbRemoveFilter', 'pbClearFilters', 'pbImportFilters', 'pbLineMode', 'pbSplitLine', 'pbLineAbove']) {
+  for (const name of ['pbMoveFilter', 'pbRemoveFilter', 'pbClearFilters', 'pbImportFilters', 'pbLineMode', 'pbSplitLine', 'pbLineAbove', 'pbCopyLine', 'pbCopyAll', 'pbStartOver']) {
     const at = page.indexOf('window.' + name + ' = ');
-    assert.ok(at > 0 && /changeBid\(/.test(page.slice(at, at + 1800)), name);
+    assert.ok(at > 0 && /(changeBid|past\.change)\(/.test(page.slice(at, at + 900)), name);
   }
 });

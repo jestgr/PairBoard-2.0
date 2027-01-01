@@ -6,9 +6,9 @@ Brief: BRIEF-pairboard-bid-look (Office Manager, 2027-01-01). Branch `task/brief
 Every fact stays, but behind a tap: My Bid and Pairings read at a glance. A Standing bid kept from month to month, a Current one to play with. "Another" shows all 40 months fairly.
 
 ## Done when
-- [ ] 9 Import: "imported" only when it is; a failed import leaves the old package
-- [ ] 4 Standing and Current bid: data, switch, copy, new bid period, undo, backup
-- [ ] 1, 2, 3 Top bar, My Bid at a glance, Another in random order, day sheet with two figures
+- [x] 9 Import: "imported" only when it is; a failed import leaves the old package
+- [x] 4 Standing and Current bid: data, switch, copy, new bid period, undo, backup
+- [x] 1, 2, 3 Top bar, My Bid at a glance, Another in random order, day sheet with two figures
 - [ ] 5 Day picker: a month calendar
 - [ ] 6 Trip card: ring, ranking dots behind it
 - [ ] 7 Pairings: count with reasons, headings, sorts by seniority
