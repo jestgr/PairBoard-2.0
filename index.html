@@ -3507,13 +3507,125 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 40,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 41,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2027.01.01',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
 };
 
+/* PB.readablePicture: start */
+// A screenshot as the text reader likes it: dark text on white. Light text on a dark or coloured ground (the flight headers,
+// dark mode) is turned round, and what isn't text in a header (icon, logo) is taken out of it.
+// → the new picture, or null when there is no such ground in it: then it is read as it is.
+PB.readablePicture = function(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) return Promise.resolve(null);
+  return new Promise(function(resolve) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onerror = function() { URL.revokeObjectURL(url); resolve(null); };
+    img.onload = function() {
+      URL.revokeObjectURL(url);
+      try {
+        var k = Math.min(1, 1600 / img.width), canvas = document.createElement('canvas');      // never larger: that reads worse
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (!PB.darkOnWhite(data.data, canvas.width, canvas.height)) return resolve(null);
+        ctx.putImageData(data, 0, 0);
+        canvas.toBlob(resolve, 'image/png');
+      } catch (e) { PB.log.warn('Screenshot not prepared', { error: String(e) }); resolve(null); }
+    };
+    img.src = url;
+  });
+};
+// The pixels (RGBA) turned into grey, in place. false: no dark or coloured ground, nothing changed.
+PB.darkOnWhite = function(px, w, h) {
+  var COLS = 2, cw = Math.ceil(w / COLS), L = new Uint8Array(w * h), most = new Uint8Array(COLS * h), ground = new Uint8Array(COLS * h), i, j, x, y, c, dark = 0;
+  for (i = 0, j = 0; j < L.length; i += 4, j++) L[j] = (px[i] * 77 + px[i+1] * 150 + px[i+2] * 29) >> 8;
+  // The ground of each row, in two halves (a header may fill only one of them on a tablet): its most frequent brightness
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var count = new Uint16Array(34), best = 1;
+    for (x = c * cw; x < Math.min(w, (c + 1) * cw); x++) count[(L[y * w + x] >> 3) + 1]++;
+    var heap = function(n) { return count[n-1] + 2 * count[n] + count[n+1]; };      // a JPEG spreads a colour over its neighbours
+    for (i = 2; i < 33; i++) if (heap(i) > heap(best)) best = i;
+    most[y * COLS + c] = best * 8 - 4;
+  }
+  // A row through the bars of large letters can have more letter than ground: the middle value of the rows around it counts
+  var around = Math.max(3, Math.round(w / 140));
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var vals = [];
+    for (i = Math.max(0, y - around); i <= Math.min(h - 1, y + around); i++) vals.push(most[i * COLS + c]);
+    vals.sort(function(a, b) { return a - b; });
+    ground[y * COLS + c] = vals[vals.length >> 1];
+    if (ground[y * COLS + c] < 200) dark++;
+  }
+  if (dark < 12) return false;
+  // A header that ends a little past the middle: its ground goes on into the other half, as far as its colour does
+  var from = new Uint16Array(COLS * h), to = new Uint16Array(COLS * h);
+  for (y = 0; y < h; y++) {
+    from[y * COLS] = 0; to[y * COLS] = from[y * COLS + 1] = cw; to[y * COLS + 1] = w;
+    var g0 = ground[y * COLS], g1 = ground[y * COLS + 1], near = Math.min(12, Math.abs(g0 - g1) / 2);
+    if (near <= 4) continue;
+    var reach = function(g, step) {
+      var end = step > 0 ? cw : cw - 1, start = end;
+      for (var q = end; q >= 0 && q < w && Math.abs(q - end) < w / 25; q += step) if (Math.abs(L[y * w + q] - g) <= near) end = q;
+      return end === start ? cw : step > 0 ? end + 1 : end;
+    };
+    var right0 = g0 < 200 ? reach(g0, 1) : cw, left1 = g1 < 200 ? reach(g1, -1) : cw;
+    if (right0 > cw && left1 === cw) to[y * COLS] = from[y * COLS + 1] = right0;
+    else if (left1 < cw && right0 === cw) to[y * COLS] = from[y * COLS + 1] = left1;
+  }
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var g = ground[y * COLS + c], gain = 255 / Math.max(g, 255 - g);
+    if (g < 200) for (j = y * w + from[y * COLS + c]; j < y * w + to[y * COLS + c]; j++) L[j] = Math.max(0, 255 - Math.round(Math.abs(L[j] - g) * gain));
+  }
+  // Halves and rows next to each other with the same ground are one area; a low dark one may be a flight header
+  var seen = new Uint8Array(COLS * h);
+  for (i = 0; i < seen.length; i++) {
+    if (seen[i] || ground[i] >= 200) continue;
+    var todo = [i], top = h, end = 0, left = COLS, right = 0;
+    seen[i] = 1;
+    while (todo.length) {
+      var at = todo.pop(), row = Math.floor(at / COLS), col = at % COLS;
+      top = Math.min(top, row); end = Math.max(end, row + 1); left = Math.min(left, col); right = Math.max(right, col + 1);
+      [col > 0 && at - 1, col < COLS - 1 && at + 1, row > 0 && at - COLS, row < h - 1 && at + COLS].forEach(function(n) {
+        if (n !== false && !seen[n] && ground[n] < 200 && Math.abs(ground[n] - ground[at]) <= 8) { seen[n] = 1; todo.push(n); }
+      });
+    }
+    var mid = (top + end) >> 1;
+    if (end - top >= 20 && end - top <= w * 0.25) cleanHeader(from[mid * COLS + left], to[mid * COLS + right - 1], top, end);
+  }
+  for (i = 0, j = 0; j < L.length; i += 4, j++) px[i] = px[i+1] = px[i+2] = L[j];
+  return true;
+
+  // One line of text between top and end: everything that is no letter goes. More lines: no header, it stays as it is.
+  function cleanHeader(x0, x1, top, end) {
+    var bw = x1 - x0, bh = end - top, been = new Uint8Array(bw * bh), out = [], first = bh, last = -1;
+    for (var s = 0; s < been.length; s++) {
+      if (been[s] || L[(top + Math.floor(s / bw)) * w + x0 + s % bw] >= 140) continue;
+      var stack = [s], box = [bw, bh, 0, 0];                       // one blob of ink
+      been[s] = 1;
+      while (stack.length) {
+        var p = stack.pop(), px0 = p % bw, py = Math.floor(p / bw);
+        box = [Math.min(box[0], px0), Math.min(box[1], py), Math.max(box[2], px0), Math.max(box[3], py)];
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var nx = px0 + dx, ny = py + dy, n = ny * bw + nx;
+          if (nx < 0 || ny < 0 || nx >= bw || ny >= bh || been[n] || L[(top + ny) * w + x0 + nx] >= 140) continue;
+          been[n] = 1; stack.push(n);
+        }
+      }
+      if (box[3] - box[1] + 1 > bh * 0.6 || box[1] <= 1 || box[3] >= bh - 2) out.push(box);
+      else if (!out.some(function(o) { return box[0] >= o[0] && box[2] <= o[2]; })) { first = Math.min(first, box[1]); last = Math.max(last, box[3]); }
+    }
+    if (last < 0 || last - first + 1 > bh * 0.65) return;
+    out.forEach(function(o) {
+      for (var yy = 0; yy < bh; yy++) for (var xx = Math.max(0, o[0] - 2); xx < Math.min(bw, o[2] + 3); xx++) L[(top + yy) * w + x0 + xx] = 255;
+    });
+  }
+};
+/* PB.readablePicture: end */
 /* PB.readTime: start */
 // The one reader for times a pilot types → minutes, or null when it can't be read (the caller then gives no result).
 // A dot or colon separates hours and minutes, always two digits of minutes: ".45" = 0:45, "5.30" = 5:30; "5.75" and "5.5" are refused.
@@ -5332,7 +5444,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'start within 14 hours. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'fill it in. Legs read in part count: add airports; ✕ removes.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -6838,11 +6950,20 @@ PB.helpCard = (function() {
         headers.push({ depApt: from, arrApt: to, pos: at, flight: hm[2] + cleanDigits(hm[3]), sure: true });
       }
     }
+    // "DLO00L : ATL-MCO", a flight number read as letters: with a digit in it and two airports the app knows
+    var numRe = /(^|[^A-Za-z0-9])([A-Z]{2})\s*([0-9IOL|]{2,4})(\s*[:.]?\s*)([A-Z]{3})(\s*[-–]?\s*)([A-Z]{3})(?![A-Za-z0-9])/gi;
+    while ((hm = numRe.exec(text)) !== null) {
+      var a1 = hm[5].toUpperCase(), a2 = hm[7].toUpperCase(), p1 = hm.index + hm[1].length, p2 = numRe.lastIndex;
+      if (/\d/.test(hm[3]) && (hm[4].indexOf(':') >= 0 || /[-–]/.test(hm[6])) && a1 !== a2 && typeof APTTZ !== 'undefined' && APTTZ.known(a1) && APTTZ.known(a2) &&
+          !reservedWords.includes(a1) && !reservedWords.includes(a2) && !headers.some(function(h) { return h.pos < p2 && h.end > p1; })) {
+        headers.push({ depApt: a1, arrApt: a2, pos: p1, end: p2, flight: hm[2].toUpperCase() + cleanDigits(hm[3].replace(/[L|]/gi, '1')), sure: true });
+      }
+    }
     headers.sort(function(a, b) { return a.pos - b.pos; });
 
     var depRe = /Dep\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
     var arrRe = /Arr\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
-    var blkRe = /Blk\s*[-–:]*\s*(\d{1,2})[:\.](\d{2})/gi;
+    var blkRe = /B[lI1|]k\s*[-–:]*\s*(\d{1,2})[:\.](\d{2})/gi;
 
     function allMatches(re, txt, isDigitFix) {
       var results = [], m;
@@ -6907,9 +7028,9 @@ PB.helpCard = (function() {
     // one that is there already starts the next flight, and so does a Dep after an Arr, or after a Blk when another Blk follows.
     function findLost() {
       var kinds = ['dep', 'arr', 'blk'], lines = [], groups = [], m;
-      var lineRe = /(^|[^A-Za-z])(Dep|Arr|Blk)(\s*[-–:]+\s*|\s*(?=[0-9]))/gi;
+      var lineRe = /(^|[^A-Za-z])(Dep|Arr|B[lI1|]k)(\s*[-–:]+\s*|\s*(?=[0-9]))/gi;
       while ((m = lineRe.exec(text)) !== null) {
-        var rest = text.slice(lineRe.lastIndex, lineRe.lastIndex + 5), kind = kinds.indexOf(m[2].toLowerCase()), val = null;
+        var rest = text.slice(lineRe.lastIndex, lineRe.lastIndex + 5), kind = kinds.indexOf(m[2].toLowerCase().replace(/^b.k$/, 'blk')), val = null;
         if (kind === 2) { var b = rest.match(/^(\d{1,2})[:.]([0-5]\d)/); val = b ? +b[1] * 60 + +b[2] : null; }
         else {
           var t = cleanDigits((rest.match(/^[0-9IliOoSZ]{4}/) || [''])[0]);
@@ -6999,6 +7120,9 @@ PB.helpCard = (function() {
   }
 
   function preprocessOcrImage(file) {
+    return PB.readablePicture(file).then(function(picture) { return picture || smaller(file); });
+  }
+  function smaller(file) {
     return new Promise(function(resolve) {
       if (!file || !file.type || !file.type.startsWith('image/')) return resolve(file);
       var img = new Image();
@@ -7475,7 +7599,7 @@ PB.helpCard = (function() {
     var out = '';
     if (u.list.length) {
       out += box('var(--danger)', 'var(--danger-bg)', u.list.map(function(x) {
-        return '<div style="margin-bottom:6px;"><b>' + (x.code === '?' ? 'Departure airport not read.' : 'Time zone of ' + escapeHtml(x.code) + ' unknown.') + '</b> ' + escapeHtml(x.text) + '</div>';
+        return '<div style="margin-bottom:6px;">' + (x.code === '?' ? '<b>Departure airport not read.</b> ' : '<b>Time zone of ' + escapeHtml(x.code) + ' unknown.</b> ') + escapeHtml(x.text) + '</div>';
       }).join('') + (u.list.every(function(x) { return x.code === '?'; }) ? '' : '<button class="btn btn--primary btn--sm f117-set-zone">Set time zone</button>'));
     }
     if (u.noBase) {
@@ -16009,8 +16133,10 @@ PB.rotationView = (function() {
     root.querySelector('#rot-' + side + '-error').style.display = 'none';
     say('Loading the text reader…');
     loadTesseract().then(function() {
+      return PB.readablePicture(file);
+    }).then(function(picture) {
       var base = new URL('./vendor/tesseract/', window.location.href).href;
-      return Tesseract.recognize(file, 'eng', {
+      return Tesseract.recognize(picture || file, 'eng', {
         workerPath: base + 'worker.min.js',
         corePath: base + 'tesseract-core.wasm.js',
         langPath: base.replace(/\/$/, ''),
@@ -21725,8 +21851,10 @@ PB.bidHistory = function(app) {
 
     loadTesseractModule().then(function() {
       updateOcrProgress('Recognizing table text…', 10);
+      return PB.readablePicture(file);
+    }).then(function(picture) {
       var base = new URL('./vendor/tesseract/', window.location.href).href;
-      return Tesseract.recognize(file, 'eng', {
+      return Tesseract.recognize(picture || file, 'eng', {
         workerPath: base + 'worker.min.js',
         corePath: base + 'tesseract-core.wasm.js',
         langPath: base.replace(/\/$/, ''),

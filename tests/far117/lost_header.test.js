@@ -162,3 +162,9 @@ test('"Read again" does the same; with the header corrected it is a normal fligh
   assert.doesNotMatch(card(p), /without/);
   assert.ok(!p.saved().legs.some((l) => l.noHeader));
 });
+
+test('"BIk" for "Blk", and a flight number read as letters ("DLO0OL") are read', () => {
+  const p = pasted(duty(3).replace(/Blk-/g, 'BIk-').replace('DL9002', 'DLO00L'));
+  assert.deepStrictEqual(legs(p), legs(pasted(duty(3))));
+  assert.strictEqual(pasted(duty(2) + '\nTO 1L: SEE-YOU').saved().legs.length, 2);
+});
