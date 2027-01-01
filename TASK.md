@@ -9,10 +9,10 @@ Every fact stays, but behind a tap: My Bid and Pairings read at a glance. A Stan
 - [x] 9 Import: "imported" only when it is; a failed import leaves the old package
 - [x] 4 Standing and Current bid: data, switch, copy, new bid period, undo, backup
 - [x] 1, 2, 3 Top bar, My Bid at a glance, Another in random order, day sheet with two figures
-- [ ] 5 Day picker: a month calendar
-- [ ] 6 Trip card: ring, ranking dots behind it
-- [ ] 7 Pairings: count with reasons, headings, sorts by seniority
-- [ ] 8 Tablet: two columns, two or three cards a row
+- [x] 5 Day picker: a month calendar
+- [x] 6 Trip card: ring, ranking dots behind it
+- [x] 7 Pairings: count with reasons, headings, sorts by seniority
+- [x] 8 Tablet: two columns, two or three cards a row
 - [ ] 12 Checks, version 2.0.40, report with `Help:`, tap count, questions, what Android takes over
 - Not now (v2.0.41): tested suggestions, reasons for a trip's ring
 

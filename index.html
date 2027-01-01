@@ -2182,9 +2182,19 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 }
 .pb-trips-count {
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--pb-text-muted);
+  font-size: 13px;
+  color: var(--text-primary);
+  min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap;
 }
+.pb-trips-count:focus-visible { box-shadow:none !important; outline:2px solid var(--accent); outline-offset:-2px; }
+.pb-list-head { display:flex; justify-content:space-between; gap:12px; margin:8px 0 0; font-size:15px; line-height:1.35; }
+.pb-list-head span { min-width:0; overflow-wrap:anywhere; }
+.count-steps { width:100%; border-collapse:collapse; font-size:15px; line-height:1.35; }
+.count-steps th { font-size:13px; font-weight:400; color:var(--text-secondary); text-align:right; }
+.count-steps th:first-child { text-align:left; }
+.count-steps td { padding:8px 0 8px 12px; border-top:1px solid var(--border-subtle); text-align:right; vertical-align:top; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.count-steps td:first-child { padding-left:0; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.count-steps small { display:block; font-size:13px; color:var(--text-secondary); }
 .pb-sort-select {
   margin-left: auto;
   background: var(--pb-bg-panel);
@@ -2199,7 +2209,8 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 @media (max-width: 480px) {                       /* all of the sort button on the screen */
   .pb-trips-toolbar { flex-wrap: wrap; gap: 8px; }
   .pb-trips-toolbar .pb-fav-filter-btn, .pb-sort-select { height: 44px; white-space: nowrap; }
-  .pb-sort-select { margin-left: 0; flex: 1 1 100%; }
+  .pb-sort-select { margin-left: 0; flex: 1 1 calc(100% - 52px); }
+  #pb-sort-how { margin-left: -8px; }
 }
 .pb-trip-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
 .pb-trip-list::-webkit-scrollbar { width: 6px; }
@@ -2275,6 +2286,14 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 #pb-fb-body .segmented { flex-wrap:wrap; }
 #pb-fb-modal .pb-port-modal__close { width:auto; min-width:44px; height:44px; margin:-8px -10px -8px 0; white-space:nowrap; }
 .mybid { max-width:720px; margin:0 auto; }
+/* A tablet, not a phone on its side: two columns in My Bid, two or three cards a row in Pairings. With the menu next to it from 1000 wide. */
+@media (min-width:760px) and (max-width:840px) and (min-height:600px), (min-width:1000px) and (min-height:600px) {
+  .mybid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:0 16px; align-items:start; max-width:1240px; }
+  .mybid > .bid-top { grid-column:1 / -1; }
+  .mybid #sim-result { margin-top:0; }
+  .pb-trip-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(max(340px, 30%), 1fr)); align-content:start; align-items:start; }
+  .pb-trip-list > :not(.pb-trip-card) { grid-column:1 / -1; }
+}
 .mybid .btn, .bid-sheet .btn { height:44px; }
 .mybid .card__title { font-size:16px; }
 .bid-list { list-style:none; margin:0; padding:0; }
@@ -2307,6 +2326,14 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sd { position:relative; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; margin:-3px 6px -3px -3px; padding:0; border:0; background:none; vertical-align:middle; cursor:pointer; }
 .sd[hidden] { display:none; }
 .sd::after { content:''; position:absolute; inset:-8px -6px -8px -12px; }
+/* Behind the ring of a trip */
+.sd-panel { display:grid; gap:8px; margin-top:10px; cursor:default; }
+.sd-panel > small { font-size:13px; color:var(--text-secondary); }
+.rk-rows { display:grid; gap:4px; margin:0; padding:0; list-style:none; font-size:14px; }
+.rk-rows li { display:grid; grid-template-columns:10px 1fr auto 104px; gap:8px; align-items:center; }
+.rk-rows .rk { margin:0; top:0; }
+.rk-rows b { font-variant-numeric:tabular-nums; }
+.rk-rows li > :last-child { text-align:right; color:var(--text-secondary); }
 /* The lines */
 .bid-card { padding:0; overflow:hidden; }
 .bid-head, .sim-head { display:flex; flex-wrap:wrap; align-items:center; min-height:52px; padding:4px 4px 4px 12px; }
@@ -2492,6 +2519,7 @@ button.cm-item:hover b { text-decoration:underline; }
 /* Ranking dots; the pay and the ratio in the normal text colour, so green only means "best" */
 .rk { display:inline-block; width:8px; height:8px; margin-left:3px; border-radius:50%; box-sizing:border-box; vertical-align:middle; position:relative; top:-1px; background:var(--l); border:1px solid var(--le); }
 [data-theme="dark"] .rk { background:var(--d); border-color:var(--de); }
+.rk-num > .rk { display:none; } .rk-on .rk-num > .rk { display:inline-block; }
 .rk-num { position:relative; }
 .rk-num::before { content:""; position:absolute; inset:-12px -4px -14px; }                 /* a finger's 44 px */
 .pb-trip-card.rk-on > :first-child > :last-child > :last-child > :nth-child(-n+2),
@@ -5285,8 +5313,8 @@ PB.help = {
       { b: 'Tap a trip', t: 'flights, hotels and every start date.' },
       { b: '👍 👎', t: 'say what you like or not: it becomes a bid line.', at: [['👍 More like this', "row.innerHTML = '"], ['👎 Less like this', "row.innerHTML = '"]] },
       { b: '☆ ⊘ ⋯', t: 'favorite, avoid, compare, find similar, note, copy, bid.', at: [['⊘', 'var avoidText'], ['Find similar trips', "item('similar'"], ['Add to my PBS bid', "group('＋'"]] },
-      { b: 'Strip', t: 'duty dark, dots legs, purple holiday (tap). Ranking dots: green best.', at: [['Trip strip', "row('Trip strip'"], ['Ranking dots', "row('Ranking dots'"]] },
-      { b: 'Filters', t: 'how many lines My Bid has; opens it.', at: [['No Filters', 'id="pb-filter-label"']] }
+      { b: 'Strip', t: 'duty dark, dots legs, purple holiday (tap).', at: [['Trip strip', "row('Trip strip'"]] },
+      { b: '59 of 275 trips', t: 'what each line takes away. ⓘ: seniority sorts.' }
     ],
     bid: [
       { b: 'Lines', t: 'most important first. ✓ ✕ 4/8: what this month gave.' },
@@ -5350,8 +5378,8 @@ PB.help = {
       { b: 'Ring', t: 'fuller and greener: easier at your seniority. Empty: not needed.' },
       { b: 'Line', t: 'how often you get it. Tap it for the percentage.' },
       { b: 'Day', t: 'hard days have a dot, also where you pick dates.' },
-      { b: 'Trip', t: 'still there at your turn? Tap the ring.' },
-      { b: 'Not the ranking', t: 'small dots next to the numbers compare trips.' }
+      { b: 'Trip', t: 'tap the ring: when it usually goes, and its ranking.' },
+      { b: 'Ranking dots', t: 'compare trips of the same length. Always on: Settings.' }
     ] },
     { id: 'month', title: 'The month in My Bid', lines: [
       { b: 'Three numbers', t: 'tap one: its spread over 40 months. Credit: your window.' },
@@ -5464,7 +5492,7 @@ PB.helpCard = (function() {
 
     /* Trip cards */
     cardStrip:       { default: true },
-    cardDots:        { default: true },
+    cardDots:        { default: false },
     cardMenu:        { default: true },
     shortRest:       { default: 720 },              // minutes, 8:00–24:00 in half hours
 
@@ -5561,7 +5589,7 @@ PB.helpCard = (function() {
             row('Trip strip', toggle('pref-card-strip', s.get('cardStrip', s.schema.cardStrip.default)),
               'The trip drawn to time: duty days, layovers, start dates. Tap a mark to read what it is.'),
             row('Ranking dots', toggle('pref-card-dots', s.get('cardDots', s.schema.cardDots.default)),
-              'A dot at each number: green is best for you, red is worst, among trips of the same length. Tap a number for the counts.'),
+              'On: a dot at each number, always. Off: behind the ring of a trip. Green is best for you, red is worst, among trips of the same length.'),
             row('Menu button (⋯)', toggle('pref-card-menu', s.get('cardMenu', s.schema.cardMenu.default)),
               'Best, maybe, avoid, leave out a date, show in the PDF, add to your bid, compare, share, note.'),
             row('Short rest: under', select('pref-short-rest', PB.pairings.shortRestChoices(), PB.pairings.shortRestText()),
@@ -10337,40 +10365,67 @@ function simCrew() {
   }
   return _crew;
 }
-// How often the trip is still open at the pilot's place: { share, dates: [{ date, share }] }. More departures: at least one of them open.
-// date = only that departure. null: no seniority set, or the draws aren't ready.
-function simChance(p, date) {
-  var rank = PB.simPage && PB.simPage.rank();
-  if (!rank || !PB.simDraws.ready()) return null;
-  var c = simCrew(), place = PB.sim.placeOf(PB.sim.category(simCategory()), rank), live = appState.survivingMap && appState.survivingMap.get(p.number), mine = [];
+// The departures of a trip that count: the one of this card, else those the bid leaves, else all → their numbers in the crew
+function simDepartures(c, p, date) {
+  var live = appState.survivingMap && appState.survivingMap.get(p.number), mine = [];
   if (!c.at) { c.at = {}; c.trips.forEach(function(t, j) { c.at[t.id] = j; (c.at['#' + t.number] = c.at['#' + t.number] || []).push(j); }); }
   var all = date ? [c.at[p.number + '|' + date]].filter(function(j) { return j != null; }) : c.at['#' + p.number] || [];
   if (!date && live && live.size) mine = all.filter(function(j) { return live.has(c.trips[j].date); });
-  if (!mine.length) mine = all;
-  if (!mine.length) return null;
-  for (var k = 0, n = 0; k < PB.sim.DRAWS; k++) { var went = PB.sim.draw(c, k); if (mine.some(function(j) { return went[j] >= place; })) n++; }
-  return { share: n / PB.sim.DRAWS, dates: mine.map(function(j) { return { date: c.trips[j].date, share: PB.sim.tripChance(c, j, place) }; }) };
+  return mine.length ? mine : all;
 }
-// The ringed dot in front of the trip number; empty until the draws are there
+// How often the trip is still open at the pilot's place: { share, goes: [the place where its last departure went, per draw, low to high], dates: [{ date, share }] }.
+// More departures: at least one of them open. date = only that departure. null: no seniority set, or the draws aren't ready.
+function simChance(p, date) {
+  var rank = PB.simPage && PB.simPage.rank();
+  if (!rank || !PB.simDraws.ready()) return null;
+  var c = simCrew(), place = PB.sim.placeOf(PB.sim.category(simCategory()), rank), mine = simDepartures(c, p, date), goes = [];
+  if (!mine.length) return null;
+  for (var k = 0; k < PB.sim.DRAWS; k++) { var went = PB.sim.draw(c, k); goes.push(Math.max.apply(null, mine.map(function(j) { return went[j]; }))); }
+  return { share: goes.filter(function(x) { return x >= place; }).length / PB.sim.DRAWS, goes: goes.sort(function(a, b) { return a - b; }),
+    dates: mine.map(function(j) { return { date: c.trips[j].date, share: PB.sim.tripChance(c, j, place) }; }) };
+}
+// "Usually goes between 51 and 105 of 151": the middle half of the draws, as seniority numbers; of an unknown category as a part of the list
+function goesText(goes, cat) {
+  var q = Math.floor(goes.length / 4), last = PB.sim.placeOf(cat, cat.pilots);
+  var at = [goes[q], goes[goes.length - 1 - q]].map(function(x) {
+    if (x >= last) return null;
+    for (var r = cat.pilots; r > 1 && PB.sim.placeOf(cat, r) > x; r--);
+    return r;
+  });
+  var say = function(r) { return cat.known ? r : Math.max(1, Math.round(100 * r / cat.pilots)) + ' %'; }, of = cat.known ? ' of ' + cat.pilots : ' of the list';
+  if (at[0] == null) return 'Usually left over at the end.';
+  if (at[1] == null) return 'Usually goes after ' + say(at[0]) + of + ', or is left over.';
+  return say(at[0]) === say(at[1]) ? 'Usually goes around ' + say(at[0]) + of + '.' : 'Usually goes between ' + say(at[0]) + ' and ' + say(at[1]) + of + '.';
+}
+// The ring in front of the trip number; empty until the draws are there. A tap: the chance, where the trip usually goes, and the ranking dots.
+var _ringOpen = {};                                // the open ones, so a redrawn list keeps them
 function addChance(card, p, date) {
   if (!PB.simPage) return;
-  var b = document.createElement('button');
+  var b = document.createElement('button'), key = p.number + '|' + (date || ''), always = cardShows('cardDots'), panel = null;
   b.type = 'button'; b.className = 'sd'; b.hidden = true;
   b._chance = function() {
-    var x = simChance(p, date);
+    var x = simChance(p, date), open = !!(x && _ringOpen[key]);
     b.hidden = !x;
+    card.classList.toggle('rk-on', always || open);
+    if (panel) { panel.remove(); panel = null; }
     if (!x) return;
     b.innerHTML = PB.chance.ring(x.share);
-    b.setAttribute('aria-label', 'Seniority: ' + PB.chance.trip(x.share).toLowerCase());
-    b.onclick = function(e) {
-      e.stopPropagation();
-      cardTip(card, PB.chance.trip(x.share) + ': ' + PB.chance.percent(x.share) + '.' + PB.chance.rough() + (x.dates.length > 1 ? '\nBy departure: ' +
-        x.dates.slice(0, 8).map(function(d) { return PB.bidWords.date(d.date) + ' ' + PB.chance.percent(d.share).replace('about ', ''); }).join(', ') + (x.dates.length > 8 ? ' …' : '') : ''));
-    };
+    b.setAttribute('aria-label', 'Your chance: ' + PB.chance.percent(x.share) + ', ' + PB.chance.trip(x.share).toLowerCase());
+    b.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    panel = document.createElement('div');
+    panel.className = 'sd-panel';
+    panel.onclick = function(e) { e.stopPropagation(); };
+    var pct = PB.chance.percent(x.share);
+    panel.innerHTML = '<div class="sim-proof">' + PB.chance.ring(x.share, true) + '<div><b>' + pct.charAt(0).toUpperCase() + pct.slice(1) + '</b><small>' + PB.chance.trip(x.share) + '. ' + goesText(x.goes, PB.sim.category(simCategory())) + PB.chance.rough() +
+      (x.dates.length > 1 ? '<br>By departure: ' + x.dates.slice(0, 8).map(function(d) { return PB.bidWords.date(d.date) + ' ' + PB.chance.percent(d.share).replace('about ', ''); }).join(', ') + (x.dates.length > 8 ? ' …' : '') : '') + '</small></div></div>' +
+      '<small>Against the other ' + p.days + '-day trips</small>' + rankRows(p);
+    card.insertBefore(panel, card.querySelector('.card-like'));
   };
+  b.onclick = function(e) { e.stopPropagation(); if (_ringOpen[key]) delete _ringOpen[key]; else _ringOpen[key] = true; b._chance(); };
   var number = card.children[0].children[0].children[0];      // inside it: the card's styles count the parts of this row
   number.insertBefore(b, number.firstChild);
-  if (PB.simDraws.ready()) b._chance(); else PB.simDraws.start(paintChances);
+  if (PB.simDraws.ready()) b._chance(); else { card.classList.toggle('rk-on', always); PB.simDraws.start(paintChances); }
 }
 function paintChances() {
   if (PB.simDraws.ready()) document.querySelectorAll('.sd').forEach(function(b) { if (b._chance) b._chance(); });
@@ -10378,13 +10433,96 @@ function paintChances() {
 // The seniority slider moved while Pairings is on the screen
 function seniority() {
   var active = PB.modules.active();
-  if (active && active.id === 'pairings') paintChances();
+  if (!active || active.id !== 'pairings') return;
+  drawSorts();
+  if (SENIORITY_SORTS[_sort] && PB.simDraws.ready()) applyFilters(); else paintChances();
 }
 // ── end of SIMULATE MY MONTH, THE INPUT ──
 
 // ============================================================
 // applyFilters — full port
 // ============================================================
+// ── THE PAIRINGS LIST: what each line takes away, and the sorts by seniority ──
+// The same steps as applyFilters, one at a time → [{ n: the line (0: not a line), text, gone: trips, dates: departures of trips that stay, left, first: trips an Award line puts on top }]
+function countSteps() {
+  var left = appState.pairings.slice(), rows = [], lines = appState.occurrenceFilters, alive = new Map(), search = document.getElementById('pb-search-input');
+  var step = function(n, text, keeps, more) {
+    var was = left.length;
+    left = left.filter(keeps);
+    rows.push(Object.assign({ n: n, text: text, gone: was - left.length, left: left.length }, more && more()));
+  };
+  if (lines.length) {
+    left.forEach(function(p) { alive.set(p.number, new Set(computeOccurrences(p))); });
+    if (left.some(function(p) { return !alive.get(p.number).size; })) step(0, 'No departure in this bid period', function(p) { return alive.get(p.number).size > 0; });
+  }
+  lines.forEach(function(f, i) {
+    var dates = 0, text = f.type === 'prefer-off' ? PB.bidLineName(f) : PB.bidWords.line(f).parts.map(function(x) { return x.text; }).join(' and ');
+    step(i + 1, f.mode === 'award' || f.type === 'prefer-off' ? text : 'No ' + PB.bidWords.after(text), function(p) {
+      if (!pairingFilterKeeps(p, f)) return false;
+      var days = alive.get(p.number), was = days.size, cx = occurrenceFilterContext(p);
+      if (cx) occurrenceFilterStep(f, days, p, cx);
+      if (days.size) dates += was - days.size;
+      return days.size > 0;
+    }, function() { return { dates: dates, first: f.mode === 'award' ? (appState.filteredPairings || []).filter(function(p) { return p._awardLine === i + 1; }).length : null }; });
+  });
+  var out = appState.excludedOccurrences;
+  if (out && out.size) step(0, 'Dates you left out', function(p) {
+    var gone = out.get(p.number);
+    return !gone || Array.from(alive.get(p.number) || computeOccurrences(p)).some(function(k) { return !gone.has(k); });
+  });
+  if (_paFilterActive && appState.preAwards && appState.preAwards.size && window.pbPreAwardsConflicts) {
+    var clash = new Set(window.pbPreAwardsConflicts(left).map(function(p) { return p.number; }));
+    step(0, 'Pre-Awards', function(p) { return !clash.has(p.number); });
+  }
+  if (_favFilterActive) step(0, 'Favorites only', function(p) { return isFavorite(p.number); });
+  if (search && String(search.value || '').trim()) step(0, 'Search “' + String(search.value).trim() + '”', function(p) { return searchKeeps(p, search.value); });
+  return rows;
+}
+function showCounts() {
+  var rows = countSteps(), all = appState.pairings.length;
+  PB.ui.modal({ title: appState.filteredPairings.length + ' of ' + all + ' trips', width: 480, body: '<div class="sim-sheet">' + (!rows.length ? '<p>No line of your Current bid takes trips away.</p>' :
+    '<table class="count-steps"><thead><tr><th>Top to bottom</th><th>Away</th><th>Left</th></tr></thead><tbody><tr><td>All trips</td><td></td><td>' + all + '</td></tr>' + rows.map(function(r) {
+      var more = [r.first != null && (r.first ? r.first + ' on top' : 'none on top'), r.dates && r.dates + ' date' + (r.dates === 1 ? '' : 's') + ' of other trips'].filter(Boolean).join(', ');
+      return '<tr><td>' + (r.n ? '<b>' + r.n + '</b> ' : '') + escapeHtml(r.text) + (more ? '<small>' + more + '</small>' : '') + '</td><td>' + (r.gone ? '−' + r.gone : '–') + '</td><td>' + r.left + '</td></tr>'; }).join('') + '</tbody></table>') +
+    '<button type="button" class="btn btn--secondary" onclick="PB.navigate(\'bid\')" data-pb-modal-close>Open My Bid</button></div>' });
+}
+
+// The sorts by seniority. Equal: what the category wants most goes first.
+var SENIORITY_SORTS = { easy: 'Easiest to get', best: 'Best I can get', mine: 'Goes around my number' }, _sort = 'number';
+// → a comparison of two trips, or null when there is no seniority or the draws aren't ready yet (then it sorts again by itself)
+function senioritySort(kind, trips) {
+  if (!SENIORITY_SORTS[kind] || !PB.simPage || !PB.simPage.rank()) return null;
+  if (!PB.simDraws.ready()) { PB.simDraws.start(sortAgain); return null; }
+  var c = simCrew(), place = PB.sim.placeOf(PB.sim.category(simCategory()), PB.simPage.rank()), of = new Map();
+  trips.forEach(function(p) {
+    var x = simChance(p);
+    if (x) of.set(p.number, { chance: x.share, far: Math.abs((x.goes[Math.floor((x.goes.length - 1) / 2)] + x.goes[Math.floor(x.goes.length / 2)]) / 2 - place), want: Math.max.apply(null, simDepartures(c, p).map(function(j) { return c.score[j]; })) });
+  });
+  return function(a, b) {
+    var x = of.get(a.number), y = of.get(b.number);
+    if (!x || !y) return (y ? 1 : 0) - (x ? 1 : 0);
+    if (kind === 'mine') return x.far - y.far || y.want - x.want;
+    if (kind === 'best' && (x.chance >= 0.5 || y.chance >= 0.5)) return (y.chance >= 0.5) - (x.chance >= 0.5) || y.want - x.want;
+    return y.chance - x.chance || y.want - x.want;
+  };
+}
+function sortAgain() { var el = document.getElementById('pb-sort-select'); if (PB.simDraws.ready() && el && SENIORITY_SORTS[el.value]) applyFilters(); }
+// The sort button: the group "By seniority" comes with the seniority
+function drawSorts() {
+  var el = document.getElementById('pb-sort-select'), group = document.getElementById('pb-sort-seniority'), on = !!(PB.simPage && PB.simPage.rank());
+  if (!el) return;
+  if (on && !group) el.insertAdjacentHTML('beforeend', '<optgroup label="By seniority" id="pb-sort-seniority">' + Object.keys(SENIORITY_SORTS).map(function(k) { return '<option value="' + k + '">Sort: ' + SENIORITY_SORTS[k] + '</option>'; }).join('') + '</optgroup>');
+  if (!on && group) group.remove();
+  if (!on && SENIORITY_SORTS[_sort]) _sort = 'number';
+  el.value = _sort;
+  document.getElementById('pb-sort-how').hidden = !on;
+}
+function showSorts() {
+  PB.ui.modal({ title: 'Sort by seniority', width: 480, body: '<div class="sim-sheet"><p><b>Easiest to get:</b> most often still there at your turn.</p><p><b>Best I can get:</b> first the trips with a chance of 50 % or more, what pilots here like most on top; then the rest by chance.</p>' +
+    '<p><b>Goes around my number:</b> trips that usually go to pilots near you.</p><p>Equal ones: most wanted first. Your Award lines stay on top.</p></div>' });
+}
+// ── end of THE PAIRINGS LIST ──
+
 function applyFilters() {
   var result = appState.pairings.slice();
 
@@ -10445,10 +10583,12 @@ function applyFilters() {
   appState.awardFilterCount = awardRanks(result, appState.occurrenceFilters, survivingMap);
 
   var sortEl = document.getElementById('pb-sort-select');
-  var sort = sortEl ? sortEl.value : 'number';
+  var sort = sortEl ? sortEl.value : 'number', bySeniority = senioritySort(sort, result);
+  if (sortEl) _sort = sort;
   result.sort(function(a, b) {
     var scoreDiff = (b._awardScore||0) - (a._awardScore||0);
     if (scoreDiff !== 0) return scoreDiff;
+    if (bySeniority) return bySeniority(a, b) || a.number.localeCompare(b.number);
     var extra = extraSort(sort, a, b);
     if (extra !== null) return extra || a.number.localeCompare(b.number);
     if (sort === 'number')      return a.number.localeCompare(b.number);
@@ -10919,6 +11059,15 @@ function rankStyle(pct) {
   }
   return _rankDots[pct];
 }
+// The five dots by name, for the panel behind the ring: "beats 30 of 64"
+function rankRows(p) {
+  return '<ul class="rk-rows">' + RANKED.map(function(m) {
+    var v = m.of(p), r = rankOf(p, appState.pairings, m), n = r ? r.worse + r.better + r.same : 0;
+    return '<li>' + (r && r.pct != null ? '<i class="rk" style="' + rankStyle(r.pct) + '"></i>' : '<i></i>') + '<span>' + m.what + '</span><b>' + (!(v > 0) ? '—' : m.key === 'ratio' ? (+v).toFixed(2) + '×' : decToHHMM(v)) + '</b><span>' +
+      (!r || !n ? '' : r.same === n ? 'all the same' : 'beats ' + r.worse + ' of ' + n) + '</span></li>';
+  }).join('') + '</ul>';
+}
+// A tap on a number explains it. Its dot shows while the card has the class rk-on: behind the ring, or always (Settings).
 function addRanks(card, p, occ) {
   RANKED.forEach(function(m) {
     var el = m.at.reduce(function(e, i) { return e.children[i]; }, card), r = rankOf(p, appState.pairings, m);
@@ -10940,7 +11089,6 @@ function addRanks(card, p, occ) {
         ', the rest after the bid period ends' : '') + (m.key === 'ratio' && el.title ? '\n' + el.title : ''));
     };
   });
-  card.classList.add('rk-on');
 }
 // ── end of RANKING DOTS ──
 
@@ -11473,7 +11621,8 @@ function buildPairingCard(p, date) {               // date: this departure only 
   if (avoidBtn) avoidBtn.onclick = function(e) { toggleAvoid(p.number, e); };
 
   if (cardShows('cardStrip')) addFace(card, p, allOccs);
-  if (cardShows('cardDots')) addRanks(card, p, allOccs);
+  addRanks(card, p, allOccs);
+  card.classList.toggle('rk-on', cardShows('cardDots'));
   addChance(card, p, date);
   if (cardShows('cardMenu')) addMenu(card, p);
   addNote(card, p);
@@ -11487,7 +11636,7 @@ function renderTripList() {
   var countEl = document.getElementById('pb-trips-count');
   var trips = listedTrips(), count = trips.length;
   renderListNotes();
-  if (countEl) countEl.textContent = count + ' pairing' + (count !== 1 ? 's' : '');
+  if (countEl) { countEl.disabled = !!_similarTo; countEl.textContent = _similarTo ? count + ' trip' + (count !== 1 ? 's' : '') : count + ' of ' + appState.pairings.length + ' trips ⓘ'; }
   list.innerHTML = '';
 
   if (count === 0) {
@@ -11495,7 +11644,19 @@ function renderTripList() {
     return;
   }
 
-  for (var i = 0; i < count; i++) list.appendChild(buildPairingCard(trips[i]));
+  // A heading per Award line, then the others; not over similar trips, which have an order of their own
+  var heads = !_similarTo && appState.awardFilterCount > 0, last = null, many = {};
+  if (heads) trips.forEach(function(p) { many[p._awardLine || 0] = (many[p._awardLine || 0] || 0) + 1; });
+  for (var i = 0; i < count; i++) {
+    var n = trips[i]._awardLine || 0;
+    if (heads && n !== last) {
+      var h = document.createElement('h3');
+      h.className = 'pb-list-head';
+      h.innerHTML = '<span>' + (n ? 'Line ' + n + ': ' + escapeHtml(PB.bidWords.line(appState.occurrenceFilters[n - 1]).parts.map(function(x) { return x.text; }).join(' and ')) : 'Other trips') + '</span><b>' + many[n] + '</b>';
+      list.appendChild(h); last = n;
+    }
+    list.appendChild(buildPairingCard(trips[i]));
+  }
 }
 
 // ============================================================
@@ -12940,7 +13101,7 @@ PB.modules.register({
           '</div>' +
           '<div class="pb-trips-main">' +
             '<div class="pb-trips-toolbar">' +
-              '<span class="pb-trips-count" id="pb-trips-count">— pairings</span>' +
+              '<button type="button" class="pb-trips-count" id="pb-trips-count" aria-haspopup="dialog">— trips</button>' +
               '<button id="pb-pa-filter-btn" class="pb-fav-filter-btn" title="Hide trips that conflict with pre-awarded days">' +
                 '⊘ Pre-Awards' +
               '</button>' +
@@ -12959,6 +13120,7 @@ PB.modules.register({
                 '<option value="tafb-asc">Sort: Shortest TAFB</option>' +
                 '<option value="checkin-asc">Sort: Earliest check-in</option>' +
               '</select>' +
+              '<button type="button" class="bid-icon" id="pb-sort-how" aria-label="What the sorts by seniority do" hidden>ⓘ</button>' +
             '</div>' +
             '<div id="pb-list-notes" role="status"></div>' +
             '<div class="pb-trip-list" id="pb-trip-list"></div>' +
@@ -12974,7 +13136,10 @@ PB.modules.register({
 
     // Wire events
     document.getElementById('pb-search-input').addEventListener('input', applyFilters);
+    drawSorts();
     document.getElementById('pb-sort-select').addEventListener('change', applyFilters);
+    document.getElementById('pb-sort-how').addEventListener('click', showSorts);
+    document.getElementById('pb-trips-count').addEventListener('click', showCounts);
     document.getElementById('pb-fav-filter-btn').addEventListener('click', toggleFavFilter);
     document.getElementById('pb-pa-filter-btn').addEventListener('click', togglePreAwardFilter);
     var ft = document.getElementById('pb-filter-toggle');
@@ -18252,7 +18417,9 @@ PB.bidWords = (function() {
   }
   function text(f) { var w = line(f); return w.kind + ' ' + w.parts.map(function(x) { return x.text; }).join(' and '); }
 
-  return { condition: condition, conditions: conditions, line: line, text: text, date: date, time: time, city: function(c) { return cities([c]); } };
+  // After "No": no article, and no second no
+  function after(t) { return t.replace(/^an? /, '').replace(/^no /, 'trip with no '); }
+  return { condition: condition, conditions: conditions, line: line, after: after, text: text, date: date, time: time, city: function(c) { return cities([c]); } };
 })();
 
 // ============================================================
@@ -19664,7 +19831,7 @@ PB.bidHistory = function(app) {
   function lineHtml(f) {
     if (f.type === 'prefer-off') return PB.escapeHtml(PB.bidLineName(f));
     var w = PB.bidWords.line(f), avoid = w.kind === 'Avoid', text = w.parts.map(function(x) { return PB.escapeHtml(x.text); });
-    return (avoid ? '<b class="bid-no">No</b> ' : '') + (avoid ? text[0] : text[0].charAt(0).toUpperCase() + text[0].slice(1)) + text.slice(1).map(function(t) { return ' <b>and</b> ' + t; }).join('');
+    return (avoid ? '<b class="bid-no">No</b> ' : '') + (avoid ? PB.bidWords.after(text[0]) : text[0].charAt(0).toUpperCase() + text[0].slice(1)) + text.slice(1).map(function(t) { return ' <b>and</b> ' + t; }).join('');
   }
 
   function adviceHtml(a, i) {

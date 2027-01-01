@@ -130,7 +130,7 @@ test('every ⋯ action is decided', () => {
 const MUST = {
   loop: ['＋', 'Slider', 'Typical month', 'Change one thing'],
   lists: ['Standing', 'Current', 'New month', 'Copy', 'Gold edge'],
-  dots: ['Ring', 'Line', 'Day', 'Trip', 'Not the ranking'],
+  dots: ['Ring', 'Line', 'Day', 'Trip', 'Ranking dots'],
   month: ['Three numbers', '↻', 'Tap a day', 'PBS filled this in', 'PBS forced this trip'],
   limits: ['An estimate', 'Regular lines only', '⚠ at ⓘ'],
   legal: ['Rest', 'Duty', 'Flying', 'Last month', 'Not a legality check'],

@@ -83,3 +83,7 @@ test('Standing is saved in a place of its own, and a bid that can\'t be read is 
   assert.match(save, /put\('bidFilters'/); assert.match(save, /put\('bidStanding'/);
   assert.match(html, /else _bidFiltersSaved = JSON\.stringify\(PB\.bid\.savedForm\(\[\], appState\.bidOptions\)\)/);
 });
+
+test('after "No": no article and no second no', () => {
+  assert.deepStrictEqual(['a red-eye', 'no red-eye', 'check-in before 07:00', 'layover in Anchorage'].map(PB.bidWords.after), ['red-eye', 'trip with no red-eye', 'check-in before 07:00', 'layover in Anchorage']);
+});
