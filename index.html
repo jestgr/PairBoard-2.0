@@ -22300,13 +22300,17 @@ function dbPut(store, obj) {
   });
 }
 
-function dbClear(store) {
+// A new package in place of the old one: its trips and the rows of `meta`, in one transaction
+function dbSwapPackage(pairings, metas) {
   return _openImportDB().then(function(db) {
     return new Promise(function(resolve, reject) {
-      var tx  = db.transaction(store, 'readwrite');
-      var req = tx.objectStore(store).clear();
-      req.onsuccess = function() { resolve(); };
-      req.onerror   = function(e) { reject(e.target.error); };
+      var tx = db.transaction([STORE_PAIRINGS, STORE_META], 'readwrite');
+      tx.oncomplete = function() { resolve(); };
+      tx.onabort = tx.onerror = function() { reject(tx.error || new Error('the device did not save it')); };
+      var trips = tx.objectStore(STORE_PAIRINGS), meta = tx.objectStore(STORE_META);
+      trips.clear();
+      pairings.forEach(function(p) { trips.put(p); });
+      metas.forEach(function(m) { meta.put(m); });
     });
   });
 }
@@ -23381,9 +23385,11 @@ function pdfjsReady() {
 let wizardStep = 1;
 let selectedSeat = null;
 let selectedFile = null;
+let importDone = false;                            // the package is on the device; else the one before it still is
 
 function openImportModal() {
   wizardStep = 1;
+  importDone = false;
   selectedSeat = appState.seat;
   selectedFile = null;
   resetWizardUI();
@@ -23428,8 +23434,7 @@ function selectSeat(el) {
 
 async function wizardNext() {
   if (wizardStep === 1) {
-    appState.seat = selectedSeat;
-    await dbPut(STORE_META, { key: 'seat', value: selectedSeat });
+    appState.seat = selectedSeat;                  // saved with the package: until then the old one keeps its seat
     updateSeatDisplay();
     goToWizardStep(2);
   } else if (wizardStep === 2) {
@@ -23444,6 +23449,7 @@ async function wizardNext() {
   } else if (wizardStep === 3) {
     // v1.3 adaptation: reload pairings module and navigate
     closeImportModal();
+    if (!importDone) return;
     if (window.PB && PB.pairings && PB.pairings.reload) {
       PB.pairings.reload().then(function() {
         if (PB.navigate) PB.navigate('dashboard');
@@ -23530,6 +23536,7 @@ async function processPDF(file) {
     progTxt.textContent = msg;
   }
 
+  let overridesRow = null;
   try {
     log('Reading file: ' + file.name);
     setProgress(5, 'Reading file…');
@@ -23685,7 +23692,7 @@ async function processPDF(file) {
         }
         appState.timelineOverrides = overrides;
       }
-      await dbPut(STORE_META, { key: 'timelineOverrides', value: JSON.stringify(appState.timelineOverrides) });
+      overridesRow = { key: 'timelineOverrides', value: JSON.stringify(appState.timelineOverrides) };
     } else {
       log('Monthly timeline page not detected — using contract defaults', 'var(--text-muted)');
     }
@@ -23767,7 +23774,7 @@ async function processPDF(file) {
     const unsure = parsed.pairings.filter(p => p.redeyeUnknown);
     if (unsure.length) log(`Red-eye not known for ${unsure.length} trip${unsure.length > 1 ? 's' : ''} (airport or crew figure missing), not marked: ${unsure.slice(0, 20).map(p => '#' + p.number).join(' ')}`, 'var(--amber)');
     if (parsed.bidPeriod) log('Bid period: ' + parsed.bidPeriod, 'var(--text-secondary)');
-    log(parsed.pairings.length === 0 ? 'Parser needs calibration — view Raw Data tab to inspect the PDF' : 'Pairings stored to database');
+    if (!parsed.pairings.length) throw new Error('no trips found in this PDF. Is it the bid package?');
 
     setProgress(90, 'Saving to database…');
 
@@ -23775,41 +23782,28 @@ async function processPDF(file) {
     const kept = await keepOldPackage();
     if (!kept.ok) log('The previous package could not be kept for the Rotation check (' + kept.reason + ')', 'var(--text-muted)');
 
-    // The old package's PDF goes first: its room is free for the new one
-    const pdfRoom = await PB.pdfStore.clear();
-
-    // Save pairings
-    const savePairings = async () => {
-      await dbClear(STORE_PAIRINGS);
-      for (const p of parsed.pairings) {
-        await dbPut(STORE_PAIRINGS, p);
-      }
-    };
-    try { await savePairings(); }
+    // Trips and what belongs to them go in together or not at all: a failed import leaves the old package as it was
+    const row = (key, value) => ({ key, value });
+    const metas = [
+      row('pdfName', file.name), row('bidPeriod', parsed.bidPeriod || ''), row('seat', appState.seat), row('baseCity', appState.baseCity || ''), row('baseCityCode', appState.baseCityCode || ''),
+      row('aircraftCode', appState.aircraftCode || ''), row('bidMonth', appState.bidMonth || ''), row('bidPeriodStart', appState.bidPeriodStart || ''), row('bidPeriodEnd', appState.bidPeriodEnd || ''),
+      row('bidPeriodPrinted', !!appState.bidPeriodPrinted), row('bidPeriodDays', appState.bidPeriodDays != null ? String(appState.bidPeriodDays) : ''),
+      row('monthlyTimeline', appState.monthlyTimeline ? JSON.stringify(appState.monthlyTimeline) : ''), row('categoryALV', appState.categoryALV || ''), row('resGuarantee', appState.resGuarantee || ''),
+      row('resRule', appState.resRule || ''), row('extraXDay', appState.extraXDay ? 'true' : 'false'),
+    ].concat(overridesRow || []);
+    let pdfRoom = null;
+    try { await dbSwapPackage(parsed.pairings, metas); }
     catch (err) {
       if (!err || err.name !== 'QuotaExceededError') throw err;
-      // No room: the new package goes before the kept ones
+      // No room: the new package goes before the old one's PDF and the kept ones
+      pdfRoom = await PB.pdfStore.clear();
       await PB.keptPackages.clear();
       log('Storage is full: earlier packages kept for the Rotation check were deleted', 'var(--amber)');
-      await savePairings();
+      await dbSwapPackage(parsed.pairings, metas);
     }
-    // Save all meta
-    await dbPut(STORE_META, { key: 'pdfName',        value: file.name });
-    await dbPut(STORE_META, { key: 'bidPeriod',      value: parsed.bidPeriod || '' });
-    await dbPut(STORE_META, { key: 'seat',           value: appState.seat });
-    await dbPut(STORE_META, { key: 'baseCity',       value: appState.baseCity     || '' });
-    await dbPut(STORE_META, { key: 'baseCityCode',   value: appState.baseCityCode || '' });
-    await dbPut(STORE_META, { key: 'aircraftCode',   value: appState.aircraftCode || '' });
-    await dbPut(STORE_META, { key: 'bidMonth',       value: appState.bidMonth     || '' });
-    await dbPut(STORE_META, { key: 'bidPeriodStart', value: appState.bidPeriodStart || '' });
-    await dbPut(STORE_META, { key: 'bidPeriodEnd',   value: appState.bidPeriodEnd   || '' });
-    await dbPut(STORE_META, { key: 'bidPeriodPrinted', value: !!appState.bidPeriodPrinted });
-    await dbPut(STORE_META, { key: 'bidPeriodDays',  value: appState.bidPeriodDays != null ? String(appState.bidPeriodDays) : '' });
-    await dbPut(STORE_META, { key: 'monthlyTimeline',value: appState.monthlyTimeline ? JSON.stringify(appState.monthlyTimeline) : '' });
-    await dbPut(STORE_META, { key: 'categoryALV',   value: appState.categoryALV    || '' });
-    await dbPut(STORE_META, { key: 'resGuarantee',  value: appState.resGuarantee   || '' });
-    await dbPut(STORE_META, { key: 'resRule',        value: appState.resRule        || '' });
-    await dbPut(STORE_META, { key: 'extraXDay',      value: appState.extraXDay ? 'true' : 'false' });
+    importDone = true;
+    log('Pairings stored to database');
+    pdfRoom = pdfRoom || await PB.pdfStore.clear();      // the old package's PDF
 
     // Last, so it can never take the room of the trips
     const pdfKept = pdfRoom.ok ? await PB.pdfStore.keep(file.name, appState.pdfBytes) : pdfRoom;
@@ -23829,12 +23823,8 @@ async function processPDF(file) {
       appState.bidMonth,
     ].filter(Boolean).join(' · ');
 
-    document.getElementById('parse-done-msg').textContent =
-      parsed.pairings.length > 0 ? `${parsed.pairings.length} pairings loaded` : 'PDF extracted — parser calibration needed';
-    document.getElementById('parse-done-sub').textContent =
-      metaSummary
-        ? `${appState.seat} · ${metaSummary}`
-        : 'Go to Raw Data to inspect the PDF text and refine the parser together';
+    document.getElementById('parse-done-msg').textContent = `${parsed.pairings.length} pairings loaded`;
+    document.getElementById('parse-done-sub').textContent = metaSummary ? `${appState.seat} · ${metaSummary}` : '';
     if (!pdfKept.ok) document.getElementById('parse-done-sub').textContent += '. The PDF itself could not be kept on this device: you can view it until you close the app.';
 
     document.getElementById('modal-next-btn').textContent = 'Finish →';
@@ -23848,10 +23838,10 @@ async function processPDF(file) {
   } catch (err) {
     console.error('PDF processing error:', err);
     log('Error: ' + err.message, 'var(--red)');
-    setProgress(0, 'Error — see log above');
-    toast('PDF processing failed: ' + err.message, 'error');
+    setProgress(0, importDone ? 'Error — see log above' : 'Not imported. Nothing has changed.');
+    toast((importDone ? 'Import not finished: ' : 'Not imported: ') + err.message, 'error');
     document.getElementById('modal-next-btn').disabled = false;
-    document.getElementById('modal-next-btn').textContent = 'Finish →';
+    document.getElementById('modal-next-btn').textContent = importDone ? 'Finish →' : 'Close';
   }
 }
 
