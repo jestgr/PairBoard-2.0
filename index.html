@@ -2209,7 +2209,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 @media (max-width: 480px) {                       /* all of the sort button on the screen */
   .pb-trips-toolbar { flex-wrap: wrap; gap: 8px; }
   .pb-trips-toolbar .pb-fav-filter-btn, .pb-sort-select { height: 44px; white-space: nowrap; }
-  .pb-sort-select { margin-left: 0; flex: 1 1 calc(100% - 52px); }
+  .pb-sort-select { margin-left: 0; min-width: 0; flex: 1 1 calc(100% - 52px); }
   #pb-sort-how { margin-left: -8px; }
 }
 .pb-trip-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
@@ -2330,7 +2330,7 @@ body { font-family: var(--font-ui); color: var(--text-primary); background: #F5F
 .sd-panel { display:grid; gap:8px; margin-top:10px; cursor:default; }
 .sd-panel > small { font-size:13px; color:var(--text-secondary); }
 .rk-rows { display:grid; gap:4px; margin:0; padding:0; list-style:none; font-size:14px; }
-.rk-rows li { display:grid; grid-template-columns:10px 1fr auto 104px; gap:8px; align-items:center; }
+.rk-rows li { display:grid; grid-template-columns:10px minmax(0, 1fr) auto 124px; gap:8px; align-items:center; white-space:nowrap; }
 .rk-rows .rk { margin:0; top:0; }
 .rk-rows b { font-variant-numeric:tabular-nums; }
 .rk-rows li > :last-child { text-align:right; color:var(--text-secondary); }
@@ -10995,9 +10995,9 @@ function addFace(card, p, occ) {
 var RANKED = [                                     // where the number is on the card: row, box, span
   { key: 'pay',    what: 'Pay',                 more: true,  at: [0, 1, 1, 0], of: function(p) { return p.payTL; } },
   { key: 'credit', what: 'Credit',              more: true,  at: [0, 1, 1, 2], of: function(p) { return p.creditHours; } },
-  { key: 'ratio',  what: 'Pay per duty hour',   more: true,  at: [1, 1, 0],    of: function(p) { return computeEfficiencyMetrics(p).payDutyRatio; } },
+  { key: 'ratio',  what: 'Pay per duty hour',   short: 'Pay/Duty', more: true,  at: [1, 1, 0],    of: function(p) { return computeEfficiencyMetrics(p).payDutyRatio; } },
   { key: 'block',  what: 'Block',               more: false, at: [1, 1, 1],    of: function(p) { return p.blockHours; } },
-  { key: 'tafb',   what: 'Time away from base', more: false, at: [1, 1, 2],    of: function(p) { return p.tafbHours; } }
+  { key: 'tafb',   what: 'Time away from base', short: 'Time away', more: false, at: [1, 1, 2],    of: function(p) { return p.tafbHours; } }
 ];
 // Every value once per package, sorted, by length and number
 var _rankOf = null, _rankLists = {};
@@ -11063,7 +11063,7 @@ function rankStyle(pct) {
 function rankRows(p) {
   return '<ul class="rk-rows">' + RANKED.map(function(m) {
     var v = m.of(p), r = rankOf(p, appState.pairings, m), n = r ? r.worse + r.better + r.same : 0;
-    return '<li>' + (r && r.pct != null ? '<i class="rk" style="' + rankStyle(r.pct) + '"></i>' : '<i></i>') + '<span>' + m.what + '</span><b>' + (!(v > 0) ? '—' : m.key === 'ratio' ? (+v).toFixed(2) + '×' : decToHHMM(v)) + '</b><span>' +
+    return '<li>' + (r && r.pct != null ? '<i class="rk" style="' + rankStyle(r.pct) + '"></i>' : '<i></i>') + '<span>' + (m.short || m.what) + '</span><b>' + (!(v > 0) ? '—' : m.key === 'ratio' ? (+v).toFixed(2) + '×' : decToHHMM(v)) + '</b><span>' +
       (!r || !n ? '' : r.same === n ? 'all the same' : 'beats ' + r.worse + ' of ' + n) + '</span></li>';
   }).join('') + '</ul>';
 }
@@ -19127,7 +19127,7 @@ PB.chance = (function() {
 // ============================================================
 // SIMULATE MY MONTH, THE PAGE (PB.simPage) — the month in My Bid: three numbers, the calendar, the trip card. Glance first, the rest on a tap.
 // It runs by itself after every change to the bid on the screen, the seniority or a setting: that bid on the 40 draws of the category. First the month
-// closest to what usually happens; "Another" then goes round all others in random order, each once (a fixed seed: the same bid, the same order).
+// closest to what usually happens; "Another" then goes round all others in random order, each once (the same bid, seniority and package: the same order).
 // ============================================================
 PB.simPage = (function() {
   var RUNS = 40, STEP = 12, HARD = 0.6;            // how often in the background; milliseconds at a time; a day under this chance has a dot
@@ -19186,9 +19186,15 @@ PB.simPage = (function() {
       if (months.length < have) timer = setTimeout(count, 0);
     }
   }
-  // The most typical month first, then all others, shuffled: in any order that means something, what is rare comes last
+  // The most typical month first, then all others, shuffled: in any order that means something, what is rare comes last. The draws are shared by
+  // everybody, so the shuffle comes from the package, the seniority and the bid (without the ids of its lines): one unlucky order isn't everybody's.
+  function seed() {
+    var s = state(), text = JSON.stringify([PB.pairings.simCategory(), s.bidPeriodStart, (s.pairings || []).length, own().rank, bid()], function(k, v) { return k === 'id' ? undefined : v; }), h = 2166136261;
+    for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
   function round(list) {
-    var rest = list.slice(1).sort(function(a, b) { return a.seed - b.seed; }), rnd = PB.sim.random(77);
+    var rest = list.slice(1).sort(function(a, b) { return a.seed - b.seed; }), rnd = PB.sim.random(seed());
     for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), x = rest[i]; rest[i] = rest[j]; rest[j] = x; }
     return list.slice(0, 1).concat(rest);
   }

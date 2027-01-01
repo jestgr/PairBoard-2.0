@@ -18,9 +18,7 @@ Every fact stays, but behind a tap: My Bid and Pairings read at a glance. A Stan
 
 ## Progress
 - 2027-01-01: all sections built and checked. Same months as v2.0.39 for 60 random bids (180 months); count sheet = list for the same 60; update from v2.0.38 and v2.0.39 keeps filters, stars, notes, Pre-Awards and trips; 360, 390, 844x390, 820x1180, 1180x800, light and dark, large text.
+- 2027-01-01, after the check: ↻ has its own order per bid, seniority and package; the ring panel has one line per row at 360 and 390.
 
 ## Open questions
-1. A day's chance uses the mean pressure of the 40 draws in the formula. Is that how the curve was fitted? (v2.0.39)
-2. Do PBS's Duty On counts agree with PairBoard's? (v2.0.37)
-3. Trip numbers are kept out of Standing like dates. Right?
-4. The day dot is off against the simulation (easy days too low, Dec 24 too high, 73N CA). Fit the curve again?
+None. Answered: trip numbers stay out of Standing; the day curve stays (fitted on the mean pressure of the 40 draws; tested on February's awards first); Duty On counts agree with PBS.

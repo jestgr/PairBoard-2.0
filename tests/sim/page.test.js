@@ -104,6 +104,18 @@ test('Another: the typical month, then all others once in a mixed order, the sam
   assert.match(p.tap('again').all(), /^Month 2 of 40/);
 });
 
+test('another bid or seniority, another order: no group of months comes late for everybody', () => {
+  const month = (s) => ({ credit: 3600 + s }), marked = (s) => s % 4 === 2;      // 10 of 40, never the typical one
+  const seen = (more) => { const p = page(month, more), out = []; for (let i = 0; i < 40; i++) { const t = p.all().match(/(\d+):(\d\d) credit/); out.push(t[1] * 60 + +t[2] - 3600); p.tap('again'); } return out; };
+  const all = Array.from({ length: 30 }, (_, i) => seen(i < 15 ? { set: true, rank: i + 1 } : { filters: [Object.assign(LINE(3), { params: { value: i } })] }));
+  assert.strictEqual(new Set(all.map(String)).size, 30);
+  for (const o of all) { assert.strictEqual(o[0], 1); assert.strictEqual(new Set(o).size, 40); }
+  const share = all.reduce((n, o) => n + o.slice(1, 11).filter(marked).length, 0) / 300;
+  assert.ok(Math.abs(share - 10 / 39) < 0.06, 'share in places 2 to 11: ' + share);
+  const withId = (id) => seen({ filters: [Object.assign(LINE(3), { id })] });
+  assert.deepStrictEqual(withId(1), withId(8), 'the id of a line changes nothing');
+});
+
 test('a day off in 14 of 40 months is off in 14 of a full round, spread over it; the sheet says 14', () => {
   const p = page((s) => ({ trips: s <= 26 ? [at(5)] : [at(20)] }), { set: true }), off = [];      // the typical ones come first, all at work
   for (let i = 0; i < 40; i++) { off.push(/Jan 5, hard to get off, off/.test(p.html())); p.tap('again'); }

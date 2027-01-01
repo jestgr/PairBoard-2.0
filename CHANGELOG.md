@@ -123,3 +123,4 @@
 - 2027-01-01 — Dates are picked in a month calendar, hard days dotted (task/brief-pairboard-bid-loop) — roll back: git revert 7d95846
 - 2027-01-01 — Trip card: the chance as a ring, the ranking dots behind it; Pairings: what each line takes away, headings, three sorts by seniority; two columns on a tablet (task/brief-pairboard-bid-loop) — roll back: git revert dcab5f7
 - 2027-01-01 — v2.0.39 → v2.0.40; toolbar wraps on a phone on its side; checks and report (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log --format=%h -1 --grep='^v2.0.40')"
+- 2027-01-01 — Another (↻): an order of its own per bid, seniority and package; ring panel: one line per row on a phone; the sort's ⓘ stays next to it at 360 wide (task/brief-pairboard-bid-loop) — roll back: git revert "$(git log --format=%h -1 --grep='^Another: an order')"

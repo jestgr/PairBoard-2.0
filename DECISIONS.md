@@ -478,7 +478,7 @@
 - **Current is replaced only when the month changes AND Standing has lines.** No month known yet (the first start after the update): it stays. The old Current comes back by a button in the import window or by Undo.
 - **Trip numbers are treated like dates: they stay in Current.** They change every month. An addition to the brief.
 - **The PBS options (credit window, stoppers …) are shared by both bids.** Alt: a set each — more to keep in step, nobody asked.
-- **"Another": the typical month first, the others shuffled with a fixed seed.** Sorted by how typical they are, a rare day off came last and looked impossible. Now a round shows a day off exactly as often as its sheet says.
+- **"Another": the typical month first, the others shuffled, seeded from the package, the seniority and the bid.** One seed for all gave everybody the same order, and an unlucky one hid Dec 25 from a dozen seniorities at once (the draws are shared). Sorted by how typical they are, a rare day off came last and looked impossible. Now a round shows a day off exactly as often as its sheet says.
 - **The day sheet has two figures**: the chance when asked first (the formula) and the count in the 40 months with the bid as it is. They differ on purpose, and say what each is.
 - **"Usually goes between" is the middle half of the 40 draws**, of the last departure that counts, turned back into seniority numbers. An unknown category: parts of the list, no made-up ranks.
 - **The ranking dots are off by default = behind the ring.** Who switched them on or off keeps that. Without a seniority there is no ring: a tap on a number still explains it.
