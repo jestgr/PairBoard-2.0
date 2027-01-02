@@ -67,7 +67,7 @@ const SETTINGS = {
 const FAR117 = {
   'f117-tab': 'far117/30 / 168 Rest', 'f117-calc': 'far117/FDP / LATT', 'f117-ocr-btn': 'far117/📸 📝', 'f117-paste-btn': 'far117/📸 📝',
   'f117-reset': 'far117/↺ Clear', 'f117-crew': null, 'f117-rest': null, 'f117-rap-on': 'far117/On RAP', 'f117-not-acclimated': 'far117/On RAP', 'f117-latt-calc': 'far117/FDP / LATT',
-  'f117-clear-legs': null, 'pbCloseFar117PasteModal': null, 'pbProcessFar117PastedText': 'far117/📸 📝', 'f117-read-hide': null,
+  'f117-clear-legs': null, 'pbCloseFar117PasteModal': null, 'pbProcessFar117PastedText': 'far117/📸 📝', 'f117-read-more': 'far117/📸 📝',
   'f117-duty': 'far117/📸 📝', 'f117-read-again': null, 'f117-read-undo': null, 'pbOpenFar117PasteModal': 'far117/📸 📝', '_f117ToggleDH': null, '_f117RemoveLeg': 'far117/📸 📝', 'pb-apt-tz-ok': null, 'pb-apt-tz-skip': null,
   'f117-tzmode': null, 'f117-set-zone': null, 'f117-view-table': null, 'r168-reset': 'far117/↺ Clear', 'r168-mode': null,
   'r168-calc': 'far117/30 / 168 Rest',

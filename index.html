@@ -2489,15 +2489,26 @@ button.cm-item:hover b { text-decoration:underline; }
 .note-buttons { display:flex; gap:8px; }
 .note-buttons .btn { height:44px; min-width:88px; }
 /* FAR 117: what it read */
-.f117-read p { margin:8px 0; font-size:12px; line-height:1.45; color:var(--text-secondary); }
+.f117-read { padding:0 4px 0 12px; }
+.f117-read-line { display:flex; align-items:center; gap:4px; min-height:44px; }
+.f117-read-line .u-mono { flex:1; min-width:0; font-family:inherit; font-size:13px; line-height:1.35; }
+.f117-read-line .btn { flex:none; padding:0 8px; font-size:13px; color:var(--accent); }
+#f117-read-more[aria-expanded="true"] span { transform:rotate(90deg); }
+#f117-read-more span { display:inline-block; }
+#f117-read-doubts, .f117-duties, .f117-read > p, #f117-read-fold { margin-right:8px; }
+#f117-read-fold { padding-bottom:12px; }
+#f117-read-fold[hidden] { display:none; }
+.f117-read p { margin:0 0 8px; font-size:12px; line-height:1.45; color:var(--text-secondary); }
 .f117-read .f117-read-none { color:#8F5400; font-weight:600; }
 [data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
 .f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
 .f117-read .btn { height:44px; }
-.f117-duties { display:flex; flex-direction:column; gap:8px; margin:8px 0 12px; }
-.f117-duty { width:100%; min-height:52px; padding:10px 14px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); color:var(--text-primary); font-size:15px; font-weight:600; line-height:1.35; text-align:left; cursor:pointer; }
+.f117-duties { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+.f117-duty { width:100%; min-height:44px; padding:4px 10px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); color:var(--text-primary); font-size:13px; font-weight:600; line-height:1.35; text-align:left; cursor:pointer; }
+.f117-duty > span { display:flex; white-space:pre; }
+.f117-duty > span > span:nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; }   /* a long route gives way, never the date or the flights */
 .f117-duty[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-.f117-duty small { display:block; margin-top:2px; font-size:12px; font-weight:400; color:var(--text-secondary); }
+.f117-duty small { display:block; font-size:12px; font-weight:400; color:var(--text-secondary); }
 .f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
 .f117-leg-time { width:64px; padding:4px 6px; min-height:32px; }
 .f117-leg-apt { width:52px; padding:4px 6px; min-height:32px; }
@@ -5464,7 +5475,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'start within 14 hours. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'don\'t crop. Several days: tap yours. Add missing airports; ✕ removes legs.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'don\'t crop. Tap your day. Wrong? "What it read". ✕ removes legs.', at: [['What it read', 'id="f117-read-more"'], ['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -6306,7 +6317,7 @@ PB.helpCard = (function() {
     if (F.reportRaw) doCalc(root, { silent: true });
     else if (_read && !readDuty()) inputChanged(root);
   }
-  var PICK_FIRST = 'Pick your duty under "What it read".';
+  var PICK_FIRST = 'Pick your duty at the top.';
 
   // What is on the screen is what counts, or there is no result: the field that has to be filled in first, or null.
   function missingInput() {
@@ -6751,7 +6762,7 @@ PB.helpCard = (function() {
 
     txt = PB.withoutPersonal(txt, true);
     window._f117LastOcrText = txt;
-    _read = { text: txt, paste: true, parsed: parseEzioText(txt, true), duty: null };
+    _read = newRead(txt, true);
     var got = showRead(document.getElementById('pb-module-root') || document.body, false);
     toast(got.pick ? _read.parsed.duties.length + ' duties found: pick yours' : 'Imported ' + F.legs.length + ' legs from rotation text', 'success');
   };
@@ -6806,12 +6817,19 @@ PB.helpCard = (function() {
   }
 
   // "What it read": the text behind the inputs after a screenshot or a paste, to correct and read again. Not saved.
-  var _read = null;                                // { text, paste, parsed, duty: the one picked of several, legs: as read, draft: as the pilot changed it }
+  var _read = null;                                // { text, paste, parsed, duty: the one picked of several, legs: as read, draft: as the pilot changed it, open: the text is unfolded }
+  // again: after "Read again" the text also stays open for a warning that needs it
+  function newRead(text, paste, again) {
+    var parsed = parseEzioText(text, true);
+    return { text: text, paste: paste, parsed: parsed, duty: null, open: again ? needsText(parsed) : !parsed.legs.length };
+  }
+  // '2026-12-11' → "11 Dec"
+  function dayMonth(date) { return +date.slice(8) + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+date.slice(5, 7) - 1]; }
   // A duty of several: "Fri 11 Dec · ATL–MCO–LGA · 2 flights"
   function dutyName(d) {
     var date = dutyDateFrom(d), day = date && new Date(date + 'T12:00:00Z'), route = '';
     d.legs.forEach(function(l, i) { route += (i && d.legs[i-1].arrApt === l.depApt ? '' : (i ? ', ' : '') + l.depApt) + '–' + l.arrApt; });
-    return [day ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day.getUTCDay()] + ' ' + day.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][day.getUTCMonth()] : 'Date not read',
+    return [day ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day.getUTCDay()] + ' ' + dayMonth(date) : 'Date not read',
       route, flightsText(d.legs.length).replace(' ', '\u00a0')].join(' · ');
   }
   function flightsText(n) { return n + ' flight' + (n === 1 ? '' : 's'); }
@@ -6820,21 +6838,29 @@ PB.helpCard = (function() {
     var where = _read.paste ? 'text' : 'picture';
     return [d.above && _read.parsed.duties.length > 1 && 'May begin above the ' + where + '.', d.goesOn && 'May go on below the ' + where + '.'].filter(Boolean);
   }
+  // Flights that follow each other but don't meet: [[flight, next], …]
+  function gaps(legs) {
+    return legs.map(function(l, i) { return [l, legs[i + 1]]; }).filter(function(g) {
+      return g[1] && aptRead(g[0].arrApt) && aptRead(g[1].depApt) && g[0].arrApt !== g[1].depApt;
+    });
+  }
+  // No flight, one without its header, one that may be missing, a line left over: the text is where that is put right
+  function needsText(parsed) {
+    return !parsed.legs.length || parsed.stray.length > 0 || parsed.legs.some(function(l) { return l.noHeader; }) ||
+      (parsed.duties.length > 1 ? parsed.duties : [parsed]).some(function(d) { return gaps(d.legs).length > 0; });
+  }
   // What to check in the duty that was read, as it is now
   function readDoubts() {
     var got = readDuty(), where = _read.paste ? 'text' : 'picture', stray = _read.parsed.stray;
     var lines = stray.length ? ['Not used, it belongs to no flight: ' + stray.join(' · ')] : [];
-    if (!got) return ['This ' + where + ' has ' + _read.parsed.duties.length + ' duties. Tap the one you want the limit for.'].concat(lines);
+    if (!got) return ['Tap the duty you want the limit for.'].concat(lines);
     var bare = F.legs.filter(function(l) { return l.noHeader && !(aptRead(l.depApt) && aptRead(l.arrApt)); }).length;
     var several = _read.parsed.duties.length > 1;
     if ((several || got.otherDay) && !(got.actualReport || got.schedReport) && !F.reportRaw) lines.unshift('Its report isn\'t in the ' + where + '. Fill in the report time: no limit without it.');
     if (bare) lines.unshift(flightsText(bare) + (bare === 1 ? ' without its header: add its' : ' without their headers: add their') + ' airports.');
     // flights that followed each other in the text but don't meet
-    _read.legs.forEach(function(l, i) {
-      var next = _read.legs[i + 1];
-      if (next && F.legs.indexOf(l) >= 0 && F.legs.indexOf(next) >= 0 && aptRead(l.arrApt) && aptRead(next.depApt) && l.arrApt !== next.depApt) {
-        lines.push('A flight may be missing between ' + l.arrApt + ' and ' + next.depApt + '.');
-      }
+    gaps(_read.legs).forEach(function(g) {
+      if (F.legs.indexOf(g[0]) >= 0 && F.legs.indexOf(g[1]) >= 0) lines.push('A flight may be missing between ' + g[0].arrApt + ' and ' + g[1].depApt + '.');
     });
     return lines.concat(cutNotes(got));
   }
@@ -6843,24 +6869,23 @@ PB.helpCard = (function() {
   function dutyButtons() {
     var duties = _read.parsed.duties;
     return duties.length < 2 ? '' : '<div class="f117-duties" id="f117-duties">' + duties.map(function(d, k) {
-      return '<button type="button" class="f117-duty" id="f117-duty-' + k + '" aria-pressed="' + (k === _read.duty) + '">' + escapeHtml(dutyName(d)) +
-        cutNotes(d).map(function(t) { return '<small>' + escapeHtml(t) + '</small>'; }).join('') + '</button>';
+      return '<button type="button" class="f117-duty" id="f117-duty-' + k + '" aria-pressed="' + (k === _read.duty) + '">' + '<span>' + dutyName(d).split(' · ').map(function(t, i) { return '<span>' + (i ? ' · ' : '') + escapeHtml(t) + '</span>'; }).join('') + '</span>' +
+        (k === _read.duty ? [] : cutNotes(d)).map(function(t) { return '<small>' + escapeHtml(t) + '</small>'; }).join('') + '</button>';
     }).join('') + '</div>';
   }
   function readCard() {
     if (!_read) return '';
     var got = readDuty(), n = got ? got.legs.length : 0, report = got && (got.actualReport || got.schedReport), date = got && dutyDateFrom(got);
     var facts = !got ? _read.parsed.duties.length + ' duties · ' + flightsText(_read.parsed.legs.length) :
-      [report && 'Report ' + report, date && 'Date ' + date, n && (got.legs[0].depApt === '?' ? 'Departure airport not read' : 'From ' + got.legs[0].depApt), flightsText(n)].filter(Boolean).join(' · ');
+      [report || (n ? 'No report' : ''), date && dayMonth(date), n && (got.legs[0].depApt === '?' ? 'Departure airport not read' : got.legs[0].depApt), flightsText(n)].filter(Boolean).join(' · ');
     var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text, fewer = F.legs.length < n;     // legs taken out: reading it again brings them back
     return '<div class="card f117-read" id="f117-read-card">' +
-      '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
-        '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
-      '<div class="card__body" style="padding:12px 16px;">' +
-        '<div class="u-mono" style="font-size:12px;">' + escapeHtml(facts) + '</div>' +
-        '<div id="f117-read-doubts">' + doubtsHtml() + '</div>' + dutyButtons() +
-        (!got ? '' : '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
-          'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>') +
+      '<div class="f117-read-line"><div class="u-mono">' + escapeHtml(facts) + '</div>' +
+        '<button type="button" class="btn btn--ghost" id="f117-read-more" aria-controls="f117-read-fold" aria-expanded="' + !!_read.open + '">What it read <span aria-hidden="true">›</span></button></div>' +
+      '<div id="f117-read-doubts">' + doubtsHtml() + '</div>' + dutyButtons() +
+      (!got || n ? '' : '<p class="f117-read-none">No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.</p>') +
+      '<div id="f117-read-fold"' + (_read.open ? '' : ' hidden') + '>' +
+        (n ? '<p>Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.</p>' : '') +
         '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
         '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed || fewer ? '' : ' disabled') + '>Read again</button>' +
           '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
@@ -6876,8 +6901,14 @@ PB.helpCard = (function() {
     };
     box.addEventListener('input', function() { _read.draft = box.value; show(); });
     undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
-    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
-    root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
+    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste, true); });
+    // folded or not: the page isn't drawn again, so what was typed stays
+    var more = root.querySelector('#f117-read-more');
+    more.addEventListener('click', function() {
+      _read.open = !_read.open;
+      root.querySelector('#f117-read-fold').hidden = !_read.open;
+      more.setAttribute('aria-expanded', String(_read.open));
+    });
     _read.parsed.duties.forEach(function(d, k) {
       if (_read.parsed.duties.length > 1) root.querySelector('#f117-duty-' + k).addEventListener('click', function() { window._f117PickDuty(k); });
     });
@@ -7411,10 +7442,10 @@ PB.helpCard = (function() {
   }
 
   // The text of a screenshot (or a corrected text, read again) → the page's inputs. What was there before is cleared first.
-  function useReadText(text, root, paste) {
+  function useReadText(text, root, paste, again) {
     text = PB.withoutPersonal(text, true);
     window._f117LastOcrText = text;   // store for Raw OCR display
-    _read = { text: text, paste: paste, parsed: parseEzioText(text, true), duty: null };
+    _read = newRead(text, paste, again);
     // NOTE: F.baseCity is intentionally NOT set from OCR.
     // Base city comes from settings, manual input, or device only.
     var got = showRead(root, true), node = got.node;

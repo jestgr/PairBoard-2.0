@@ -69,7 +69,7 @@ test('2, 3 and 4 days: a question with a button per duty, no limit before the ch
   assert.match(text(p.results()), /Max FDP/);
   assert.strictEqual(buttons(p).length, 2, 'the other day stays one tap away');
   assert.match(html(p), /id="f117-duty-1"[^>]*aria-pressed="true"/);
-  assert.match(card(p), /Report 0610 · Date 2026-12-11 · From PHX · 2 flights/);
+  assert.match(card(p), /0610 · 11 Dec · PHX · 2 flights/);
 });
 
 test('limits of each day = the same duty typed in by hand = its own text alone', () => {

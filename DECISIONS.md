@@ -503,3 +503,11 @@
 - **"May go on below" isn't said when `Turn-` shows a rest**: then the duty is over, also without the layover line.
 - **The employee number goes before anything is shown or kept (`PB.withoutPersonal`)**, with its line, or only the number when flight data stands in the same line. FAR 117 drops phone numbers too. Rotation's reader leaves the line out too. Res Coverage doesn't show or keep the text: unchanged.
 - **No crop tool**: no drawn or real picture needed one.
+
+## 2027-01-02 — "What it read" folded (task/brief-pairboard-screenshot-legs, v2.0.41) (opus)
+- **Facts, days and warnings are outside the fold**, also "No flights found…": a warning is never behind a tap. The facts say "No report" when flights were read without one.
+- **After Read again the text stays open for what is put right in it**: no flight, a flight without its header, one that may be missing, a line left over. Not for a report that isn't there, a cut picture, or the question which day.
+- **Hide is gone.** It would also have taken warnings away, and the card is one line now. Clear, Clear legs and the next reading take it away.
+- **Opening doesn't draw the page again** (`hidden` and `aria-expanded` change), so typed text, cursor and scroll stay. Another day keeps the fold as the pilot left it.
+- **Day buttons are one line, 44 px**: a long route is shortened with "…", never the date or the number of flights. "May go on below / begin above" is a second line in the same 44 px; once tapped it stands with the warnings only.
+- **The page below was left as it is**: the card was the part that pushed the limit down. Alternative: results above the inputs, a bigger change than asked.
