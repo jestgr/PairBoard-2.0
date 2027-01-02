@@ -501,5 +501,5 @@
 - **A report belongs to the flight below it, and only within 12 hours before it.** This holds for one duty too: the trip's head above a later day gave that day the wrong report.
 - **One duty: no question.** New are only notes when the text itself shows something is missing (a turn to another flight that isn't there; airports that don't meet).
 - **"May go on below" isn't said when `Turn-` shows a rest**: then the duty is over, also without the layover line.
-- **The employee number goes before anything is shown or kept (`PB.withoutPersonal`)**, with its line, or only the number when flight data stands in the same line. FAR 117 drops phone numbers too. Rotation: screenshots; pasted text already has long numbers masked by its reader. Res Coverage doesn't show or keep the text: unchanged.
+- **The employee number goes before anything is shown or kept (`PB.withoutPersonal`)**, with its line, or only the number when flight data stands in the same line. FAR 117 drops phone numbers too. Rotation's reader leaves the line out too. Res Coverage doesn't show or keep the text: unchanged.
 - **No crop tool**: no drawn or real picture needed one.

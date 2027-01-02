@@ -14912,7 +14912,7 @@ PB.rotationCheck = (function() {
       .replace(/[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
       .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, '')
       .replace(/[\u2010-\u2015\u2212]/g, '-')
-      .split('\n').map(function(l) { l = l.trim().toUpperCase(); return isTimeLine(l) ? '' : l; });
+      .split('\n').map(function(l) { l = l.trim().toUpperCase(); return isTimeLine(l) || /^\W*P\s?P\s?R\b/.test(l) ? '' : l; });      // PPR: the pilot's employee number
   }
   // "TIME FOR ROTS COMPLETED: PIC-GT300 738A-GT300 …" after each crew line, also when it is wrapped: a colleague's experience.
   // Taken out before anything is read, so it is never shown, counted or copied. O/0, I/1/L and G/6 as a screenshot may give them.
