@@ -484,3 +484,30 @@
 - **The ranking dots are off by default = behind the ring.** Who switched them on or off keeps that. Without a seniority there is no ring: a tap on a number still explains it.
 - **The count sheet runs the filter functions of the list itself, a line at a time.** Checked on 60 random bids: the last row is the list's count.
 - **Two columns from 760 to 840 and from 1000 wide, at least 600 high.** Between 841 and 999 the menu stands next to the page and leaves too little room for two.
+
+## 2027-01-01 — a flight in a screenshot is never lost (task/brief-pairboard-screenshot-legs, v2.0.41) (opus)
+- **Lines without a header are looked for only when the page asks (`parseEzioText(text, true)`)**: an existing test wants no flights from a text without any header, and existing tests stay. The page always asks, so a text with every header lost gives all its flights.
+- **A single Dep, Arr or Blk line is a flight only where the picture can be cut off** (the very top without a report line, or a Dep at the very end). Elsewhere two existing tests say it is none; the card then says "Not used, it belongs to no flight". Alt: count it; safer for the limit, but it breaks those tests.
+- **When in doubt one flight too many, never one too few**: too many shortens the limit and ✕ takes it out. The same Dep and Arr (or Arr and Blk) once more is the same flight; an equal block alone proves nothing.
+- **A list above the details names the lost ones** only when another flight of the list stands in the details again and the numbers match.
+- **Confirmation # between two flights belongs to the one before it**, unless it stands below what is left of the lost header.
+- **The ground of a picture is found per half row (most frequent brightness, middle value of the rows around it)** and all of it becomes dark on white, by distance from the ground. So any header colour and dark mode work, not only dark rows. Alt: the negative of dark rows (87 of 105 drawn flights right, this 104, v2.0.40 54).
+- **Icon and logo are taken out of a header** (one line of text, everything taller than a letter or touching the edge). That, not enlarging or shrinking, made the letters right: shrinking changed nothing.
+- **A picture without dark or coloured ground goes the old way, byte for byte**, so it can't read worse.
+- **No second look at the strips**: the count was right in every drawn picture and a header cut in half can't be read by looking twice. Costs 1 to 2 s on a phone.
+- **Tests draw their screenshots and read them in the real app in headless Chromium**, started by the test without a package; without a Chromium they are skipped. About a minute longer.
+- **Several days in one text are split into duties (`parseEzioText(text, true).duties`) and the pilot picks; nothing is filled in before the tap.** Alt: take today's or the first; a silent choice is what went wrong.
+- **Signs of a new duty, each enough alone:** a layover line (also misread), the hotel's `Rest-`, another `Rpt-`, or 10:30 or more between landing and takeoff. A rest is 10 hours and at least 11 with release and report; no sit comes near. When `Turn-` agrees with the two clock times the dates don't count; where a flight's own two dates disagree, the shortest gap counts. 20,000 random trips: all right; with much lost or misread 99.5 %.
+- **A report belongs to the flight below it, and only within 12 hours before it.** This holds for one duty too: the trip's head above a later day gave that day the wrong report.
+- **One duty: no question.** New are only notes when the text itself shows something is missing (a turn to another flight that isn't there; airports that don't meet).
+- **"May go on below" isn't said when `Turn-` shows a rest**: then the duty is over, also without the layover line.
+- **The employee number goes before anything is shown or kept (`PB.withoutPersonal`)**, with its line, or only the number when flight data stands in the same line. FAR 117 drops phone numbers too. Rotation's reader leaves the line out too. Res Coverage doesn't show or keep the text: unchanged.
+- **No crop tool**: no drawn or real picture needed one.
+
+## 2027-01-02 — "What it read" folded (task/brief-pairboard-screenshot-legs, v2.0.41) (opus)
+- **Facts, days and warnings are outside the fold**, also "No flights found…": a warning is never behind a tap. The facts say "No report" when flights were read without one.
+- **After Read again the text stays open for what is put right in it**: no flight, a flight without its header, one that may be missing, a line left over. Not for a report that isn't there, a cut picture, or the question which day.
+- **Hide is gone.** It would also have taken warnings away, and the card is one line now. Clear, Clear legs and the next reading take it away.
+- **Opening doesn't draw the page again** (`hidden` and `aria-expanded` change), so typed text, cursor and scroll stay. Another day keeps the fold as the pilot left it.
+- **Day buttons are one line, 44 px**: a long route is shortened with "…", never the date or the number of flights. "May go on below / begin above" is a second line in the same 44 px; once tapped it stands with the warnings only.
+- **The page below was left as it is**: the card was the part that pushed the limit down. Alternative: results above the inputs, a bigger change than asked.

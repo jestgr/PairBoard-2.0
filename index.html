@@ -2489,11 +2489,26 @@ button.cm-item:hover b { text-decoration:underline; }
 .note-buttons { display:flex; gap:8px; }
 .note-buttons .btn { height:44px; min-width:88px; }
 /* FAR 117: what it read */
-.f117-read p { margin:8px 0; font-size:12px; line-height:1.45; color:var(--text-secondary); }
+.f117-read { padding:0 4px 0 12px; }
+.f117-read-line { display:flex; align-items:center; gap:4px; min-height:44px; }
+.f117-read-line .u-mono { flex:1; min-width:0; font-family:inherit; font-size:13px; line-height:1.35; }
+.f117-read-line .btn { flex:none; padding:0 8px; font-size:13px; color:var(--accent); }
+#f117-read-more[aria-expanded="true"] span { transform:rotate(90deg); }
+#f117-read-more span { display:inline-block; }
+#f117-read-doubts, .f117-duties, .f117-read > p, #f117-read-fold { margin-right:8px; }
+#f117-read-fold { padding-bottom:12px; }
+#f117-read-fold[hidden] { display:none; }
+.f117-read p { margin:0 0 8px; font-size:12px; line-height:1.45; color:var(--text-secondary); }
 .f117-read .f117-read-none { color:#8F5400; font-weight:600; }
 [data-theme="dark"] .f117-read .f117-read-none { color:#FFC875; }
 .f117-read textarea { width:100%; height:auto; min-height:120px; padding:8px; font-size:16px; line-height:1.4; resize:vertical; box-sizing:border-box; }   /* 16 px: an iPhone doesn't zoom in */
 .f117-read .btn { height:44px; }
+.f117-duties { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+.f117-duty { width:100%; min-height:44px; padding:4px 10px; border:1px solid var(--pb-border); border-radius:var(--pb-radius-lg); background:var(--pb-bg-panel); color:var(--text-primary); font-size:13px; font-weight:600; line-height:1.35; text-align:left; cursor:pointer; }
+.f117-duty > span { display:flex; white-space:pre; }
+.f117-duty > span > span:nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; }   /* a long route gives way, never the date or the flights */
+.f117-duty[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.f117-duty small { display:block; font-size:12px; font-weight:400; color:var(--text-secondary); }
 .f117-leg-out { flex-shrink:0; min-width:26px; padding:0; min-height:32px; margin:-6px -6px -6px auto; border:0; background:transparent; color:var(--text-tertiary); font-size:14px; cursor:pointer; }
 .f117-leg-time { width:64px; padding:4px 6px; min-height:32px; }
 .f117-leg-apt { width:52px; padding:4px 6px; min-height:32px; }
@@ -3507,13 +3522,125 @@ PB.modules = (function() {
 PB.version = {
   major: 2,
   minor: 0,
-  patch: 40,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
+  patch: 41,                       // the same as CACHE_VERSION in sw.js: downloads go into that version's cache
   build: '2027.01.01',
   toString: function() {
     return this.major + '.' + this.minor + '.' + this.patch;
   }
 };
 
+/* PB.readablePicture: start */
+// A screenshot as the text reader likes it: dark text on white. Light text on a dark or coloured ground (the flight headers,
+// dark mode) is turned round, and what isn't text in a header (icon, logo) is taken out of it.
+// → the new picture, or null when there is no such ground in it: then it is read as it is.
+PB.readablePicture = function(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) return Promise.resolve(null);
+  return new Promise(function(resolve) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onerror = function() { URL.revokeObjectURL(url); resolve(null); };
+    img.onload = function() {
+      URL.revokeObjectURL(url);
+      try {
+        var k = Math.min(1, 1600 / img.width), canvas = document.createElement('canvas');      // never larger: that reads worse
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (!PB.darkOnWhite(data.data, canvas.width, canvas.height)) return resolve(null);
+        ctx.putImageData(data, 0, 0);
+        canvas.toBlob(resolve, 'image/png');
+      } catch (e) { PB.log.warn('Screenshot not prepared', { error: String(e) }); resolve(null); }
+    };
+    img.src = url;
+  });
+};
+// The pixels (RGBA) turned into grey, in place. false: no dark or coloured ground, nothing changed.
+PB.darkOnWhite = function(px, w, h) {
+  var COLS = 2, cw = Math.ceil(w / COLS), L = new Uint8Array(w * h), most = new Uint8Array(COLS * h), ground = new Uint8Array(COLS * h), i, j, x, y, c, dark = 0;
+  for (i = 0, j = 0; j < L.length; i += 4, j++) L[j] = (px[i] * 77 + px[i+1] * 150 + px[i+2] * 29) >> 8;
+  // The ground of each row, in two halves (a header may fill only one of them on a tablet): its most frequent brightness
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var count = new Uint16Array(34), best = 1;
+    for (x = c * cw; x < Math.min(w, (c + 1) * cw); x++) count[(L[y * w + x] >> 3) + 1]++;
+    var heap = function(n) { return count[n-1] + 2 * count[n] + count[n+1]; };      // a JPEG spreads a colour over its neighbours
+    for (i = 2; i < 33; i++) if (heap(i) > heap(best)) best = i;
+    most[y * COLS + c] = best * 8 - 4;
+  }
+  // A row through the bars of large letters can have more letter than ground: the middle value of the rows around it counts
+  var around = Math.max(3, Math.round(w / 140));
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var vals = [];
+    for (i = Math.max(0, y - around); i <= Math.min(h - 1, y + around); i++) vals.push(most[i * COLS + c]);
+    vals.sort(function(a, b) { return a - b; });
+    ground[y * COLS + c] = vals[vals.length >> 1];
+    if (ground[y * COLS + c] < 200) dark++;
+  }
+  if (dark < 12) return false;
+  // A header that ends a little past the middle: its ground goes on into the other half, as far as its colour does
+  var from = new Uint16Array(COLS * h), to = new Uint16Array(COLS * h);
+  for (y = 0; y < h; y++) {
+    from[y * COLS] = 0; to[y * COLS] = from[y * COLS + 1] = cw; to[y * COLS + 1] = w;
+    var g0 = ground[y * COLS], g1 = ground[y * COLS + 1], near = Math.min(12, Math.abs(g0 - g1) / 2);
+    if (near <= 4) continue;
+    var reach = function(g, step) {
+      var end = step > 0 ? cw : cw - 1, start = end;
+      for (var q = end; q >= 0 && q < w && Math.abs(q - end) < w / 25; q += step) if (Math.abs(L[y * w + q] - g) <= near) end = q;
+      return end === start ? cw : step > 0 ? end + 1 : end;
+    };
+    var right0 = g0 < 200 ? reach(g0, 1) : cw, left1 = g1 < 200 ? reach(g1, -1) : cw;
+    if (right0 > cw && left1 === cw) to[y * COLS] = from[y * COLS + 1] = right0;
+    else if (left1 < cw && right0 === cw) to[y * COLS] = from[y * COLS + 1] = left1;
+  }
+  for (y = 0; y < h; y++) for (c = 0; c < COLS; c++) {
+    var g = ground[y * COLS + c], gain = 255 / Math.max(g, 255 - g);
+    if (g < 200) for (j = y * w + from[y * COLS + c]; j < y * w + to[y * COLS + c]; j++) L[j] = Math.max(0, 255 - Math.round(Math.abs(L[j] - g) * gain));
+  }
+  // Halves and rows next to each other with the same ground are one area; a low dark one may be a flight header
+  var seen = new Uint8Array(COLS * h);
+  for (i = 0; i < seen.length; i++) {
+    if (seen[i] || ground[i] >= 200) continue;
+    var todo = [i], top = h, end = 0, left = COLS, right = 0;
+    seen[i] = 1;
+    while (todo.length) {
+      var at = todo.pop(), row = Math.floor(at / COLS), col = at % COLS;
+      top = Math.min(top, row); end = Math.max(end, row + 1); left = Math.min(left, col); right = Math.max(right, col + 1);
+      [col > 0 && at - 1, col < COLS - 1 && at + 1, row > 0 && at - COLS, row < h - 1 && at + COLS].forEach(function(n) {
+        if (n !== false && !seen[n] && ground[n] < 200 && Math.abs(ground[n] - ground[at]) <= 8) { seen[n] = 1; todo.push(n); }
+      });
+    }
+    var mid = (top + end) >> 1;
+    if (end - top >= 20 && end - top <= w * 0.25) cleanHeader(from[mid * COLS + left], to[mid * COLS + right - 1], top, end);
+  }
+  for (i = 0, j = 0; j < L.length; i += 4, j++) px[i] = px[i+1] = px[i+2] = L[j];
+  return true;
+
+  // One line of text between top and end: everything that is no letter goes. More lines: no header, it stays as it is.
+  function cleanHeader(x0, x1, top, end) {
+    var bw = x1 - x0, bh = end - top, been = new Uint8Array(bw * bh), out = [], first = bh, last = -1;
+    for (var s = 0; s < been.length; s++) {
+      if (been[s] || L[(top + Math.floor(s / bw)) * w + x0 + s % bw] >= 140) continue;
+      var stack = [s], box = [bw, bh, 0, 0];                       // one blob of ink
+      been[s] = 1;
+      while (stack.length) {
+        var p = stack.pop(), px0 = p % bw, py = Math.floor(p / bw);
+        box = [Math.min(box[0], px0), Math.min(box[1], py), Math.max(box[2], px0), Math.max(box[3], py)];
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var nx = px0 + dx, ny = py + dy, n = ny * bw + nx;
+          if (nx < 0 || ny < 0 || nx >= bw || ny >= bh || been[n] || L[(top + ny) * w + x0 + nx] >= 140) continue;
+          been[n] = 1; stack.push(n);
+        }
+      }
+      if (box[3] - box[1] + 1 > bh * 0.6 || box[1] <= 1 || box[3] >= bh - 2) out.push(box);
+      else if (!out.some(function(o) { return box[0] >= o[0] && box[2] <= o[2]; })) { first = Math.min(first, box[1]); last = Math.max(last, box[3]); }
+    }
+    if (last < 0 || last - first + 1 > bh * 0.65) return;
+    out.forEach(function(o) {
+      for (var yy = 0; yy < bh; yy++) for (var xx = Math.max(0, o[0] - 2); xx < Math.min(bw, o[2] + 3); xx++) L[(top + yy) * w + x0 + xx] = 255;
+    });
+  }
+};
+/* PB.readablePicture: end */
 /* PB.readTime: start */
 // The one reader for times a pilot types → minutes, or null when it can't be read (the caller then gives no result).
 // A dot or colon separates hours and minutes, always two digits of minutes: ".45" = 0:45, "5.30" = 5:30; "5.75" and "5.5" are refused.
@@ -3535,6 +3662,22 @@ PB.readTime = function(text, kind) {
 PB.dayRates = function(start) {
   var y = +String(start || '').slice(0, 4), ym = y * 100 + +String(start || '').slice(5, 7);
   return { vacation: ym >= 202504 ? 4 + 35 / 60 : ym >= 202404 ? 4.25 : 4, training: y >= 2024 || !y ? 5 : 4.25 };
+};
+// Text of a screenshot without the pilot's employee number ("PPR: …", the crew app's bottom bar), before it is shown or kept.
+// Its line goes; where flight data stands in the same line, only the number. phones: hotel phone numbers go too.
+PB.withoutPersonal = function(text, phones) {
+  var tag = /(^|[^A-Za-z])(?:P\s?P\s?R(?![A-Za-z])|[PFBR][PFBR][RBKA](?=\s*[:;.#]*\s*\d[\dOIlSB]{5}))\s*[:;.#-]*\s*/, skip = false;
+  var out = [];
+  String(text || '').split('\n').forEach(function(line) {
+    if (skip && /^\W*[\dOIlSB ]{5,}\W*$/.test(line)) { skip = false; return; }
+    skip = false;
+    if (tag.test(line)) {
+      if (!/(Dep|Arr|B[lI1|]k|Rpt|Rls)\s*[-–:]|[A-Z]{3}\s*[-–]\s*[A-Z]{3}/.test(line)) { skip = !/\d{3}/.test(line); return; }
+      line = line.replace(new RegExp(tag.source + '[\\dOIlSB]*', 'g'), '$1');
+    }
+    out.push(phones ? line.replace(/(^|[^\d])(?:\+?1[-. ])?\(?\d{3}\)?[-. ]?\d{3}[-.]\d{4}(?!\d)|\+\d[\d ()-]{7,}\d/g, '$1').replace(/[ \t]+$/, '') : line);
+  });
+  return out.join('\n');
 };
 /* PB.readTime: end */
 
@@ -5332,7 +5475,7 @@ PB.help = {
     far117: [
       { b: 'FDP / LATT', t: 'duty limit; latest takeoff from flight time and taxi in.', at: [['FDP / LATT', "l: 'FDP / LATT'"], ['Calculate LATT', 'id="f117-latt-calc"']] },
       { b: 'On RAP', t: 'start within 14 hours. Not acclimated: 30 minutes less.', at: [['On RAP (§117.21)', 'id="f117-rap-on"'], ['Not acclimated', 'id="f117-not-acclimated"']] },
-      { b: '📸 📝', t: 'fill it in. Legs read in part count; ✕ takes one out.', at: [['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
+      { b: '📸 📝', t: 'don\'t crop. Tap your day. Wrong? "What it read". ✕ removes legs.', at: [['What it read', 'id="f117-read-more"'], ['📸 Screenshot', 'id="f117-ocr-btn"'], ['📝 Paste Text', 'id="f117-paste-btn"']] },
       { b: '30 / 168 Rest', t: 'does a planned report fit your 168 hours?', at: [['30 / 168 Rest', "l: '30 / 168 Rest'"]] },
       { b: '↺ Clear', t: 'start over.', at: [['↺ Clear', 'id="f117-reset"']] }
     ],
@@ -6172,11 +6315,14 @@ PB.helpCard = (function() {
     PB.renderIcons(root);
 
     if (F.reportRaw) doCalc(root, { silent: true });
+    else if (_read && !readDuty()) inputChanged(root);
   }
+  var PICK_FIRST = 'Pick your duty at the top.';
 
   // What is on the screen is what counts, or there is no result: the field that has to be filled in first, or null.
   function missingInput() {
     var parse = PB.legacy.far117.parseFlexMins;
+    if (_read && !readDuty() && !F.reportRaw) return PICK_FIRST;
     if (parse(F.reportRaw, false) == null) return 'Report time must be HHMM or HH:MM (e.g. 0530 or 05:30).';
     if (!F.segments) return 'Enter the number of segments (1 to 10).';
     if (F.rapEnabled && parse(F.rapStartRaw, false) == null) return 'Enter the RAP start (HHMM), or switch RAP off.';
@@ -6189,11 +6335,12 @@ PB.helpCard = (function() {
   }
   // An input changed: the result on the page is from before it, so it goes.
   function inputChanged(root) {
-    if (!F.result) return;
+    var why = _read && !readDuty() && !F.reportRaw ? PICK_FIRST : '';
+    if (!F.result && !why) return;
     F.result = null;
     clearLATT(root);
     root.querySelector('#f117-results').innerHTML = '<div class="card"><div class="card__body" role="status" style="font-size:13px;color:var(--text-secondary);">' +
-      '<div style="font-weight:600;">No limit yet</div><div>' + escapeHtml(F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div></div>';
+      '<div style="font-weight:600;">No limit yet</div><div>' + escapeHtml(why || F.rapEnabled && missingInput() || 'The inputs changed. Tap Calculate.') + '</div></div></div>';
   }
   // Block or taxi time changed: only the latest takeoff goes.
   function lattInputChanged(root) {
@@ -6248,7 +6395,11 @@ PB.helpCard = (function() {
     if (leg.noTimes && (leg.depLocal == null || leg.arrLocal == null)) {
       what.push(leg.depLocal == null && leg.arrLocal == null ? 'no times read' : leg.depLocal == null ? 'no takeoff time' : 'no landing time');
     }
-    return what.length ? (leg.flight ? leg.flight + ' ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
+    return what.length ? (leg.flight ? leg.flight + ' ' : leg.noHeader ? 'Flight ' + (F.legs.indexOf(leg) + 1) + ', ' : '') + legName(leg) + ': ' + what.join(', ') + '. Check it or take it out.' : '';
+  }
+  // On the leg itself: what wasn't read, and what was filled in for it
+  function legNote(leg) {
+    return [leg.depFilled ? 'From ' + leg.depApt + ': filled in, where the flight before it lands.' : '', legMissing(leg)].filter(Boolean).join(' ');
   }
   // Another leg: the times typed for the one before don't go with it
   function chooseLattLeg(i) {
@@ -6336,7 +6487,7 @@ PB.helpCard = (function() {
       function airport(end) {
         var code = leg[end + 'Apt'] || '?';
         return !bad[end] ? escapeHtml(code) : '<input class="input input--mono f117-leg-apt" id="f117-leg-' + end + 'Apt-' + i + '" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="' +
-          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' value="' + escapeHtml(code) + '">';
+          (end === 'dep' ? 'From' : 'To') + ', leg ' + (i + 1) + '"' + (aptRead(code) ? '' : ' aria-invalid="true"') + ' placeholder="?" value="' + (code === '?' ? '' : escapeHtml(code)) + '">';
       }
       function fill(end, raw, local) {
         return '<input class="input input--mono f117-leg-time" id="f117-leg-' + end + '-' + i + '" placeholder="HHMM" maxlength="5" aria-label="' +
@@ -6357,7 +6508,7 @@ PB.helpCard = (function() {
           (leg.isDH ? 'Oper.' : 'DH') +
         '</button>' +
         (F.legs.length > 1 ? '<button onclick="window._f117RemoveLeg(' + i + ')" class="f117-leg-out" title="Take this leg out" aria-label="Take ' + escapeHtml(legName(leg)) + ' out">✕</button>' : '') +
-        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legMissing(leg)) + '</div>' : '') +
+        (leg.noTimes || bad.dep || bad.arr ? '<div class="f117-leg-note" id="f117-leg-note-' + i + '" role="status">' + escapeHtml(legNote(leg)) + '</div>' : '') +
       '</div>';
     }).join('');
     return '<div style="margin-top:14px;">' +
@@ -6382,6 +6533,7 @@ PB.helpCard = (function() {
       e.target.value = F.reportRaw;
       saveState();
       inputChanged(root);
+      showDoubts(root);
     });
     bind('f117-report', 'blur', function() {
       var mins = PB.legacy.far117.parseFlexMins(F.reportRaw, false);
@@ -6497,19 +6649,32 @@ PB.helpCard = (function() {
       var done = function() {
         placeLegs(F.legs);
         saveState();
-        $('f117-leg-note-' + i).textContent = legMissing(leg);
+        $('f117-leg-note-' + i).textContent = legNote(leg);
         $('f117-latt-block').value = lattBlockText();
         recalc(root);
+        showDoubts(root);
       };
       ['dep', 'arr'].forEach(function(end) {
         if (!leg.badApt || !leg.badApt[end]) return;
         bind('f117-leg-' + end + 'Apt-' + i, 'change', function(e) {
           var code = e.target.value.trim().toUpperCase() || '?', before = leg[end + 'Apt'];
-          e.target.value = leg[end + 'Apt'] = code;
+          leg[end + 'Apt'] = code;
+          e.target.value = code === '?' ? '' : code;
+          if (end === 'dep') leg.depFilled = false;
           if (aptRead(code)) e.target.removeAttribute('aria-invalid'); else e.target.setAttribute('aria-invalid', 'true');
           if (i === 0 && end === 'dep' && F.depApt === before) $('f117-depApt').value = F.depApt = code;      // the report's airport came from here
           var option = root.querySelector('#f117-latt-leg option[value="' + i + '"]');
           if (option) option.textContent = (i + 1) + '. ' + legName(leg);
+          // the next flight has no header either: it leaves from here
+          var next = F.legs[i + 1];
+          if (end === 'arr' && next && next.noHeader && aptRead(code) && (next.depApt === '?' || next.depFilled)) {
+            next.depApt = code; next.depFilled = true;
+            $('f117-leg-depApt-' + (i + 1)).value = code;
+            $('f117-leg-depApt-' + (i + 1)).removeAttribute('aria-invalid');
+            $('f117-leg-note-' + (i + 1)).textContent = legNote(next);
+            option = root.querySelector('#f117-latt-leg option[value="' + (i + 1) + '"]');
+            if (option) option.textContent = (i + 2) + '. ' + legName(next);
+          }
           done();
         });
       });
@@ -6595,36 +6760,55 @@ PB.helpCard = (function() {
     if (!txt || !txt.trim()) { toast('Please paste rotation text first', 'error'); return; }
     window.pbCloseFar117PasteModal();
 
+    txt = PB.withoutPersonal(txt, true);
     window._f117LastOcrText = txt;
-    var parsed = parseEzioText(txt);
-    if (!parsed) return;
+    _read = newRead(txt, true);
+    var got = showRead(document.getElementById('pb-module-root') || document.body, false);
+    toast(got.pick ? _read.parsed.duties.length + ' duties found: pick yours' : 'Imported ' + F.legs.length + ' legs from rotation text', 'success');
+  };
+
+  // The duty that was read: the only one, or the one picked. null: several and none picked yet.
+  function readDuty() {
+    return !_read ? null : _read.parsed.duties.length < 2 ? _read.parsed : _read.duty == null ? null : _read.parsed.duties[_read.duty];
+  }
+  // What was read → the page's inputs and its limit. What was there before is cleared first, also when a duty has to be picked.
+  function showRead(root, silent) {
+    var parsed = readDuty(), applied = [], unknown = [];
     clearDuty();
-
-    if (parsed.schedReport || parsed.actualReport) {
-      var rptSrc = parsed.actualReport || parsed.schedReport;
-      F.reportRaw = rptSrc;
-      F.reportMins = PB.legacy.far117.parseFlexMins(rptSrc, false);
+    F.result = null;
+    if (parsed) {
+      var report = parsed.actualReport || parsed.schedReport;
+      if (report) {
+        F.reportRaw = report;
+        F.reportMins = PB.legacy.far117.parseFlexMins(report, false);
+        applied.push('report ' + report);
+      }
+      F.dutyDate = dutyDateFrom(parsed);
+      if (F.dutyDate) applied.push('date ' + F.dutyDate);
+      if (parsed.legs.length) {
+        F.legs = legsFrom(parsed);
+        F.depApt = F.legs[0].depApt;
+        F.segments = countSegments(F.legs);
+        applied.push(F.legs.length + ' legs (' + F.legs.map(function(l) { return l.depApt + '→' + l.arrApt; }).join(', ') + ')');
+        unknown = unknownAirports(F.legs);
+      }
     }
-
-    // the duty date and the legs' local / Z times, as a screenshot's (the legs had no times: "? → ?")
-    var pastedDate = dutyDateFrom(parsed);
-    if (pastedDate) F.dutyDate = pastedDate;
-    var unknown = [];
-    if (parsed.legs && parsed.legs.length > 0) {
-      F.legs = legsFrom(parsed);
-      F.depApt = parsed.legs[0].depApt;
-      F.segments = countSegments(F.legs);
-      unknown = unknownAirports(F.legs);
-    }
-
-    _read = { text: txt, paste: true, parsed: parsed };
+    _read.legs = F.legs.slice();
     saveState();
-    var node = document.getElementById('pb-module-root') || document.body;
+    var node = document.getElementById('pb-module-root') || root;
     render(node);
-    doCalc(node, { silent: false });
-    if (lattWanted()) doLATT(node, { silent: true });
-    toast('Imported ' + (parsed.legs ? parsed.legs.length : 0) + ' legs from rotation text', 'success');
-    if (unknown.length) promptUnknownAirports(unknown, node);
+    if (parsed) {
+      doCalc(node, { silent: silent });
+      if (lattWanted()) doLATT(node, { silent: true });
+      if (unknown.length) promptUnknownAirports(unknown, node);
+    }
+    return { node: node, applied: applied, pick: !parsed };
+  }
+  // One of the duties under "What it read"
+  window._f117PickDuty = function(k) {
+    if (!_read || !_read.parsed.duties[k]) return;
+    _read.duty = k;
+    showRead(document.getElementById('pb-module-root') || document.body, true);
   };
 
   // Before a new duty is read: nothing of the one before stays. Segments are unknown until flights are read.
@@ -6633,20 +6817,75 @@ PB.helpCard = (function() {
   }
 
   // "What it read": the text behind the inputs after a screenshot or a paste, to correct and read again. Not saved.
-  var _read = null;                                // { text, paste, parsed, draft: as the pilot changed it }
+  var _read = null;                                // { text, paste, parsed, duty: the one picked of several, legs: as read, draft: as the pilot changed it, open: the text is unfolded }
+  // again: after "Read again" the text also stays open for a warning that needs it
+  function newRead(text, paste, again) {
+    var parsed = parseEzioText(text, true);
+    return { text: text, paste: paste, parsed: parsed, duty: null, open: again ? needsText(parsed) : !parsed.legs.length };
+  }
+  // '2026-12-11' → "11 Dec"
+  function dayMonth(date) { return +date.slice(8) + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+date.slice(5, 7) - 1]; }
+  // A duty of several: "Fri 11 Dec · ATL–MCO–LGA · 2 flights"
+  function dutyName(d) {
+    var date = dutyDateFrom(d), day = date && new Date(date + 'T12:00:00Z'), route = '';
+    d.legs.forEach(function(l, i) { route += (i && d.legs[i-1].arrApt === l.depApt ? '' : (i ? ', ' : '') + l.depApt) + '–' + l.arrApt; });
+    return [day ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day.getUTCDay()] + ' ' + dayMonth(date) : 'Date not read',
+      route, flightsText(d.legs.length).replace(' ', '\u00a0')].join(' · ');
+  }
+  function flightsText(n) { return n + ' flight' + (n === 1 ? '' : 's'); }
+  // The text or picture may not hold all of this duty
+  function cutNotes(d) {
+    var where = _read.paste ? 'text' : 'picture';
+    return [d.above && _read.parsed.duties.length > 1 && 'May begin above the ' + where + '.', d.goesOn && 'May go on below the ' + where + '.'].filter(Boolean);
+  }
+  // Flights that follow each other but don't meet: [[flight, next], …]
+  function gaps(legs) {
+    return legs.map(function(l, i) { return [l, legs[i + 1]]; }).filter(function(g) {
+      return g[1] && aptRead(g[0].arrApt) && aptRead(g[1].depApt) && g[0].arrApt !== g[1].depApt;
+    });
+  }
+  // No flight, one without its header, one that may be missing, a line left over: the text is where that is put right
+  function needsText(parsed) {
+    return !parsed.legs.length || parsed.stray.length > 0 || parsed.legs.some(function(l) { return l.noHeader; }) ||
+      (parsed.duties.length > 1 ? parsed.duties : [parsed]).some(function(d) { return gaps(d.legs).length > 0; });
+  }
+  // What to check in the duty that was read, as it is now
+  function readDoubts() {
+    var got = readDuty(), where = _read.paste ? 'text' : 'picture', stray = _read.parsed.stray;
+    var lines = stray.length ? ['Not used, it belongs to no flight: ' + stray.join(' · ')] : [];
+    if (!got) return ['Tap the duty you want the limit for.'].concat(lines);
+    var bare = F.legs.filter(function(l) { return l.noHeader && !(aptRead(l.depApt) && aptRead(l.arrApt)); }).length;
+    var several = _read.parsed.duties.length > 1;
+    if ((several || got.otherDay) && !(got.actualReport || got.schedReport) && !F.reportRaw) lines.unshift('Its report isn\'t in the ' + where + '. Fill in the report time: no limit without it.');
+    if (bare) lines.unshift(flightsText(bare) + (bare === 1 ? ' without its header: add its' : ' without their headers: add their') + ' airports.');
+    // flights that followed each other in the text but don't meet
+    gaps(_read.legs).forEach(function(g) {
+      if (F.legs.indexOf(g[0]) >= 0 && F.legs.indexOf(g[1]) >= 0) lines.push('A flight may be missing between ' + g[0].arrApt + ' and ' + g[1].depApt + '.');
+    });
+    return lines.concat(cutNotes(got));
+  }
+  function doubtsHtml() { return readDoubts().map(function(d) { return '<p class="f117-read-none">' + escapeHtml(d) + '</p>'; }).join(''); }
+  function showDoubts(root) { var el = _read && root.querySelector('#f117-read-doubts'); if (el) el.innerHTML = doubtsHtml(); }
+  function dutyButtons() {
+    var duties = _read.parsed.duties;
+    return duties.length < 2 ? '' : '<div class="f117-duties" id="f117-duties">' + duties.map(function(d, k) {
+      return '<button type="button" class="f117-duty" id="f117-duty-' + k + '" aria-pressed="' + (k === _read.duty) + '">' + '<span>' + dutyName(d).split(' · ').map(function(t, i) { return '<span>' + (i ? ' · ' : '') + escapeHtml(t) + '</span>'; }).join('') + '</span>' +
+        (k === _read.duty ? [] : cutNotes(d)).map(function(t) { return '<small>' + escapeHtml(t) + '</small>'; }).join('') + '</button>';
+    }).join('') + '</div>';
+  }
   function readCard() {
     if (!_read) return '';
-    var got = _read.parsed, n = got.legs.length, report = got.actualReport || got.schedReport, date = dutyDateFrom(got);
-    var facts = [report && 'Report ' + report, date && 'Date ' + date, n && 'From ' + got.legs[0].depApt,
-      n + ' flight' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    var got = readDuty(), n = got ? got.legs.length : 0, report = got && (got.actualReport || got.schedReport), date = got && dutyDateFrom(got);
+    var facts = !got ? _read.parsed.duties.length + ' duties · ' + flightsText(_read.parsed.legs.length) :
+      [report || (n ? 'No report' : ''), date && dayMonth(date), n && (got.legs[0].depApt === '?' ? 'Departure airport not read' : got.legs[0].depApt), flightsText(n)].filter(Boolean).join(' · ');
     var draft = _read.draft == null ? _read.text : _read.draft, changed = draft !== _read.text, fewer = F.legs.length < n;     // legs taken out: reading it again brings them back
     return '<div class="card f117-read" id="f117-read-card">' +
-      '<div class="card__header" style="padding:8px 8px 8px 16px;"><h3 class="card__title" style="font-size:15px;font-weight:700;">What it read</h3>' +
-        '<button type="button" class="btn btn--ghost" id="f117-read-hide">Hide</button></div>' +
-      '<div class="card__body" style="padding:12px 16px;">' +
-        '<div class="u-mono" style="font-size:12px;">' + escapeHtml(facts) + '</div>' +
-        '<p' + (n ? '' : ' class="f117-read-none"') + '>' + (n ? 'Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.' :
-          'No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.') + '</p>' +
+      '<div class="f117-read-line"><div class="u-mono">' + escapeHtml(facts) + '</div>' +
+        '<button type="button" class="btn btn--ghost" id="f117-read-more" aria-controls="f117-read-fold" aria-expanded="' + !!_read.open + '">What it read <span aria-hidden="true">›</span></button></div>' +
+      '<div id="f117-read-doubts">' + doubtsHtml() + '</div>' + dutyButtons() +
+      (!got || n ? '' : '<p class="f117-read-none">No flights found. Each flight needs its header line with a dash between the airports, like &quot;DL2723: TPA-LGA&quot;, and then its Dep- / Arr- / Blk- lines. Correct the text and read it again.</p>') +
+      '<div id="f117-read-fold"' + (_read.open ? '' : ' hidden') + '>' +
+        (n ? '<p>Check this and the flights below before you use the limits. If something is wrong, correct the text and read it again.</p>' : '') +
         '<textarea id="f117-read-text" class="input u-mono" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The text it read">' + escapeHtml(draft) + '</textarea>' +
         '<div class="f117-read-buttons"><button type="button" class="btn btn--primary" id="f117-read-again"' + (changed || fewer ? '' : ' disabled') + '>Read again</button>' +
           '<button type="button" class="btn btn--ghost" id="f117-read-undo"' + (changed ? '' : ' disabled') + '>Undo changes</button></div>' +
@@ -6657,13 +6896,22 @@ PB.helpCard = (function() {
     var box = root.querySelector('#f117-read-text'), again = root.querySelector('#f117-read-again'), undo = root.querySelector('#f117-read-undo');
     var show = function() {
       undo.disabled = box.value === _read.text;
-      again.disabled = undo.disabled && F.legs.length >= _read.parsed.legs.length;
+      again.disabled = undo.disabled && F.legs.length >= (readDuty() || F).legs.length;
       if (!box.value.trim()) again.disabled = true;
     };
     box.addEventListener('input', function() { _read.draft = box.value; show(); });
     undo.addEventListener('click', function() { box.value = _read.text; _read.draft = null; show(); });
-    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste); });
-    root.querySelector('#f117-read-hide').addEventListener('click', function() { _read = null; render(root); });
+    again.addEventListener('click', function() { useReadText(box.value.trim(), root, _read.paste, true); });
+    // folded or not: the page isn't drawn again, so what was typed stays
+    var more = root.querySelector('#f117-read-more');
+    more.addEventListener('click', function() {
+      _read.open = !_read.open;
+      root.querySelector('#f117-read-fold').hidden = !_read.open;
+      more.setAttribute('aria-expanded', String(_read.open));
+    });
+    _read.parsed.duties.forEach(function(d, k) {
+      if (_read.parsed.duties.length > 1) root.querySelector('#f117-duty-' + k).addEventListener('click', function() { window._f117PickDuty(k); });
+    });
   }
 
   // Duty text (screenshot or pasted) → the duty date 'YYYY-MM-DD', or null.
@@ -6682,17 +6930,17 @@ PB.helpCard = (function() {
   // Duty text → legs with local and Z times.
   function legsFrom(parsed) {
     return placeLegs(parsed.legs.map(function(leg) {
-      return {
+      return Object.assign(leg.noHeader ? { noHeader: true, depFilled: !!leg.depFilled, depRaw: leg.depLocalHHMM || '', arrRaw: leg.arrLocalHHMM || '' } : {}, {
         flight:    leg.flight,
-        noTimes:   !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
-        badApt:    { dep: !aptRead(leg.depApt), arr: !aptRead(leg.arrApt) },      // the pilot can correct them
+        noTimes:   leg.noHeader ? !leg.depLocalHHMM || !leg.arrLocalHHMM : !leg.depLocalHHMM && !leg.arrLocalHHMM,      // the pilot can fill them in (depRaw, arrRaw)
+        badApt:    { dep: !aptRead(leg.depApt) || !!leg.depFilled, arr: !aptRead(leg.arrApt) },      // the pilot can correct them
         depApt:    leg.depApt,
         arrApt:    leg.arrApt,
         depLocal:  leg.depLocalHHMM ? (parseInt(leg.depLocalHHMM.slice(0,2))*60 + parseInt(leg.depLocalHHMM.slice(2,4))) : null,
         arrLocal:  leg.arrLocalHHMM ? (parseInt(leg.arrLocalHHMM.slice(0,2))*60 + parseInt(leg.arrLocalHHMM.slice(2,4))) : null,
         blockMins: leg.blockMins || 0,
         isDH:      !!leg.isDH
-      };
+      });
     }));
   }
 
@@ -6751,10 +6999,12 @@ PB.helpCard = (function() {
   // Parse Ezio's Family duty-period screenshot OCR text into structured data.
   // Tesseract reads 2-column layout as interleaved lines, so we search the
   // full text blob by regex rather than line-by-line.
+  // Second argument true: also the flights whose header line wasn't read (Dep / Arr / Blk lines that belong to no header). The page always asks for them.
   function parseEzioText(text) {
+    var all = arguments[1] === true;
     var result = {
       schedReport: null, actualReport: null, dateStr: null,
-      legs: [], warnings: []
+      legs: [], warnings: [], stray: []                // stray: a single Dep / Arr / Blk line that belongs to no flight
     };
 
     function cleanDigits(str) {
@@ -6816,11 +7066,20 @@ PB.helpCard = (function() {
         headers.push({ depApt: from, arrApt: to, pos: at, flight: hm[2] + cleanDigits(hm[3]), sure: true });
       }
     }
+    // "DLO00L : ATL-MCO", a flight number read as letters: with a digit in it and two airports the app knows
+    var numRe = /(^|[^A-Za-z0-9])([A-Z]{2})\s*([0-9IOL|]{2,4})(\s*[:.]?\s*)([A-Z]{3})(\s*[-–]?\s*)([A-Z]{3})(?![A-Za-z0-9])/gi;
+    while ((hm = numRe.exec(text)) !== null) {
+      var a1 = hm[5].toUpperCase(), a2 = hm[7].toUpperCase(), p1 = hm.index + hm[1].length, p2 = numRe.lastIndex;
+      if (/\d/.test(hm[3]) && (hm[4].indexOf(':') >= 0 || /[-–]/.test(hm[6])) && a1 !== a2 && typeof APTTZ !== 'undefined' && APTTZ.known(a1) && APTTZ.known(a2) &&
+          !reservedWords.includes(a1) && !reservedWords.includes(a2) && !headers.some(function(h) { return h.pos < p2 && h.end > p1; })) {
+        headers.push({ depApt: a1, arrApt: a2, pos: p1, end: p2, flight: hm[2].toUpperCase() + cleanDigits(hm[3].replace(/[L|]/gi, '1')), sure: true });
+      }
+    }
     headers.sort(function(a, b) { return a.pos - b.pos; });
 
     var depRe = /Dep\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
-    var arrRe = /Arr\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
-    var blkRe = /Blk\s*[-–:]*\s*(\d{1,2})[:\.](\d{2})/gi;
+    var arrRe = /(?:Arr|\bAr(?=\s*[-–:]))\s*[-–:]*\s*([0-9IliOoSZ]{4})/gi;
+    var blkRe = /B[lI1|]k\s*[-–:]*\s*(\d{1,2})[:\.](\d{2})/gi;
 
     function allMatches(re, txt, isDigitFix) {
       var results = [], m;
@@ -6842,39 +7101,278 @@ PB.helpCard = (function() {
       return null;
     }
 
+    var layovers = all ? findLayovers() : [], reports = all ? findReports() : [];
+    var lost = all ? findLost() : [];
+    var found = [];                                    // flights in the order of the text; lines: where its Dep / Arr / Blk stand
     headers.forEach(function(hdr, i) {
       var nextPos = i + 1 < headers.length ? headers[i+1].pos : null;
-      var section = text.slice(hdr.pos, nextPos || text.length);
-      var dep = firstAfter(allDeps, hdr.pos, nextPos);
-      var arr = firstAfter(allArrs, hdr.pos, nextPos);
-      var blk = firstAfter(allBlks, hdr.pos, nextPos);
-      var isDH = /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section);
+      var ends = nextPos;                              // its own lines end where a flight without a header begins
+      lost.forEach(function(l) { if (l.pos > hdr.pos && (ends == null || l.pos < ends)) ends = l.pos; });
+      if (all) layovers.forEach(function(pos) { if (pos > hdr.pos && (ends == null || pos < ends)) ends = pos; });
+      var section = text.slice(hdr.pos, ends || text.length);
+      var dep = firstAfter(allDeps, hdr.pos, ends);
+      var arr = firstAfter(allArrs, hdr.pos, ends);
+      var blk = firstAfter(allBlks, hdr.pos, ends);
 
       // no times: still a flight, unless the same one stands somewhere else too (a list above the details)
       var again = function(h, k) {
-        if (k === i || h.flight !== hdr.flight) return false;
-        var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
-        if (!(sameFrom && sameTo) && !(sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) && !(sameTo && !(clean(h.depApt) && clean(hdr.depApt)))) return false;
+        if (k === i || !sameFlight(h, hdr)) return false;
         var to = k + 1 < headers.length ? headers[k+1].pos : null;
         return k < i || !!(firstAfter(allDeps, h.pos, to) || firstAfter(allArrs, h.pos, to));
       };
       if (dep || arr || (hdr.sure && !headers.some(again))) {
-        result.legs.push({
+        found.push({ pos: hdr.pos, lines: [dep && dep.pos, arr && arr.pos, blk && blk.pos], leg: {
           flight: hdr.flight,
           depApt: hdr.depApt,
           arrApt: hdr.arrApt,
           depLocalHHMM: dep ? dep.val : null,
           arrLocalHHMM: arr ? arr.val : null,
           blockMins: blk ? (parseInt(blk.m[1])*60 + parseInt(blk.m[2])) : null,
-          isDH: isDH
-        });
+          isDH: deadhead(section)
+        } });
       }
     });
+    if (lost.length) addLost();
+    result.legs = found.map(function(f) { return f.leg; });
+    if (all) result.duties = splitDuties();
+
+    function deadhead(section) { return /Confirmation\s*#/i.test(section) || /Deadhead|DH/i.test(section); }
+    function sameFlight(h, hdr) {
+      if (h.flight !== hdr.flight) return false;
+      var sameFrom = h.depApt === hdr.depApt, sameTo = h.arrApt === hdr.arrApt;
+      return (sameFrom && sameTo) || (sameFrom && !(clean(h.arrApt) && clean(hdr.arrApt))) || (sameTo && !(clean(h.depApt) && clean(hdr.depApt)));
+    }
+
+    // Dep / Arr / Blk lines that belong to no header, one entry per flight. A flight prints them in this order, each once:
+    // one that is there already starts the next flight, and so does a Dep after an Arr, or after a Blk when another Blk follows.
+    function findLost() {
+      var kinds = ['dep', 'arr', 'blk'], lines = [], groups = [], m;
+      var lineRe = /(^|[^A-Za-z])(Dep|Arr|Ar(?=\s*[-–:])|B[lI1|]k)(\s*[-–:]+\s*|\s*(?=[0-9]))/gi;
+      while ((m = lineRe.exec(text)) !== null) {
+        var rest = text.slice(lineRe.lastIndex, lineRe.lastIndex + 5), kind = kinds.indexOf(m[2].toLowerCase().replace(/^b.k$/, 'blk').replace(/^ar$/, 'arr')), val = null;
+        if (kind === 2) { var b = rest.match(/^(\d{1,2})[:.]([0-5]\d)/); val = b ? +b[1] * 60 + +b[2] : null; }
+        else {
+          var t = cleanDigits((rest.match(/^[0-9IliOoSZ]{4}/) || [''])[0]);
+          val = /\d.*\d/.test(rest) && /^([01]\d|2[0-3])[0-5]\d$/.test(t) ? t : null;
+        }
+        lines.push({ pos: m.index + m[1].length, kind: kind, val: val, day: dayAt(m.index + m[1].length) });
+      }
+      var headerBefore = function(pos) { var n = -1; headers.forEach(function(h, i) { if (h.pos < pos) n = i; }); return n; };
+      // Lines under the last flight of a list are its own only when it doesn't stand below again with times of its own
+      var listEnd = function(i) {
+        var timesIn = function(k) { var to = k + 1 < headers.length ? headers[k+1].pos : null; return firstAfter(allDeps, headers[k].pos, to) || firstAfter(allArrs, headers[k].pos, to); };
+        return i > 0 && !timesIn(i - 1) && headers.some(function(h, k) { return k > i && sameFlight(h, headers[i]) && timesIn(k); });
+      };
+      lines.forEach(function(l, n) {
+        var g = groups[groups.length - 1], under = headerBefore(l.pos);
+        var ownBlk = function() {                      // this Dep has a Blk of its own below
+          for (var k = n + 1; k < lines.length && lines[k].kind && headerBefore(lines[k].pos) === under; k++) if (lines[k].kind === 2) return true;
+          return false;
+        };
+        var apart = g && (layovers.some(between) || reports.some(function(r) { return between(r.pos); }));      // a hotel or a report in between
+        function between(pos) { return pos > g.end && pos < l.pos; }
+        if (!g || g.under !== under || apart || g.has[l.kind] || (l.kind === 0 && (g.has[1] || (g.has[2] && ownBlk())))) {
+          g = { under: under, first: !groups.length || groups[groups.length - 1].under !== under, has: {}, at: l.pos, vals: [null, null, null], lines: [null, null, null], days: [], count: 0 };
+          groups.push(g);
+        }
+        g.has[l.kind] = true; g.vals[l.kind] = l.val; g.lines[l.kind] = l.pos; if (l.day) g.days.push(l.day.no); g.count++; g.end = l.pos;
+      });
+      var isLost = function(g) { return g.under < 0 || !g.first || listEnd(g.under); };
+      // the same lines once more are not another flight
+      var twin = function(g, k) {
+        return groups.some(function(o, n) {
+          if (n === k || (isLost(o) && n > k)) return false;
+          if (g.days.length && o.days.length && !g.days.some(function(d) { return o.days.indexOf(d) >= 0; })) return false;      // the same times on another day
+          var same = 0;
+          for (var x = 0; x < 3; x++) if (g.vals[x] != null) { if (o.vals[x] !== g.vals[x]) return false; same++; }
+          return same >= 2 || (g.count === 1 && same === 1 && !g.has[2]);      // the same block alone proves nothing
+        });
+      };
+      var out = [];
+      groups.forEach(function(g, k) {
+        if (!isLost(g) || twin(g, k) || g.vals.every(function(v) { return v == null; })) return;
+        // one line alone is a flight only where the picture is cut off: above everything, or a takeoff at the very end
+        var cutTop = k === 0 && g.under < 0 && !/Rpt/i.test(text.slice(0, g.at)), cutEnd = k === groups.length - 1 && g.has[0];
+        if (g.count < 2 && !cutTop && !cutEnd) { result.stray.push(text.slice(g.at).split('\n')[0].trim().slice(0, 40)); return; }
+        // what is left of its header line is its own: the last line before its times that is no other known line
+        var from = k ? groups[k-1].end : 0, pos = g.at, at = g.at;
+        if (g.under >= 0) from = Math.max(from, headers[g.under].end);
+        text.slice(from, g.at).split('\n').forEach(function(line, n, a) {
+          var start = at === g.at && n === 0 ? from : at;
+          at = start + line.length + 1;
+          if (n > 0 && n < a.length - 1 && /[A-Za-z0-9]/.test(line) && !/Confirmation|Gate|Eqp|Ship|M\/?U|Turn|Rpt|Hotel|^\W*(Deadhead|DH)\W*$/i.test(line)) pos = start;
+        });
+        out.push({ pos: pos, vals: g.vals, lines: g.lines, under: g.under, end: g.end });
+      });
+      return out;
+    }
+
+    function addLost() {
+      lost.forEach(function(l) {
+        var to = text.length;
+        headers.concat(lost).forEach(function(h) { if (h.pos > l.pos && h.pos < to) to = h.pos; });
+        found.push({ pos: l.pos, lost: true, lines: l.lines, leg: { flight: '', depApt: '?', arrApt: '?', depLocalHHMM: l.vals[0], arrLocalHHMM: l.vals[1], blockMins: l.vals[2],
+          isDH: deadhead(text.slice(l.pos, to)), noHeader: true } });
+      });
+      found.sort(function(a, b) { return a.pos - b.pos; });
+      // A list above the details names them: as many flights without times as times without a flight are the same ones, in order
+      var bare = found.filter(function(f) { return !f.lost && !f.leg.depLocalHHMM && !f.leg.arrLocalHHMM && f.pos < lost[0].pos; });
+      if (bare.length && bare.length === lost.length && listed(bare)) {
+        found.filter(function(f) { return f.lost; }).forEach(function(f, n) {
+          var b = bare[n].leg;
+          f.leg.flight = b.flight; f.leg.depApt = b.depApt; f.leg.arrApt = b.arrApt; f.leg.isDH = f.leg.isDH || b.isDH;
+          delete f.leg.noHeader;
+        });
+        found = found.filter(function(f) { return bare.indexOf(f) < 0; });
+      }
+      // the flight leaves from where the one before it landed; where it goes isn't known
+      found.forEach(function(f, n) {
+        var before = n && found[n-1].leg.arrApt;
+        if (f.leg.noHeader && clean(before)) { f.leg.depApt = before; f.leg.depFilled = true; }
+      });
+    }
+    // It is a list for certain when one of its other flights stands in the details again
+    function listed(bare) {
+      var firstTime = Math.min.apply(null, allDeps.concat(allArrs).map(function(x) { return x.pos; }));
+      return bare.every(function(f) { return f.pos < firstTime; }) &&
+        headers.some(function(h, i) { return h.pos < firstTime && headers.some(function(o, k) { return k > i && o.pos > firstTime && sameFlight(o, h); }); });
+    }
+
+    // ── Several days in one text: which flights are one duty ──
+    // The date behind a time: { text: '11DEC', no: days since 1970, in the year nearest to today }, or null
+    function dayOf(text) {
+      var m = String(text || '').match(/^([0-9OIlSZ]{1,2})([A-Za-z]{3})$/), mon = m ? ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(m[2].toUpperCase()) : -1;
+      var d = m ? +cleanDigits(m[1]) : 0, now = new Date(), best = null;
+      if (mon < 0 || d < 1 || d > 31) return null;
+      [0, -1, 1].forEach(function(y) {
+        var no = Date.UTC(now.getFullYear() + y, mon, d) / 86400000;
+        if (best == null || Math.abs(no - now.getTime() / 86400000) < Math.abs(best - now.getTime() / 86400000)) best = no;
+      });
+      return { text: (d < 10 ? '0' : '') + d + m[2].toUpperCase(), no: best };
+    }
+    function dayAt(pos) {
+      var m = text.slice(pos, pos + 40).match(/^\w+\s*[-–:]*\s*\w{4}\s*([0-9OIlSZ]{1,2}[A-Za-z]{3})(?![A-Za-z])/);
+      return m ? dayOf(m[1]) : null;
+    }
+    function clockOf(hhmm) { return /^([01]\d|2[0-3])[0-5]\d$/.test(hhmm || '') ? +hhmm.slice(0, 2) * 60 + +hhmm.slice(2) : null; }
+    // "LAYOVER: ATL" (also misread) and the hotel's "Rest- 14:00"; not the list in the trip's head ("Layover- ATL, MCO") or a length ("Layover 24:30")
+    function findLayovers() {
+      var out = [], m, re = /\bL[A4]?[YVWJ][O0Q]?V[EF3]R\b|\bRest\s*[-–:]+\s*\d/gi;
+      while ((m = re.exec(text)) !== null) if (!/^(ayover\s*[-–]|\w+ +\d)/.test(text.slice(m.index + 1, m.index + 14))) out.push(m.index);
+      return out;
+    }
+    // Every report: { pos, hhmm, at: minutes, day, actual: an "Apr Rpt-" }
+    function findReports() {
+      var out = [], m, re = /(Apr[^\S\n]+)?Rpt[^\S\n]*[-–:]*[^\S\n]*([0-9IliOoSZ]{4})(?![A-Za-z0-9])[^\S\n]*([0-9OIlSZ]{1,2}[A-Za-z]{3}(?![A-Za-z]))?/gi;
+      while ((m = re.exec(text)) !== null) {
+        var hhmm = cleanDigits(m[2]);
+        if (/\d.*\d/.test(m[2]) && clockOf(hhmm) != null) out.push({ pos: m.index, hhmm: hhmm, at: clockOf(hhmm), day: dayOf(m[3]), actual: !!m[1] });
+      }
+      return out;
+    }
+    // Takeoff and landing of a flight with their days: { dep, arr, depDay, arrDay, first: its first line, last, turn }. A day is null when the two don't fit together.
+    function timesOf(f, i) {
+      var day = function(k) { return f.lines[k] == null ? null : dayAt(f.lines[k]); }, at = f.lines.filter(function(x) { return x != null; });
+      var t = { dep: clockOf(f.leg.depLocalHHMM), arr: clockOf(f.leg.arrLocalHHMM), depDay: day(0), arrDay: day(1) };
+      var end = i + 1 < found.length ? found[i+1].pos : text.length;
+      var over = t.dep != null && t.arr != null && t.arr < t.dep ? 1 : 0;
+      t.day = t.depDay || t.arrDay;
+      var d = t.depDay && t.depDay.no, a = t.arrDay && t.arrDay.no;
+      if (d != null && a != null && Math.abs(a - d) > 1) { d = a = null; }
+      t.sure = d != null && a != null && a === d + over;
+      t.depNo = d != null ? d : a != null ? a - over : null;
+      t.arrNo = a != null ? a : d != null ? d + over : null;
+      t.depOr = a != null ? a - over : t.depNo;        // the same by the other line's date: one of the two may be misread
+      t.arrOr = d != null ? d + over : t.arrNo;
+      if (at.length) { t.first = Math.min.apply(null, at); t.last = Math.max.apply(null, at); }
+      else {                                           // no times: up to the hotel below it, or the next flight
+        t.last = f.pos;
+        t.first = layovers.filter(function(x) { return x > f.pos; }).concat(end)[0];
+      }
+      var turn = text.slice(t.last, end).match(/Turn\s*[-–:]*\s*(\d{1,3})[:.]([0-5]\d)/i);
+      t.turn = turn ? +turn[1] * 60 + +turn[2] : null;
+      return t;
+    }
+    // The time on the ground can only be a rest. A rest is 10 hours, with release and report at least 11; no sit in a duty comes near.
+    function groundIsRest(a, b) {
+      var REST = 630, known = a.arr != null && b.dep != null, clock = known ? (b.dep - a.arr + 1440) % 1440 : null;
+      // Turn and the two times agree: the dates don't matter (one may be misread)
+      if (a.turn != null && (!known || Math.abs(a.turn % 1440 - clock) <= 5)) return a.turn >= REST;
+      var gap = null;
+      if (known && a.arrNo != null && b.depNo != null) {
+        var gaps = [], days = [a.arrNo, a.arrOr];
+        days.forEach(function(x) { [b.depNo, b.depOr].forEach(function(y) { gaps.push((y - x) * 1440 + b.dep - a.arr); }); });
+        gaps.sort(function(x, y) { return x - y; });
+        gap = gaps.filter(function(g) { return g >= 0; })[0];      // the shortest that can be
+        if (gap == null) gap = gaps[0];
+      }
+      if (gap != null && (gap >= 0 || (a.sure && b.sure))) return gap >= REST;
+      return known && clock >= REST && clock <= 1200;      // no dates: nearly a whole day is a takeoff printed before a late landing
+    }
+    // This report can be the one of this flight: at most half a day before it. Without dates it can.
+    function ownReport(r, t) {
+      var start = t.dep != null ? t.dep : t.arr, no = t.dep != null ? t.depNo : t.arrNo;
+      if (!r.day || no == null || start == null || r.day.no === no) return true;
+      var before = (no - r.day.no) * 1440 + start - r.at;
+      return before >= -180 && before <= (t.dep != null ? 720 : 1440);
+    }
+    // → [{ legs, schedReport, actualReport, dateStr, goesOn: cut off below, above: cut off above }]
+    function splitDuties() {
+      var T = found.map(timesOf), duties = [], cur = null;
+      reports.forEach(function(r) { r.of = T.findIndex(function(t) { return t.first > r.pos; }); });      // the flight below it; -1: none
+      var same = function(a, b) { return a.at === b.at && (!a.day || !b.day || a.day.no === b.day.no); };
+      found.forEach(function(f, i) {
+        var mine = reports.filter(function(r) { return r.of === i; });
+        var split = !cur || layovers.some(function(pos) { return pos > T[i-1].last && pos < T[i].first; }) || groundIsRest(T[i-1], T[i]) ||
+          mine.some(function(r) {                     // another report: not the same one printed again, nor one from before this duty's first flight
+            if (r.actual || cur.reports.some(function(o) { return same(o, r); })) return false;
+            var t = T[cur.from];
+            return !(r.day && t.depNo != null && r.day.no * 1440 + r.at <= t.depNo * 1440 + t.dep);
+          });
+        if (split) { cur = { from: i, legs: [], reports: [] }; duties.push(cur); }
+        cur.legs.push(f.leg);
+        cur.reports = cur.reports.concat(mine);
+        cur.to = i;
+      });
+      duties.forEach(function(d, k) {
+        var good = d.reports.filter(function(r) { return ownReport(r, T[d.from]); }), last = T[d.to];
+        var rpt = good.filter(function(r) { return !r.actual; }).pop();
+        // an "Apr Rpt-" belongs to the report printed next to it
+        var act = good.filter(function(r) {
+          if (!r.actual) return false;
+          var near = d.reports.filter(function(o) { return !o.actual; }).sort(function(a, b) { return Math.abs(a.pos - r.pos) - Math.abs(b.pos - r.pos); })[0];
+          return !near || near === rpt;
+        }).pop();
+        var dated = T.slice(d.from, d.to + 1).filter(function(t) { return t.day; })[0];
+        d.schedReport = rpt ? rpt.hhmm : null;
+        d.actualReport = act ? act.hhmm : null;
+        d.dateStr = rpt && rpt.day ? rpt.day.text : dated ? dated.day.text : null;
+        d.above = k === 0 && !rpt && !act;
+        // more flights below: the last one turns to another; or nothing shows that the duty is over
+        var over = layovers.some(function(pos) { return pos > last.last; }) || /Rls\s*[-–:]/i.test(text.slice(last.last)) || reports.some(function(r) { return r.of < 0; });
+        var turns = last.turn != null && last.turn < 630;
+        d.goesOn = k === duties.length - 1 && !over && (turns || (duties.length > 1 && last.turn == null));
+        d.stray = result.stray;
+      });
+      if (duties.length === 1) {
+        // one duty: read as always, but never with the report of another day (the trip's head above a later day)
+        var d = duties[0], first = reports.filter(function(r) { return !r.actual; })[0];
+        if (first && result.schedReport && (first.of < 0 || !ownReport(first, T[0]))) {
+          result.schedReport = d.schedReport; result.actualReport = d.actualReport; result.dateStr = d.dateStr;
+          result.otherDay = !d.schedReport && !d.actualReport;
+        }
+        result.goesOn = d.goesOn;
+      }
+      return duties;
+    }
 
     return result;
   }
 
   function preprocessOcrImage(file) {
+    return PB.readablePicture(file).then(function(picture) { return picture || smaller(file); });
+  }
+  function smaller(file) {
     return new Promise(function(resolve) {
       if (!file || !file.type || !file.type.startsWith('image/')) return resolve(file);
       var img = new Image();
@@ -6944,57 +7442,14 @@ PB.helpCard = (function() {
   }
 
   // The text of a screenshot (or a corrected text, read again) → the page's inputs. What was there before is cleared first.
-  function useReadText(text, root, paste) {
+  function useReadText(text, root, paste, again) {
+    text = PB.withoutPersonal(text, true);
     window._f117LastOcrText = text;   // store for Raw OCR display
-
-    // Clear previous inputs before populating from new screenshot
-    clearDuty();
-    var parsed = parseEzioText(text);
-    var applied = [];
-
-    // Report time
-    var reportSrc = parsed.actualReport || parsed.schedReport;
-    if (reportSrc) {
-      F.reportRaw = reportSrc;
-      var rm = PB.legacy.far117.parseFlexMins(reportSrc, false);
-      if (rm != null) F.reportMins = rm;
-      applied.push('report ' + reportSrc);
-    }
-
-    // Date
-    var ocrDate = dutyDateFrom(parsed);
-    if (ocrDate) {
-      F.dutyDate = ocrDate;
-      applied.push('date ' + F.dutyDate);
-    }
-
-    // Legs — compute Z times if airport known
-    if (parsed.legs.length) {
-      F.legs = legsFrom(parsed);
-
-      // Set departure airport from first leg
-      if (F.legs[0] && F.legs[0].depApt && !F.depApt) {
-        F.depApt = F.legs[0].depApt;
-      }
-      F.segments = countSegments(F.legs);
-      applied.push(F.legs.length + ' legs (' + F.legs.map(function(l){return l.depApt+'→'+l.arrApt;}).join(', ') + ')');
-
-      // Check for unknown airports
-      var unknown = unknownAirports(F.legs);
-      if (unknown.length) promptUnknownAirports(unknown, root);
-    }
-
-    _read = { text: text, paste: paste, parsed: parsed };
-
+    _read = newRead(text, paste, again);
     // NOTE: F.baseCity is intentionally NOT set from OCR.
     // Base city comes from settings, manual input, or device only.
-
-    saveState();
-    var node = document.getElementById('pb-module-root') || root;
-    render(node);
-    doCalc(node, { silent: true });
-    if (F.legs.length) doLATT(node, { silent: true });
-    setOcrStatus(node, applied.length ? '✓ Imported: ' + applied.join(' · ') : '⚠ Could not extract data', false);
+    var got = showRead(root, true), node = got.node;
+    setOcrStatus(node, got.pick ? '✓ ' + _read.parsed.duties.length + ' duties found: pick yours.' : got.applied.length ? '✓ Imported: ' + got.applied.join(' · ') : '⚠ Could not extract data', false);
     setTimeout(function() { setOcrStatus(node, '', true); }, 6000);
   }
 
@@ -7351,8 +7806,8 @@ PB.helpCard = (function() {
     var out = '';
     if (u.list.length) {
       out += box('var(--danger)', 'var(--danger-bg)', u.list.map(function(x) {
-        return '<div style="margin-bottom:6px;"><b>Time zone of ' + escapeHtml(x.code) + ' unknown.</b> ' + escapeHtml(x.text) + '</div>';
-      }).join('') + '<button class="btn btn--primary btn--sm f117-set-zone">Set time zone</button>');
+        return '<div style="margin-bottom:6px;">' + (x.code === '?' ? '<b>Departure airport not read.</b> ' : '<b>Time zone of ' + escapeHtml(x.code) + ' unknown.</b> ') + escapeHtml(x.text) + '</div>';
+      }).join('') + (u.list.every(function(x) { return x.code === '?'; }) ? '' : '<button class="btn btn--primary btn--sm f117-set-zone">Set time zone</button>'));
     }
     if (u.noBase) {
       out += box('var(--info)', 'var(--bg-subtle)', 'No base city filled in: the table is read with the time of ' + escapeHtml(u.noBase) + '.');
@@ -7362,7 +7817,7 @@ PB.helpCard = (function() {
   }
   function wireUnsure(host, root, r) {
     host.querySelectorAll('.f117-set-zone').forEach(function(b) {
-      b.addEventListener('click', function() { promptUnknownAirports(r.unsure.list.map(function(x) { return x.code; }), root); });
+      b.addEventListener('click', function() { promptUnknownAirports(r.unsure.list.map(function(x) { return x.code; }).filter(function(c) { return c !== '?'; }), root); });
     });
   }
 
@@ -14488,7 +14943,7 @@ PB.rotationCheck = (function() {
       .replace(/[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
       .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, '')
       .replace(/[\u2010-\u2015\u2212]/g, '-')
-      .split('\n').map(function(l) { l = l.trim().toUpperCase(); return isTimeLine(l) ? '' : l; });
+      .split('\n').map(function(l) { l = l.trim().toUpperCase(); return isTimeLine(l) || /^\W*P\s?P\s?R\b/.test(l) ? '' : l; });      // PPR: the pilot's employee number
   }
   // "TIME FOR ROTS COMPLETED: PIC-GT300 738A-GT300 …" after each crew line, also when it is wrapped: a colleague's experience.
   // Taken out before anything is read, so it is never shown, counted or copied. O/0, I/1/L and G/6 as a screenshot may give them.
@@ -15885,8 +16340,10 @@ PB.rotationView = (function() {
     root.querySelector('#rot-' + side + '-error').style.display = 'none';
     say('Loading the text reader…');
     loadTesseract().then(function() {
+      return PB.readablePicture(file);
+    }).then(function(picture) {
       var base = new URL('./vendor/tesseract/', window.location.href).href;
-      return Tesseract.recognize(file, 'eng', {
+      return Tesseract.recognize(picture || file, 'eng', {
         workerPath: base + 'worker.min.js',
         corePath: base + 'tesseract-core.wasm.js',
         langPath: base.replace(/\/$/, ''),
@@ -15894,7 +16351,7 @@ PB.rotationView = (function() {
       });
     }).then(function(result) {
       if (job !== _job) return;
-      take(root, side, result.data.text || '', true, URL.createObjectURL(file));
+      take(root, side, PB.withoutPersonal(result.data.text || ''), true, URL.createObjectURL(file));
     }).catch(function(e) {
       if (job === _job) showError(root, side, 'The screenshot couldn\'t be read: ' + (e.message || String(e)));
     });
@@ -21601,8 +22058,10 @@ PB.bidHistory = function(app) {
 
     loadTesseractModule().then(function() {
       updateOcrProgress('Recognizing table text…', 10);
+      return PB.readablePicture(file);
+    }).then(function(picture) {
       var base = new URL('./vendor/tesseract/', window.location.href).href;
-      return Tesseract.recognize(file, 'eng', {
+      return Tesseract.recognize(picture || file, 'eng', {
         workerPath: base + 'worker.min.js',
         corePath: base + 'tesseract-core.wasm.js',
         langPath: base.replace(/\/$/, ''),

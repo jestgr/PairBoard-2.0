@@ -240,3 +240,12 @@ test('an O elsewhere is left alone: rotation number, flight number, airport; and
   assert.notStrictEqual(c.one(FLOWN.replace('9001     POS-A', '9OO1     POS-A').replace(/^OSS.*/, '')).number, '9001');
   assert.notStrictEqual((c.one(FLOWN.replace('\n  2  1904', '\n O9  1904')).days[1] || {}).num, 9);
 });
+
+test('the line with the employee number ("PPR: …") is nowhere in what was read, and changes nothing', () => {
+  const L = FLOWN.split('\n');
+  for (let at = 1; at <= L.length; at++) for (const ocr of [false, true]) {
+    const r = c.one(L.slice(0, at).concat('PPR: 001234567 TESTER', L.slice(at)).join('\n'), { ocr });
+    assert.doesNotMatch(JSON.stringify(r), /1234567|TESTER/, 'line ' + at);
+    assert.deepStrictEqual(facts(r), facts(c.one(FLOWN, { ocr })), 'line ' + at);
+  }
+});
