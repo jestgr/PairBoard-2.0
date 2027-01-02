@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { chrome, readAll, flights } = require('./reading_page');
+const { chrome, readAll, flights, days } = require('./reading_page');
 
 const DARK = { page: '#000', box: '#1c1c1e', text: '#eee' };
 const skip = chrome() ? false : 'no Chromium here (PB_CHROME)';
@@ -56,6 +56,29 @@ test('Res Coverage and Rotation: a dark screenshot is read too', { skip }, async
   const read = days.filter((d) => new RegExp(d.join('[|\\s]+') + '\\b').test(cov.text));
   assert.ok(read.length >= 13, read.length + ' of 14 days\n' + cov.text);
   for (const t of ['JFK', '1130', 'ATL', '2010']) assert.ok(rot.text.includes(t), t + '\n' + rot.text);
+});
+
+for (const legs of [[1, 2], [2, 1, 3], [1, 1, 2, 2]]) {
+  test(legs.length + ' days in one picture: each is a duty of its own, with its report; the number in the bottom bar is nowhere', { skip }, async () => {
+    const cases = [720, 1080, 1440].flatMap((w) => [{ name: w + ' light', w }, { name: w + ' dark', w, ...DARK }]).map((c) => ({ ...c, ...days(legs), bar: 'PPR: 001234567' }));
+    (await readAll(cases)).forEach((r, i) => {
+      const why = r.name + '\n' + r.text;
+      assert.ok(!r.error, r.error);
+      assert.strictEqual(r.duties.length, legs.length, why);
+      assert.doesNotMatch(r.results, /Max FDP/, 'no limit before the choice');
+      assert.deepStrictEqual(r.picked.map((p) => ({ report: p.state.reportRaw, date: p.state.dutyDate, legs: asRead(p) })), cases[i].duties, why);
+      r.picked.forEach((p, k) => { assert.strictEqual(p.state.segments, legs[k]); assert.match(p.results, /Max FDP/); });
+      assert.match(r.looks[0].text, /1234567/, 'the reader saw it');
+      assert.doesNotMatch(r.text + r.shown, /1234567|555-010/);
+    });
+  });
+}
+
+test('Rotation: the employee number in a screenshot isn\'t shown', { skip }, async () => {
+  const words = ['CHECK IN AT 10.16', '1901 JFK 1130 MIA.1432', '1903 ATL 2010 SAV.2107', 'PPR: 001234567'];
+  const [r] = await readAll([{ name: 'rotation', where: 'rotation', size: 30, font: 'DejaVu Sans Mono', rows: words.map((t) => ({ cells: [t] })) }]);
+  assert.match(r.looks[0].text, /1234567/);
+  assert.doesNotMatch(r.shown, /1234567/);
 });
 
 // ── The preparation alone ──

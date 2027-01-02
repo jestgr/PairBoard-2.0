@@ -166,5 +166,6 @@ test('"Read again" does the same; with the header corrected it is a normal fligh
 test('"BIk" for "Blk", and a flight number read as letters ("DLO0OL") are read', () => {
   const p = pasted(duty(3).replace(/Blk-/g, 'BIk-').replace('DL9002', 'DLO00L'));
   assert.deepStrictEqual(legs(p), legs(pasted(duty(3))));
+  for (const lost of [[], [1]]) assert.deepStrictEqual(legs(pasted(duty(3, lost).replace(/Arr-/g, 'Ar-'))), legs(pasted(duty(3, lost))), '"Ar-" for "Arr-"');
   assert.strictEqual(pasted(duty(2) + '\nTO 1L: SEE-YOU').saved().legs.length, 2);
 });

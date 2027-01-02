@@ -496,3 +496,10 @@
 - **A picture without dark or coloured ground goes the old way, byte for byte**, so it can't read worse.
 - **No second look at the strips**: the count was right in every drawn picture and a header cut in half can't be read by looking twice. Costs 1 to 2 s on a phone.
 - **Tests draw their screenshots and read them in the real app in headless Chromium**, started by the test without a package; without a Chromium they are skipped. About a minute longer.
+- **Several days in one text are split into duties (`parseEzioText(text, true).duties`) and the pilot picks; nothing is filled in before the tap.** Alt: take today's or the first; a silent choice is what went wrong.
+- **Signs of a new duty, each enough alone:** a layover line (also misread), the hotel's `Rest-`, another `Rpt-`, or 10:30 or more between landing and takeoff. A rest is 10 hours and at least 11 with release and report; no sit comes near. When `Turn-` agrees with the two clock times the dates don't count; where a flight's own two dates disagree, the shortest gap counts. 20,000 random trips: all right; with much lost or misread 99.5 %.
+- **A report belongs to the flight below it, and only within 12 hours before it.** This holds for one duty too: the trip's head above a later day gave that day the wrong report.
+- **One duty: no question.** New are only notes when the text itself shows something is missing (a turn to another flight that isn't there; airports that don't meet).
+- **"May go on below" isn't said when `Turn-` shows a rest**: then the duty is over, also without the layover line.
+- **The employee number goes before anything is shown or kept (`PB.withoutPersonal`)**, with its line, or only the number when flight data stands in the same line. FAR 117 drops phone numbers too. Rotation: screenshots; pasted text already has long numbers masked by its reader. Res Coverage doesn't show or keep the text: unchanged.
+- **No crop tool**: no drawn or real picture needed one.

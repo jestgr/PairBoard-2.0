@@ -34,14 +34,24 @@ async function inBrowser(cases) {
   // the crew app's duty screen: a coloured header per flight (white text, a round icon left, a logo right), its lines below
   function duty(c) {
     const look = Object.assign({ w: 1080, header: '#12305f', headText: '#fff', page: '#fff', box: '#f0f2f2', text: '#111', font: 'DejaVu Sans', icon: true, logo: true, cropTop: 0, cropBottom: 0 }, c);
-    const k = look.w / 1080, rows = (f) => f.lines.length, high = look.flights.reduce((h, f) => h + 130 + rows(f) * 47, 30);
+    const k = look.w / 1080, rows = (f) => f.lines.length, above = look.trip ? 270 + look.trip.length * 38 + 30 : 0;
+    const high = look.flights.reduce((h, f) => h + 130 + rows(f) * 47, 30) + above + (look.bar ? 90 : 0);      // trip: the lines of its head; bar: the dark line at the very bottom
     const cv = document.createElement('canvas');
     const cutTop = Math.round(look.cropTop * k);
     cv.width = look.w; cv.height = Math.round((high - look.cropBottom) * k) - cutTop;
     const g = cv.getContext('2d');
     g.fillStyle = look.page; g.fillRect(0, 0, cv.width, cv.height);
     g.translate(0, -cutTop); g.scale(k, k);
-    let y = 16;
+    let y = 16 + above;
+    if (look.trip) {
+      g.fillStyle = look.header; g.fillRect(0, 0, 1080, 266);
+      g.fillStyle = '#fff'; g.font = '25px "' + look.font + '"'; g.fillText('DECEMBER', 480, 145); g.fillText('7:15', 35, 60);
+      for (let i = 0; i < 7; i++) { g.fillStyle = '#3fb8d8'; g.fillRect(86 + i * 144, 182, 57, 57); g.fillStyle = '#fff'; g.font = 'bold 19px "' + look.font + '"'; g.fillText(String(8 + i), 103 + i * 144, 232); }
+      g.fillStyle = look.box; g.fillRect(0, 272, 1080, look.trip.length * 38 + 20);
+      g.fillStyle = look.text; g.font = 'bold 25px "' + look.font + '"';
+      look.trip.forEach((l, i) => { g.fillText(l[0], 23, 312 + i * 38); if (l[1]) g.fillText(l[1], 487, 312 + i * 38); });
+    }
+    if (look.bar) { g.fillStyle = look.header; g.fillRect(0, high - 80, 1080, 80); g.fillStyle = '#fff'; g.font = '25px "' + look.font + '"'; g.fillText(look.bar, 40, high - 32); }
     look.flights.forEach((f) => {
       g.fillStyle = f.header || look.header; g.fillRect(66, y, look.right || 992, 91);
       if (look.icon) {
@@ -114,10 +124,18 @@ async function inBrowser(cases) {
       r.state = win.PB.storage.get('far117.state', null);
       r.card = (doc.querySelector('#f117-read-card') || {}).textContent;
       r.results = (doc.querySelector('#f117-results') || {}).textContent;
+      r.duties = [...doc.querySelectorAll('.f117-duty')].map((b) => b.textContent);
+      r.picked = [];
+      for (let k = 0; k < r.duties.length; k++) {      // a tap on each duty
+        doc.querySelector('#f117-duty-' + k).click();
+        r.picked.push({ state: win.PB.storage.get('far117.state', null), results: doc.querySelector('#f117-results').textContent });
+      }
+      r.shown = doc.body.textContent + [...doc.querySelectorAll('textarea')].map((t) => t.value).join(' ');
     } else {
       await until(() => looks.length, 60000);
       await wait(300);
       r.text = looks[0] && looks[0].text;
+      r.shown = doc.body.textContent;
     }
     r.ms = Math.round(performance.now() - t0);
     out.push(r);
@@ -168,4 +186,24 @@ function flights(n, from) {
   return out;
 }
 
-module.exports = { chrome, readAll, flights };
+// A trip of several days as the crew app shows it: its head, each day's flights, a layover after each. legs: flights per day
+function days(legs) {
+  const two = (x) => String(x).padStart(2, '0'), hm = (m) => two(Math.floor(m / 60)) + two(m % 60);
+  const cards = [], duties = [];
+  let n = 0;
+  legs.forEach((count, d) => {
+    const date = 10 + d + 'DEC', own = [], start = 365 + d * 35;
+    for (let i = 0, t = start + 60; i < count; i++, t += 140, n++) {
+      const a = CITIES[n % 8], b = CITIES[(n + 1) % 8], last = i === count - 1;
+      const turn = !last ? '0:55' : d < legs.length - 1 ? Math.floor((1440 + 35 - 140 * (count - 1) - 85) / 60) + ':' + two((1440 + 35 - 140 * (count - 1) - 85) % 60) : '15:40';
+      cards.push({ head: 'DL' + (9001 + n * 113) + ' : ' + a + '-' + b, lines: (i || !d ? [] : [['Rpt- ' + hm(start) + ' ' + date, 'Apr Rpt-']]).concat([['Dep- ' + hm(t) + ' ' + date, 'Gate- H' + (11 + i)],
+        ['Arr- ' + hm(t + 85) + ' ' + date, 'Gate- A' + (7 + i)], ['Blk- 1:25/Turn- ' + turn, 'Eqp/Ship- 738/377' + i], ['M/U- 00:1' + i, '']]) });
+      own.push([a, b, hm(t), hm(t + 85), 85].join(' '));
+    }
+    cards.push({ head: 'LAYOVER: ' + CITIES[n % 8], header: '#0a55a8', lines: [['HOTEL SOMEWHERE BAYSIDE', '555-010-2600'], ['SHUTTLE ONE', '555-010-2727'], ['LIMO', 'Rest- 14:0' + d]] });
+    duties.push({ report: hm(start), date: '2026-12-' + (10 + d), legs: own });
+  });
+  return { duties, flights: cards, trip: [['10Dec NYC 9500', 'Apr Rpt-'], [legs.length + ' Days', 'Credit- 14:20'], ['Rpt- ' + duties[0].report + ' 10DEC', 'TAFB- 49:30'], ['Rls- 1015 ' + (9 + legs.length) + 'DEC', 'M/U- 00:12'], ['Layover- MCO, BOS', '']] };
+}
+
+module.exports = { chrome, readAll, flights, days };
